@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BracketMatch } from "./BracketVisual";
 import {
+  isPlaceholderLabel,
   COL_GAP,
   COL_W,
   MATCH_H,
@@ -443,5 +444,18 @@ describe("fitScale", () => {
   it("never goes below 70% or above 125%", () => {
     expect(fitScale(100, 7)).toBe(0.7);
     expect(fitScale(5000, 1)).toBe(1.25);
+  });
+});
+
+describe("isPlaceholderLabel", () => {
+  it("is true for slots with no player yet", () => {
+    for (const l of ["Winner of MS_KO32_01", "Loser of XD_RD1_09", "winner of SF 1", "TBD", "BYE", "", "  ", null, undefined]) {
+      expect(isPlaceholderLabel(l)).toBe(true);
+    }
+  });
+  it("is false for real names", () => {
+    for (const l of ["Abhishek Sampath", "Midhun & Ranjitha", "Winnie Loser", "Buffer Player"]) {
+      expect(isPlaceholderLabel(l)).toBe(false);
+    }
   });
 });

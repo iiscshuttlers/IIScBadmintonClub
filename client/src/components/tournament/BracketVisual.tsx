@@ -25,6 +25,7 @@ import {
   fitScale,
   initialHiddenRounds,
   isEliminatedAt,
+  isPlaceholderLabel,
   isPlayoffMatch,
   playerRoadmap,
   roadmapCardSides,
@@ -491,7 +492,7 @@ function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onEx
 
     if (hit) {
       const { pos: foundPos, ri: foundRi, playerName: exactPlayerName } = hit;
-      if (exactPlayerName) {
+      if (exactPlayerName && !isPlaceholderLabel(exactPlayerName)) {
         setSelectedPlayer(exactPlayerName);
         if (enablePathHighlight) setShowRoadmap(true);
       }
@@ -1011,18 +1012,18 @@ function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onEx
                       <div className="flex">
                         <div className="flex-1 min-w-0 flex flex-col">
                           <div
-                            onClick={enablePathHighlight ? () => setSelectedPlayer(selectedPlayer === t1 ? null : t1) : undefined}
+                            onClick={enablePathHighlight && !isPlaceholderLabel(t1) ? () => setSelectedPlayer(selectedPlayer === t1 ? null : t1) : undefined}
                             style={{ minHeight: playerRowH }}
-                            className={`flex-1 flex items-center gap-1 px-2 border-b border-border-strong/50 ${t1Won ? "bg-gold/20" : ""} ${enablePathHighlight ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
+                            className={`flex-1 flex items-center gap-1 px-2 border-b border-border-strong/50 ${t1Won ? "bg-gold/20" : ""} ${enablePathHighlight && !isPlaceholderLabel(t1) ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
                           >
                             <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${t1Won ? "text-gold" : "text-soft"}`}>{friendlySlotLabel(t1)}</span>
                             <SeedTag seed={s1} />
                             {t1Won && <Trophy size={11} className="text-gold shrink-0" />}
                           </div>
                           <div
-                            onClick={enablePathHighlight ? () => setSelectedPlayer(selectedPlayer === t2 ? null : t2) : undefined}
+                            onClick={enablePathHighlight && !isPlaceholderLabel(t2) ? () => setSelectedPlayer(selectedPlayer === t2 ? null : t2) : undefined}
                             style={{ minHeight: playerRowH }}
-                            className={`flex-1 flex items-center gap-1 px-2 ${t2Won ? "bg-gold/20" : ""} ${enablePathHighlight ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
+                            className={`flex-1 flex items-center gap-1 px-2 ${t2Won ? "bg-gold/20" : ""} ${enablePathHighlight && !isPlaceholderLabel(t2) ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
                           >
                             <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${t2Won ? "text-gold" : "text-soft"}`}>{friendlySlotLabel(t2)}</span>
                             <SeedTag seed={s2} />
@@ -1088,6 +1089,8 @@ function MatchCard({ match: m, x, y, isHighlighted, enablePathHighlight, selecte
   const isLive = outcome.state === "live";
   const t1 = m.team1_label ?? "TBD";
   const t2 = m.team2_label ?? "TBD";
+  const t1Clickable = !!onPlayerClick && !isPlaceholderLabel(t1);
+  const t2Clickable = !!onPlayerClick && !isPlaceholderLabel(t2);
   const [s1, s2] = sideSeeds(m, seeds);
   const t1Won = outcome.t1Won;
   const t2Won = outcome.t2Won;
@@ -1157,13 +1160,13 @@ tracking-widest ${isCompleted ? 'bg-muted/80 text-muted-foreground' : isLive ? '
         <div className="flex">
           <div className="flex-1 min-w-0 flex flex-col">
             <div
-              onClick={onPlayerClick ? () => onPlayerClick(t1) : undefined}
+              onClick={t1Clickable ? () => onPlayerClick!(t1) : undefined}
               style={{ minHeight: playerRowH }}
               className={`flex-1 flex items-center gap-1 px-2 border-b border-border-strong/50 ${
                 isT1Selected 
                   ? "bg-primary/40 animate-pulse shadow-[inset_0_0_10px_color-mix(in_srgb,var(--primary)_50%,transparent)]" 
                   : t1Won ? "bg-gold/20" : ""
-              } ${onPlayerClick ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
+              } ${t1Clickable ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
             >
               <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${
                 isT1Selected ? "text-foreground drop-shadow-md" : t1Won ? "text-gold" : "text-soft"
@@ -1172,13 +1175,13 @@ tracking-widest ${isCompleted ? 'bg-muted/80 text-muted-foreground' : isLive ? '
               {t1Won && <Trophy size={11} className="text-gold shrink-0" />}
             </div>
             <div
-              onClick={onPlayerClick ? () => onPlayerClick(t2) : undefined}
+              onClick={t2Clickable ? () => onPlayerClick!(t2) : undefined}
               style={{ minHeight: playerRowH }}
               className={`flex-1 flex items-center gap-1 px-2 ${
                 isT2Selected 
                   ? "bg-primary/40 animate-pulse shadow-[inset_0_0_10px_color-mix(in_srgb,var(--primary)_50%,transparent)]" 
                   : t2Won ? "bg-gold/20" : ""
-              } ${onPlayerClick ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
+              } ${t2Clickable ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
             >
               <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${
                 isT2Selected ? "text-foreground drop-shadow-md" : t2Won ? "text-gold" : "text-soft"
