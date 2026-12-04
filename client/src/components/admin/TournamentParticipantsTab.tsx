@@ -778,7 +778,9 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                 linkParticipantToPartner={linkParticipantToPartner}
                 saveEditedName={saveEditedName}
                 updatePhone={isHost ? undefined : updatePhone}
-                drawPlan={drawPlan}
+                // Entry rounds are a knockout setting: the repechage format places
+                // everyone by seed, so the picker is hidden there.
+                drawPlan={formatPerCat[cat] === "repechage" ? undefined : drawPlan}
                 resolvedEntryRound={resolvedEntryRound}
               />
 

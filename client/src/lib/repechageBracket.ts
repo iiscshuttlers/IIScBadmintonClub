@@ -273,16 +273,23 @@ export function isRepechageEarlyStage(m: { match_code?: string | null }): boolea
   return /_(RD1|REP|PI)_\d+$/.test(m.match_code ?? "");
 }
 
-const SHORT_STAGE: Record<string, string> = { RD1: "R1", REP: "Rep", PI: "Play-in" };
+const SHORT_STAGE: Record<string, string> = { RD1: "R1", REP: "Rep", PI: "Play-in", QF: "QF", SF: "SF", F: "Final" };
 
 /**
- * Readable form of a slot placeholder that points at an early-stage match:
- * "Loser of XD_RD1_09" → "Loser of R1 #9". Anything else comes back unchanged.
- * Display only: path tracing keys on the raw label.
+ * Readable form of a slot placeholder that points at another match:
+ * "Loser of XD_RD1_09" → "Loser of R1 #9", "Winner of MS_KO32_01" →
+ * "Winner of R32 #1", "Winner of MS_QF_02" → "Winner of QF #2". Covers both
+ * draw formats (a knockout's early rounds are `MS_R2_03` → "R2 #3"). Anything
+ * else comes back unchanged. Display only: path tracing keys on the raw label.
  */
 export function friendlySlotLabel(label: string): string {
-  return label.replace(/^(Winner|Loser) of \S+?_(RD1|REP|PI)_(\d+)$/, (_m, who, stage, num) =>
-    `${who} of ${SHORT_STAGE[stage]} #${Number(num)}`);
+  return label.replace(
+    /^(Winner|Loser) of \S+?_(RD1|REP|PI|KO\d+|R\d+|QF|SF|F)_(\d+)$/,
+    (_m, who: string, stage: string, num: string) => {
+      const short = SHORT_STAGE[stage] ?? stage.replace(/^KO/, "R");
+      return `${who} of ${short} #${Number(num)}`;
+    },
+  );
 }
 
 /** True when a category's matches were generated as a seeded-with-repechage draw. */
