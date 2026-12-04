@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2, Radio, Swords } from "lucide-react";
 import { tournamentService } from "@/services/tournamentService";
 import { headToHead, recentForm, type HistMatch } from "@/lib/headToHead";
 import { usePageMeta } from "@/hooks/usePageMeta";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 /**
  * TV "between matches" card for one court: who's on next, their ratings,
@@ -140,7 +141,7 @@ export default function TvNextUp() {
 
       {live && (
         <div className="mt-6 rounded-2xl border border-live/40 bg-live/10 px-5 py-3 flex items-center gap-3 text-lg font-bold">
-          <Radio className="w-5 h-5 text-live animate-pulse" /> Now on court: {live.team1_label} vs {live.team2_label}
+          <Radio className="w-5 h-5 text-live animate-pulse" /> Now on court: {friendlySlotLabel(live.team1_label)} vs {friendlySlotLabel(live.team2_label)}
         </div>
       )}
 

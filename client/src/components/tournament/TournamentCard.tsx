@@ -11,6 +11,7 @@ import { formatDateRange, formatScoreLine, isPastStatus, startsInLabel } from "@
 import { cardIn } from "@/lib/motion";
 import type { MyRole } from "@/hooks/useMyTournamentRoles";
 import type { LiveScorePeek } from "@/hooks/useLiveScoresFor";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 /** Champion rows shown on a card before collapsing the rest into "+N more". */
 const MAX_CHAMPION_ROWS = 3;
@@ -153,7 +154,7 @@ export function TournamentCard({ t, href, myRole, liveScore, disambiguate = fals
           <div className="mb-3 last:mb-0 p-2.5 rounded-xl bg-live/10 border border-live/30 flex items-center gap-2 text-xs">
             <span className="w-2 h-2 rounded-full bg-live animate-pulse shrink-0" aria-hidden="true" />
             <span className="font-bold text-soft truncate min-w-0">
-              {liveScore.team1_label || "Side 1"} vs {liveScore.team2_label || "Side 2"}
+              {friendlySlotLabel(liveScore.team1_label || "Side 1")} vs {friendlySlotLabel(liveScore.team2_label || "Side 2")}
             </span>
             {scoreText && <span className="ml-auto font-mono font-black text-live shrink-0 tabular-nums">{scoreText}</span>}
             {liveScore.court_number && (

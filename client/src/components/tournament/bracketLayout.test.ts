@@ -459,3 +459,15 @@ describe("isPlaceholderLabel", () => {
     }
   });
 });
+
+describe("playerRoadmap through a repechage draw", () => {
+  it("follows a Round 1 loser into the repechage and on to the knockout slot", () => {
+    const matches = [
+      bm({ id: "r1", match_code: "XD_RD1_03", round: 1, match_number: 3, team1_label: "Amy & Bo", team2_label: "Cy & Di", winner_side: 2, status: "completed", score: "28-30" }),
+      bm({ id: "rep", match_code: "XD_REP_03", round: 2, match_number: 3, team1_label: "Amy & Bo", team2_label: "Ed & Fi" }),
+      bm({ id: "ko", match_code: "XD_PI_02", round: 3, match_number: 2, team1_label: "Gus & Hal", team2_label: "Winner of XD_REP_03" }),
+      bm({ id: "other", match_code: "XD_PI_03", round: 3, match_number: 3, team1_label: "Cy & Di", team2_label: "Winner of XD_REP_02" }),
+    ];
+    expect(playerRoadmap(matches, "Amy & Bo").roadmap.map((m) => m.id)).toEqual(["r1", "rep", "ko"]);
+  });
+});

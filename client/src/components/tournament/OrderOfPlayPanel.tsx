@@ -23,6 +23,7 @@ import {
   Loader2, CalendarClock, MapPin, Clock, Check, Swords, LayoutGrid,
   RefreshCw, AlertTriangle, Radio, ShieldAlert, Sparkles, X,
 } from "lucide-react";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 const CAT_LABELS: Record<string, string> = {
   MS: "Men's Singles", WS: "Women's Singles", MD: "Men's Doubles",
@@ -418,9 +419,9 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
           {live && <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-black text-live"><Radio className="w-3 h-3 animate-pulse" /> Live</span>}
         </div>
         <div className="mt-1.5 flex items-center gap-2 min-w-0">
-          <span className="text-sm font-black text-foreground truncate flex-1 text-right">{m.team1_label ?? "TBD"}</span>
+          <span className="text-sm font-black text-foreground truncate flex-1 text-right">{friendlySlotLabel(m.team1_label ?? "TBD")}</span>
           <span className="text-[11px] font-black text-muted-foreground shrink-0">vs</span>
-          <span className="text-sm font-black text-foreground truncate flex-1">{m.team2_label ?? "TBD"}</span>
+          <span className="text-sm font-black text-foreground truncate flex-1">{friendlySlotLabel(m.team2_label ?? "TBD")}</span>
         </div>
 
         {/* Rest Conflicts */}

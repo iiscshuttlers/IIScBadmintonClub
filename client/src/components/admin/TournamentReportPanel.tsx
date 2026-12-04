@@ -7,6 +7,7 @@ import { BarChart3, Clock, Download, FileText, Flag, Loader2, Medal, RefreshCw, 
 import { tournamentService } from "@/services/tournamentService";
 import { computeReport, matchesToCsv, type ReportMatch, type TournamentReport } from "@/lib/tournamentReport";
 import { summariseFeedback, type FeedbackSummary } from "@/lib/tournamentFeedback";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 /**
  * Organizer wrap-up: headline numbers, results per category, highlights and
@@ -89,7 +90,7 @@ async function buildPdf(name: string, r: TournamentReport, umpireNames: Record<s
   if (r.highlights.length) {
     line("Highlights", 13, true, 7);
     for (const h of r.highlights) {
-      line(`${h.label}: ${h.match.team1_label} vs ${h.match.team2_label} (${h.match.category}) — ${h.detail}${h.match.score ? `, ${h.match.score}` : ""}`);
+      line(`${h.label}: ${friendlySlotLabel(h.match.team1_label)} vs ${friendlySlotLabel(h.match.team2_label)} (${h.match.category}) — ${h.detail}${h.match.score ? `, ${h.match.score}` : ""}`);
     }
     y += 3;
   }
@@ -343,7 +344,7 @@ export function TournamentReportPanel({
                     <span className="font-bold text-foreground">{h.label}</span>
                     <span className="text-muted-foreground"> · {h.detail}</span>
                     <div className="text-xs text-muted-foreground truncate">
-                      {h.match.category}: {h.match.team1_label} vs {h.match.team2_label}
+                      {h.match.category}: {friendlySlotLabel(h.match.team1_label)} vs {friendlySlotLabel(h.match.team2_label)}
                       {h.match.score ? ` — ${h.match.score}` : ""}
                     </div>
                   </li>

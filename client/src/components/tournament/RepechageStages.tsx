@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { ChevronDown, Trophy } from "lucide-react";
 import { matchOutcome } from "@/lib/matchView";
 import { seedForSide, type PublishedSeeds } from "@/lib/seeding";
-import { friendlySlotLabel } from "@/lib/repechageBracket";
+import { friendlySlotLabel } from "@/lib/slotLabel";
+import { isPlaceholderLabel } from "./bracketLayout";
 import { cn, getCourtColor } from "@/lib/utils";
 import type { BracketMatch } from "./BracketVisual";
 
@@ -19,7 +20,16 @@ const STAGE_NOTES: Record<string, string> = {
  * so the bracket picture shows only the knockout and these sit above it.
  * Finished stages start collapsed.
  */
-export function RepechageStages({ matches, seeds }: { matches: BracketMatch[]; seeds?: PublishedSeeds | null }) {
+export function RepechageStages({
+  matches,
+  seeds,
+  onPlayerClick,
+}: {
+  matches: BracketMatch[];
+  seeds?: PublishedSeeds | null;
+  /** Tapping a real name (not a "Winner of …" slot) opens that player's roadmap. */
+  onPlayerClick?: (name: string) => void;
+}) {
   const stages = useMemo(() => {
     const byRound = new Map<number, BracketMatch[]>();
     for (const m of matches) byRound.set(m.round, [...(byRound.get(m.round) ?? []), m]);
@@ -66,7 +76,7 @@ export function RepechageStages({ matches, seeds }: { matches: BracketMatch[]; s
             {isOpen && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 px-4 pb-4">
                 {s.matches.map((m) => (
-                  <StageMatchCard key={m.id} match={m} seeds={seeds} />
+                  <StageMatchCard key={m.id} match={m} seeds={seeds} onPlayerClick={onPlayerClick} />
                 ))}
               </div>
             )}
@@ -77,7 +87,15 @@ export function RepechageStages({ matches, seeds }: { matches: BracketMatch[]; s
   );
 }
 
-function StageMatchCard({ match: m, seeds }: { match: BracketMatch; seeds?: PublishedSeeds | null }) {
+function StageMatchCard({
+  match: m,
+  seeds,
+  onPlayerClick,
+}: {
+  match: BracketMatch;
+  seeds?: PublishedSeeds | null;
+  onPlayerClick?: (name: string) => void;
+}) {
   const outcome = matchOutcome(m);
   const sides = [
     { label: m.team1_label ?? "TBD", won: outcome.t1Won, seed: seedForSide(seeds, [m.player1_id, m.player3_id], m.team1_label) },
@@ -100,13 +118,21 @@ function StageMatchCard({ match: m, seeds }: { match: BracketMatch; seeds?: Publ
           </span>
         </span>
       </div>
-      {sides.map((side, i) => (
+      {sides.map((side, i) => {
+        const clickable = !!onPlayerClick && !isPlaceholderLabel(side.label);
+        return (
         <div
           key={i}
+          role={clickable ? "button" : undefined}
+          tabIndex={clickable ? 0 : undefined}
+          onClick={clickable ? () => onPlayerClick!(side.label) : undefined}
+          onKeyDown={clickable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPlayerClick!(side.label); } } : undefined}
+          title={clickable ? `Show ${side.label}'s road through the draw` : undefined}
           className={cn(
             "flex items-center gap-2 px-3 py-2",
             i === 0 && "border-b border-border",
             side.won && "bg-gold/10",
+            clickable && "cursor-pointer hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
           )}
         >
           <span
@@ -114,7 +140,7 @@ function StageMatchCard({ match: m, seeds }: { match: BracketMatch; seeds?: Publ
               "flex-1 min-w-0 truncate text-xs font-bold",
               side.won ? "text-gold" : outcome.decided ? "text-muted-foreground" : "text-foreground",
             )}
-            title={side.label}
+            title={friendlySlotLabel(side.label)}
           >
             {friendlySlotLabel(side.label)}
           </span>
@@ -138,7 +164,8 @@ function StageMatchCard({ match: m, seeds }: { match: BracketMatch; seeds?: Publ
             </span>
           )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

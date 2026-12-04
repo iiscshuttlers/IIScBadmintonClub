@@ -273,26 +273,44 @@ export function isRepechageEarlyStage(m: { match_code?: string | null }): boolea
   return /_(RD1|REP|PI)_\d+$/.test(m.match_code ?? "");
 }
 
-const SHORT_STAGE: Record<string, string> = { RD1: "R1", REP: "Rep", PI: "Play-in", QF: "QF", SF: "SF", F: "Final" };
-
-/**
- * Readable form of a slot placeholder that points at another match:
- * "Loser of XD_RD1_09" → "Loser of R1 #9", "Winner of MS_KO32_01" →
- * "Winner of R32 #1", "Winner of MS_QF_02" → "Winner of QF #2". Covers both
- * draw formats (a knockout's early rounds are `MS_R2_03` → "R2 #3"). Anything
- * else comes back unchanged. Display only: path tracing keys on the raw label.
- */
-export function friendlySlotLabel(label: string): string {
-  return label.replace(
-    /^(Winner|Loser) of \S+?_(RD1|REP|PI|KO\d+|R\d+|QF|SF|F)_(\d+)$/,
-    (_m, who: string, stage: string, num: string) => {
-      const short = SHORT_STAGE[stage] ?? stage.replace(/^KO/, "R");
-      return `${who} of ${short} #${Number(num)}`;
-    },
-  );
-}
+export { friendlySlotLabel } from "./slotLabel";
 
 /** True when a category's matches were generated as a seeded-with-repechage draw. */
 export function isRepechageDraw(matches: { match_code?: string | null }[]): boolean {
   return matches.some((m) => /_REP_\d+$/.test(m.match_code ?? ""));
+}
+
+export interface StageRule {
+  round: number;
+  round_name: string;
+  points_to_win: number;
+  best_of_sets: number;
+  golden_point: number;
+}
+
+const EARLY_RULE = { points_to_win: 30, best_of_sets: 1, golden_point: 30 };
+const LATE_RULE = { points_to_win: 15, best_of_sets: 3, golden_point: 21 };
+const FINAL_RULE = { points_to_win: 21, best_of_sets: 3, golden_point: 30 };
+
+/**
+ * Starting scoring rule per round of a repechage draw, as the Staff
+ * Tournament sheets set it: one game to 30 (golden point) until the
+ * quarterfinals, then 15 × best of 3 (cap 21), and 21 × best of 3 for the
+ * final. The 3rd place playoff shares the semifinal's round, so its rule.
+ */
+export function defaultRepechageStageRules(rows: Pick<TournamentMatchInsert, "round" | "round_name" | "match_number">[]): StageRule[] {
+  const byRound = new Map<number, string>();
+  for (const r of rows) {
+    if (r.match_number >= 99) continue; // 3rd place: name the round by its semifinal
+    if (!byRound.has(r.round)) byRound.set(r.round, r.round_name);
+  }
+  return [...byRound.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([round, round_name]) => {
+      const vals =
+        round_name === "Final" ? FINAL_RULE :
+        round_name === "Quarterfinal" || round_name === "Semifinal" ? LATE_RULE :
+        EARLY_RULE;
+      return { round, round_name, ...vals };
+    });
 }

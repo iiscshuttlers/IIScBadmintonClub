@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Flag, Trophy, Flame, MapPinned, Medal, Lock } from "lucide-react";
 import { fetchUmpiredMatches } from "@/services/matchService";
 import { computeUmpireRecord, type UmpiredMatch } from "@/lib/umpireRecord";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 const BADGE_ICON: Record<string, typeof Flag> = {
   ump_first_whistle: Flag,
@@ -86,7 +87,7 @@ export function OfficiatingRecord({ playerId }: { playerId: string }) {
               <li key={m.id} className="py-1.5 text-xs">
                 <div className="flex justify-between gap-2">
                   <span className="font-bold text-foreground truncate">
-                    {m.team1_label} vs {m.team2_label}
+                    {friendlySlotLabel(m.team1_label)} vs {friendlySlotLabel(m.team2_label)}
                   </span>
                   <span className="shrink-0 tabular-nums text-muted-foreground">{m.status === "walkover" ? "W/O" : m.score}</span>
                 </div>

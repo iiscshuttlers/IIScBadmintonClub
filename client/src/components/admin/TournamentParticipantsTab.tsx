@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { generateSingleElimBracket, planDraw, entryRoundLabel, findWalkoverMatches } from "@/lib/bracketGenerator";
-import { generateRepechageBracket, planRepechage, isRepechageDraw, REPECHAGE_MIN_ENTRIES } from "@/lib/repechageBracket";
+import { generateRepechageBracket, planRepechage, isRepechageDraw, REPECHAGE_MIN_ENTRIES, defaultRepechageStageRules } from "@/lib/repechageBracket";
 import { exportToImage } from "@/utils/exportUtils";
 import { downloadCSV, readCSVFile } from "@/utils/csvUtils";
 import {
@@ -67,8 +67,21 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
   const [adding, setAdding] = useState<string | null>(null);
   const [thirdPlacePerCat, setThirdPlacePerCat] = useState<Record<string, boolean>>({});
   const [manualOrderPerCat, setManualOrderPerCat] = useState<Record<string, boolean>>({});
-  /** Draw format per category. Starts from the draw already made, if any. */
-  const [formatPerCat, setFormatPerCat] = useState<Record<string, DrawFormat>>({});
+  /**
+   * Draw format per category. A category with a draw uses that draw's format;
+   * before the draw, the last choice made on this device is remembered.
+   */
+  const formatKey = `drawFormat:${tournament.id}`;
+  const [formatPerCat, setFormatPerCatState] = useState<Record<string, DrawFormat>>(() => {
+    try { return JSON.parse(localStorage.getItem(formatKey) ?? "{}") ?? {}; } catch { return {}; }
+  });
+  const setFormatPerCat = useCallback((update: (prev: Record<string, DrawFormat>) => Record<string, DrawFormat>) => {
+    setFormatPerCatState((prev) => {
+      const next = update(prev);
+      try { localStorage.setItem(formatKey, JSON.stringify(next)); } catch { /* storage full or blocked */ }
+      return next;
+    });
+  }, [formatKey]);
   useEffect(() => {
     if (isHost) return;
     let cancelled = false;
@@ -77,12 +90,12 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
       const byCat = new Map<string, { match_code: string }[]>();
       for (const r of rows) byCat.set(r.category, [...(byCat.get(r.category) ?? []), r]);
       const found: Record<string, DrawFormat> = {};
-      byCat.forEach((list, cat) => { if (isRepechageDraw(list)) found[cat] = "repechage"; });
-      // A choice made before the codes arrived wins.
-      setFormatPerCat((prev) => ({ ...found, ...prev }));
-    }).catch(() => { /* the toggle just starts on Knockout */ });
+      byCat.forEach((list, cat) => { found[cat] = isRepechageDraw(list) ? "repechage" : "knockout"; });
+      // An existing draw is the truth for its category.
+      setFormatPerCat((prev) => ({ ...prev, ...found }));
+    }).catch(() => { /* keep the remembered choice */ });
     return () => { cancelled = true; };
-  }, [tournament.id, isHost]);
+  }, [tournament.id, isHost, setFormatPerCat]);
   const [bulkCat, setBulkCat] = useState<string | null>(null);
   const [allCatImporting, setAllCatImporting] = useState(false);
   const [selectedParts, setSelectedParts] = useState<string[]>([]);
@@ -599,8 +612,35 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
         }
       }
       toast.success(`Bracket generated — ${allRows.length} matches created${advanced ? `, ${advanced} bye(s) advanced` : ""}`);
+      await applyRepechageStageRules(catsToGenerate.filter((c) => formatPerCat[c] === "repechage"), allRows);
     } catch (error: any) {
       toast.error(error?.message || "Failed to generate bracket");
+    }
+  };
+
+  /**
+   * Starting scoring rules for a repechage draw's rounds. A round keeps the
+   * rule it has when that rule was set for the same stage (an organiser's
+   * edit survives a regenerate); new or shifted rounds get the defaults.
+   */
+  const applyRepechageStageRules = async (cats: string[], rows: any[]) => {
+    if (cats.length === 0) return;
+    try {
+      const existing = await tournamentService.fetchTournamentRoundRules(tournament.id);
+      let set = 0;
+      for (const cat of cats) {
+        for (const rule of defaultRepechageStageRules(rows.filter((r) => r.category === cat))) {
+          const have = existing.find((e: any) => e.category === cat && e.round === rule.round);
+          if (have && have.round_name === rule.round_name) continue;
+          await tournamentService.setTournamentRoundRule({ tournament_id: tournament.id, category: cat, ...rule });
+          set++;
+        }
+      }
+      if (set > 0) {
+        toast.info("Scoring set: one game to 30 until the quarterfinals, then 15 × best of 3, final 21 × best of 3. Change it under Scoring rules.");
+      }
+    } catch (e: any) {
+      toast.error(`Draw made, but the scoring rules weren't set: ${e?.message || "set them under Scoring rules"}`);
     }
   };
 

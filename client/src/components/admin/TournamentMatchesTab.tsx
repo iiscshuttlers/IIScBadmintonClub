@@ -31,6 +31,7 @@ import {
   validateEditScore,
   type SetInput,
 } from "./tournamentMatchesLogic";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 const COURT_PRESETS = ["C1", "C2", "C3"];
 
@@ -427,7 +428,7 @@ export function TournamentMatchesTab({
                       <div className="flex items-center gap-3">
                         <div className="flex-1 min-w-0">
                           <div className={`text-sm font-bold truncate ${m.winner_side === 1 ? "text-primary" : "text-soft"}`}>
-                            {m.team1_label ?? "TBD"}
+                            {friendlySlotLabel(m.team1_label ?? "TBD")}
                             {m.status === "scheduled" && (!m.locked || isMasterAdmin) && m.team1_label && m.team1_label !== "TBD" && (
                               <button onClick={() => { setSwapParticipant({ matchId: m.id, side: 1 }); loadParticipants(m.category); }}
                                 className="ml-1 inline-flex align-middle text-muted-foreground hover:text-info transition" title="Swap participant">
@@ -445,7 +446,7 @@ export function TournamentMatchesTab({
                                 <ArrowLeftRight className="w-3 h-3" />
                               </button>
                             )}
-                            {m.team2_label ?? "TBD"}
+                            {friendlySlotLabel(m.team2_label ?? "TBD")}
                           </div>
                         </div>
                       </div>
@@ -481,8 +482,8 @@ export function TournamentMatchesTab({
                         <div className="mt-2">
                           <MatchScoreDisplay
                             sets_history={m.sets_history}
-                            team1_label={m.team1_label ?? "Team 1"}
-                            team2_label={m.team2_label ?? "Team 2"}
+                            team1_label={friendlySlotLabel(m.team1_label ?? "Team 1")}
+                            team2_label={friendlySlotLabel(m.team2_label ?? "Team 2")}
                             winner_side={m.winner_side}
                             status={m.status}
                           />
@@ -839,8 +840,8 @@ export function TournamentMatchesTab({
                                 }}
                                 className="text-sm px-3 py-1.5 rounded-xl border border-border-strong bg-muted outline-none focus:ring-1 focus:ring-primary">
                                 <option value="" disabled>Choose winner…</option>
-                                <option value="1">{m.team1_label ?? "Team 1"}</option>
-                                <option value="2">{m.team2_label ?? "Team 2"}</option>
+                                <option value="1">{friendlySlotLabel(m.team1_label ?? "Team 1")}</option>
+                                <option value="2">{friendlySlotLabel(m.team2_label ?? "Team 2")}</option>
                               </select>
                             )}
                           </div>

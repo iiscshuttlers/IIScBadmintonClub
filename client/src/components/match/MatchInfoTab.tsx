@@ -5,6 +5,7 @@ import { playerService } from "@/services/playerService";
 import { DISCIPLINE_LABELS, courtLabel, type MatchView } from "@/lib/matchView";
 import { matchPath, tournamentPath } from "@/lib/tournamentRoutes";
 import { matchTimesText } from "@/components/match/MatchPrimitives";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 /**
  * Match facts (cricinfo "Match info"): event, round, code, court, times,
@@ -95,7 +96,7 @@ export function MatchInfoTab({
             {info.data.feeds.map((f) => (
               <li key={f.id}>
                 <Link href={matchPath(view.tournamentId, f.id)} className="text-primary underline underline-offset-2">
-                  {f.round_name ?? "Earlier round"}: {f.team1_label || "TBD"} vs {f.team2_label || "TBD"}
+                  {f.round_name ?? "Earlier round"}: {friendlySlotLabel(f.team1_label || "TBD")} vs {friendlySlotLabel(f.team2_label || "TBD")}
                 </Link>
               </li>
             ))}

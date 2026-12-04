@@ -23,6 +23,7 @@ import {
 } from "@/lib/matchReadiness";
 import { callPlayers, useCheckinAction, type TournamentReadiness } from "@/hooks/queries/useCheckins";
 import { CallButton, CheckInForThemButton, MatchCodeChip, PresenceChip, SectionTitle, SmallButton } from "./CheckinBits";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 /**
  * Official (umpire / referee / organiser) check-in surfaces. Nothing here
@@ -32,7 +33,7 @@ import { CallButton, CheckInForThemButton, MatchCodeChip, PresenceChip, SectionT
 const shortCourt = (c: string) => (/^\d+$/.test(c) ? `C${c}` : c);
 
 export function sidesLabel(m: ReadinessMatch) {
-  return `${m.team1_label || "TBD"} vs ${m.team2_label || "TBD"}`;
+  return `${friendlySlotLabel(m.team1_label || "TBD")} vs ${friendlySlotLabel(m.team2_label || "TBD")}`;
 }
 
 function eventLine(m: ReadinessMatch) {

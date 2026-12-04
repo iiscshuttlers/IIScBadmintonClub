@@ -4,6 +4,7 @@ import type { BwfMatchState } from "@/types/umpire";
 import type { PlayerSlim as Player } from "@/types";
 import type { TournamentMatchForUmpire } from "./UmpireTournamentTab";
 import { UmpireSetupFlow } from "./UmpireSetupFlow";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 export interface UmpireSetupScreenProps {
   tournamentMatch?: TournamentMatchForUmpire | null;
@@ -78,9 +79,9 @@ export function UmpireSetupScreen({
 
         {/* Teams — inline */}
         <div className="flex items-center justify-between gap-2 mb-3 px-1">
-          <span className="text-foreground font-black text-xs truncate flex-1">{tm.team1_label ?? "TBD"}</span>
+          <span className="text-foreground font-black text-xs truncate flex-1">{friendlySlotLabel(tm.team1_label ?? "TBD")}</span>
           <span className="text-[9px] font-black text-danger shrink-0">vs</span>
-          <span className="text-foreground font-black text-xs truncate flex-1 text-right">{tm.team2_label ?? "TBD"}</span>
+          <span className="text-foreground font-black text-xs truncate flex-1 text-right">{friendlySlotLabel(tm.team2_label ?? "TBD")}</span>
         </div>
 
         {/* Scoring config (editable) */}
