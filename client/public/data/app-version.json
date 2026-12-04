@@ -1,6 +1,6 @@
 {
-  "versionCode": 436,
-  "versionName": "4.36",
+  "versionCode": 437,
+  "versionName": "4.37",
   "downloadUrl": "https://play.google.com/store/apps/details?id=shuttlers.iisc.com",
-  "changelog": "Register for tournaments in the app: pick your events and partner in My entry\nPartner requests, waitlists and late withdrawal requests\nRegistration alerts arrive in the app, by push and by email\nOrganisers get a Registration view with reminders, share text and a QR poster\nA cleaner admin page with a new Home\nCourt and scoring fixes for tournament days"
+  "changelog": "New draw format: Seeded + repechage, with a second chance for Round 1 losers\nReadable bracket labels and notifications (Winner of QF #2)\nFollow a player through every stage; draw preview for organisers\nOrder of Play shows which matches are ready\nProfile runs now show the right result\nBracket fixes"
 }

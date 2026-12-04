@@ -1,5 +1,18 @@
 [
   {
+    "versionCode": 437,
+    "versionName": "4.37",
+    "date": "2026-12-04T19:20:25.128Z",
+    "changes": [
+      "New draw format: Seeded + repechage, with a second chance for Round 1 losers",
+      "Readable bracket labels and notifications (Winner of QF #2)",
+      "Follow a player through every stage; draw preview for organisers",
+      "Order of Play shows which matches are ready",
+      "Profile runs now show the right result",
+      "Bracket fixes"
+    ]
+  },
+  {
     "versionCode": 436,
     "versionName": "4.36",
     "date": "2026-11-23T15:42:39.622Z",
