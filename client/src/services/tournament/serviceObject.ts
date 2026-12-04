@@ -19,6 +19,7 @@ import {
 import {
   fetchTournamentMatches,
   countTournamentMatches,
+  fetchTournamentMatchCodes,
   fetchScheduledTournamentMatches,
   fetchMyTournamentMatches,
 } from "./matches";
@@ -110,6 +111,7 @@ export const tournamentService = {
   createTournamentMatches,
   deleteTournamentMatchesByTournament,
   countTournamentMatches,
+  fetchTournamentMatchCodes,
   fetchTournamentRegistrations,
   approveTournamentRegistration,
   rejectTournamentRegistration,

@@ -30,6 +30,8 @@ import {
   roadmapCardSides,
   shortRoundName,
 } from "./bracketLayout";
+import { RepechageStages } from "./RepechageStages";
+import { friendlySlotLabel, isRepechageEarlyStage } from "@/lib/repechageBracket";
 
 export interface BracketMatch {
   id: string;
@@ -357,9 +359,29 @@ class BracketVisualErrorBoundary extends React.Component<
 }
 
 export function BracketVisual(props: BracketVisualProps) {
+  // A seeded-with-repechage draw: Round 1, Repechage and Play-in don't halve
+  // like a tree, so they show as lists and the picture holds the knockout only.
+  const early = props.matches.filter(isRepechageEarlyStage);
+  if (early.length === 0) {
+    return (
+      <BracketVisualErrorBoundary>
+        <BracketVisualInner key={props.category} {...props} />
+      </BracketVisualErrorBoundary>
+    );
+  }
+  const knockout = props.matches.filter((m) => !isRepechageEarlyStage(m));
+  const knockoutRounds = props.rounds.filter((r) => knockout.some((m) => m.round === r));
   return (
     <BracketVisualErrorBoundary>
-      <BracketVisualInner key={props.category} {...props} />
+      <div className="space-y-4">
+        <RepechageStages key={props.category} matches={early} seeds={props.seeds} />
+        {knockout.length > 0 && (
+          <div>
+            <h3 className="text-sm font-black text-foreground mb-2 px-1">Knockout</h3>
+            <BracketVisualInner key={props.category} {...props} matches={knockout} rounds={knockoutRounds} />
+          </div>
+        )}
+      </div>
     </BracketVisualErrorBoundary>
   );
 }
@@ -850,12 +872,12 @@ function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onEx
                       </div>
                       <div className="flex flex-col p-3 gap-2 flex-1 justify-center">
                         <div className={`flex justify-between items-center ${t1Won ? "text-primary font-black" : isCompleted ? "text-muted-foreground" : "text-soft"}`}>
-                          <span className="truncate pr-2 text-xs flex-1">{t1}</span>
+                          <span className="truncate pr-2 text-xs flex-1">{friendlySlotLabel(t1)}</span>
                           <SeedTag seed={s1} />
                           {t1Won && <Trophy size={12} className="text-gold shrink-0 ml-1" />}
                         </div>
                         <div className={`flex justify-between items-center ${t2Won ? "text-primary font-black" : isCompleted ? "text-muted-foreground" : "text-soft"}`}>
-                          <span className="truncate pr-2 text-xs flex-1">{t2}</span>
+                          <span className="truncate pr-2 text-xs flex-1">{friendlySlotLabel(t2)}</span>
                           <SeedTag seed={s2} />
                           {t2Won && <Trophy size={12} className="text-gold shrink-0 ml-1" />}
                         </div>
@@ -993,7 +1015,7 @@ function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onEx
                             style={{ minHeight: playerRowH }}
                             className={`flex-1 flex items-center gap-1 px-2 border-b border-border-strong/50 ${t1Won ? "bg-gold/20" : ""} ${enablePathHighlight ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
                           >
-                            <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${t1Won ? "text-gold" : "text-soft"}`}>{t1}</span>
+                            <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${t1Won ? "text-gold" : "text-soft"}`}>{friendlySlotLabel(t1)}</span>
                             <SeedTag seed={s1} />
                             {t1Won && <Trophy size={11} className="text-gold shrink-0" />}
                           </div>
@@ -1002,7 +1024,7 @@ function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onEx
                             style={{ minHeight: playerRowH }}
                             className={`flex-1 flex items-center gap-1 px-2 ${t2Won ? "bg-gold/20" : ""} ${enablePathHighlight ? "cursor-pointer active:bg-muted-strong/50" : ""}`}
                           >
-                            <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${t2Won ? "text-gold" : "text-soft"}`}>{t2}</span>
+                            <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${t2Won ? "text-gold" : "text-soft"}`}>{friendlySlotLabel(t2)}</span>
                             <SeedTag seed={s2} />
                             {t2Won && <Trophy size={11} className="text-gold shrink-0" />}
                           </div>
@@ -1145,7 +1167,7 @@ tracking-widest ${isCompleted ? 'bg-muted/80 text-muted-foreground' : isLive ? '
             >
               <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${
                 isT1Selected ? "text-foreground drop-shadow-md" : t1Won ? "text-gold" : "text-soft"
-              }`}>{t1}</span>
+              }`} title={t1}>{friendlySlotLabel(t1)}</span>
               <SeedTag seed={s1} />
               {t1Won && <Trophy size={11} className="text-gold shrink-0" />}
             </div>
@@ -1160,7 +1182,7 @@ tracking-widest ${isCompleted ? 'bg-muted/80 text-muted-foreground' : isLive ? '
             >
               <span className={`flex-1 text-[11px] font-bold truncate leading-tight ${
                 isT2Selected ? "text-foreground drop-shadow-md" : t2Won ? "text-gold" : "text-soft"
-              }`}>{t2}</span>
+              }`} title={t2}>{friendlySlotLabel(t2)}</span>
               <SeedTag seed={s2} />
               {t2Won && <Trophy size={11} className="text-gold shrink-0" />}
             </div>

@@ -21,6 +21,7 @@ const DEFAULT_RULE: RuleVals = { points_to_win: 21, best_of_sets: 3, golden_poin
 const PRESETS: { label: string; vals: RuleVals }[] = [
   { label: "21 · best of 3 · cap 30", vals: { points_to_win: 21, best_of_sets: 3, golden_point: 30 } },
   { label: "15 · best of 3 · cap 21", vals: { points_to_win: 15, best_of_sets: 3, golden_point: 21 } },
+  { label: "30 · one game · golden point", vals: { points_to_win: 30, best_of_sets: 1, golden_point: 30 } },
   { label: "11 · best of 5 · cap 15", vals: { points_to_win: 11, best_of_sets: 5, golden_point: 15 } },
   { label: "11 · best of 3 · cap 15", vals: { points_to_win: 11, best_of_sets: 3, golden_point: 15 } },
 ];

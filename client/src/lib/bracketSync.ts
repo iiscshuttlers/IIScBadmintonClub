@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { generateSingleElimBracket } from "@/lib/bracketGenerator";
+import { generateRepechageBracket, isRepechageDraw } from "@/lib/repechageBracket";
 import { PARTICIPANT_PUBLIC_COLUMNS } from "@/lib/playerColumns";
 
 /**
@@ -53,7 +54,18 @@ export async function syncBracketNames({
     entryRound: p.entry_round,
   }));
 
-  const newRows = generateSingleElimBracket(mapped, category, tournamentId, false);
+  // Rebuild with the format the category was drawn in: a repechage draw's
+  // codes never line up with a knockout's, and the knockout generator would
+  // put entries in the wrong matches.
+  const { data: codeRows, error: cErr } = await supabase
+    .from("tournament_matches")
+    .select("match_code")
+    .eq("tournament_id", tournamentId)
+    .eq("category", category);
+  if (cErr) throw new Error(cErr.message);
+  const newRows = isRepechageDraw((codeRows as { match_code: string }[]) ?? [])
+    ? generateRepechageBracket(mapped, category, tournamentId, false)
+    : generateSingleElimBracket(mapped, category, tournamentId, false);
   if (!newRows.length) return { updated: 0, invalidDraw: true };
 
   let updated = 0;

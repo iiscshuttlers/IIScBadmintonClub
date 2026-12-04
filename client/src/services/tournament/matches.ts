@@ -250,6 +250,24 @@ export async function countTournamentMatches(
   return count ?? 0;
 }
 
+/**
+ * Category and code of every match in a tournament (or one category). The draw
+ * format of a category is read from its codes (lib/repechageBracket).
+ */
+export async function fetchTournamentMatchCodes(
+  tournamentId: string,
+  category?: string,
+): Promise<Array<{ category: string; match_code: string }>> {
+  let query = supabase
+    .from("tournament_matches")
+    .select("category, match_code")
+    .eq("tournament_id", tournamentId);
+  if (category) query = query.eq("category", category);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []) as Array<{ category: string; match_code: string }>;
+}
+
 export async function fetchScheduledTournamentMatches(): Promise<any[]> {
   const { data, error } = await supabase
     .from("tournament_matches")
