@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.10.0";
 import { SignJWT, importPKCS8 } from "https://esm.sh/jose@5.2.2";
 import nodemailer from "npm:nodemailer";
 import { getNotificationTargets } from "../_shared/notifications.ts";
+import { friendlySlotLabel } from "../_shared/slotLabel.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -127,7 +128,7 @@ async function dispatchNotifications(supabase: any, match: any, tournament: any)
     
     const isTeam1 = pId === match.player1_id || pId === match.player3_id;
     const isTeam2 = pId === match.player2_id || pId === match.player4_id;
-    const opponentLabel = isTeam1 ? match.team2_label : isTeam2 ? match.team1_label : "TBD";
+    const opponentLabel = friendlySlotLabel(isTeam1 ? match.team2_label : isTeam2 ? match.team1_label : "TBD");
     
     let partnerLabel = "";
     if (isTeam1 && match.player1_id && match.player3_id) {
@@ -295,7 +296,7 @@ async function dispatchFanNotifications(supabase: any, tournamentIds: string[], 
 
     const m = notif.match;
     const title = `🏸 Match starting in ${notif.minsBefore} min${notif.minsBefore === 1 ? '' : 's'}`;
-    const body = `${m.team1_label || 'TBD'} vs ${m.team2_label || 'TBD'} (${m.category})`;
+    const body = `${friendlySlotLabel(m.team1_label || 'TBD')} vs ${friendlySlotLabel(m.team2_label || 'TBD')} (${m.category})`;
 
     for (const token of tokens) {
       const fcmPayload = {

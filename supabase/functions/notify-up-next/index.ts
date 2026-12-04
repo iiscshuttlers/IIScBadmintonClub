@@ -3,6 +3,7 @@ import { SignJWT, importPKCS8 } from "https://esm.sh/jose@5.2.2";
 import { getNotificationTargets } from "../_shared/notifications.ts";
 import { isDeadToken, isFatalSendError } from "../_shared/fcm.ts";
 import { computeQueueAlerts, queueAlertText, LIVE_STATUSES, type QueueMatch } from "../_shared/courtQueue.ts";
+import { friendlySlotLabel } from "../_shared/slotLabel.ts";
 
 /**
  * "You're up next" court-queue alerts. Invoked every minute by pg_cron
@@ -94,7 +95,13 @@ Deno.serve(async () => {
       .not("court_number", "is", null);
     if (openErr) throw openErr;
 
-    const alerts = computeQueueAlerts((open ?? []) as QueueMatch[]);
+    // Readable placeholders in the alert text ("Winner of R1 #3", not a match code).
+    const readable = ((open ?? []) as QueueMatch[]).map((m) => ({
+      ...m,
+      team1_label: m.team1_label ? friendlySlotLabel(m.team1_label) : m.team1_label,
+      team2_label: m.team2_label ? friendlySlotLabel(m.team2_label) : m.team2_label,
+    }));
+    const alerts = computeQueueAlerts(readable);
     if (alerts.length === 0) return json({ success: true, sent: 0, live: tournamentIds.length, checkins });
 
     // 3. Dedupe: skip anyone already told about this match at this position or closer.

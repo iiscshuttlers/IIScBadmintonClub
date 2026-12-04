@@ -5,6 +5,7 @@ import { tournamentService } from "@/services/tournamentService";
 import { useAuth } from "@/contexts/AuthContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { toast } from "sonner";
+import { RepechageExplainer } from "./RepechageExplainer";
 
 interface TournamentDetailsTabProps {
   tournament: any;
@@ -126,6 +127,8 @@ export function TournamentDetailsTab({ tournament, playerName }: TournamentDetai
                 </p>
               </div>
             </div>
+
+            {tournament?.id && <RepechageExplainer tournamentId={tournament.id} />}
 
             <div className="h-px bg-muted w-full mb-8" />
             

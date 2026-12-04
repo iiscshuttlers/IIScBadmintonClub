@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { generateSingleElimBracket, planDraw, entryRoundLabel, findWalkoverMatches } from "@/lib/bracketGenerator";
-import { generateRepechageBracket, planRepechage, isRepechageDraw, REPECHAGE_MIN_ENTRIES, defaultRepechageStageRules } from "@/lib/repechageBracket";
+import { generateRepechageBracket, planRepechage, isRepechageDraw, REPECHAGE_MIN_ENTRIES, defaultRepechageStageRules, isByeEntry } from "@/lib/repechageBracket";
 import { exportToImage } from "@/utils/exportUtils";
 import { downloadCSV, readCSVFile } from "@/utils/csvUtils";
 import {
@@ -19,6 +19,7 @@ import { ParticipantImportModal } from "./ParticipantImportModal";
 import { ParticipantSeedingTable } from "./ParticipantSeedingTable";
 import { ParticipantDuplicatesModal, type DuplicateGroupItem } from "./ParticipantDuplicatesModal";
 import { ParticipantContactsModal } from "./ParticipantContactsModal";
+import { DrawPreview } from "./DrawPreview";
 import { fetchParticipantEmails } from "@/services/playerPrivateService";
 
 type DrawFormat = "knockout" | "repechage";
@@ -72,16 +73,25 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
    * before the draw, the last choice made on this device is remembered.
    */
   const formatKey = `drawFormat:${tournament.id}`;
+  // Saved with the tournament (draw_formats) so every organiser sees the same
+  // choice; this device's copy covers a database without that column yet.
   const [formatPerCat, setFormatPerCatState] = useState<Record<string, DrawFormat>>(() => {
-    try { return JSON.parse(localStorage.getItem(formatKey) ?? "{}") ?? {}; } catch { return {}; }
+    let local: Record<string, DrawFormat> = {};
+    try { local = JSON.parse(localStorage.getItem(formatKey) ?? "{}") ?? {}; } catch { /* ignore */ }
+    return { ...local, ...(tournament.draw_formats ?? {}) };
   });
-  const setFormatPerCat = useCallback((update: (prev: Record<string, DrawFormat>) => Record<string, DrawFormat>) => {
+  const setFormatPerCat = useCallback((update: (prev: Record<string, DrawFormat>) => Record<string, DrawFormat>, persist = false) => {
     setFormatPerCatState((prev) => {
       const next = update(prev);
       try { localStorage.setItem(formatKey, JSON.stringify(next)); } catch { /* storage full or blocked */ }
+      if (persist) {
+        tournamentService.updateTournament(tournament.id, { draw_formats: next }).catch(() => {
+          /* column not migrated yet, or no permission: the device copy still holds it */
+        });
+      }
       return next;
     });
-  }, [formatKey]);
+  }, [formatKey, tournament.id]);
   useEffect(() => {
     if (isHost) return;
     let cancelled = false;
@@ -503,6 +513,22 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
     originalIndex: index,
   }), [playerNameById]);
 
+  /** The draw for one category as it would be generated now (also the preview). */
+  const rowsFor = (cat: string) => {
+    const rawParts = participants[cat] ?? [];
+    if (rawParts.length < 2) return [];
+    if (formatPerCat[cat] === "repechage") {
+      return generateRepechageBracket(rawParts.map(toBracketParticipant), cat, tournament.id, thirdPlacePerCat[cat] ?? false);
+    }
+    const parts = manualOrderPerCat[cat]
+      ? [...rawParts].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""))
+      : rawParts;
+    return generateSingleElimBracket(
+      parts.map(toBracketParticipant), cat, tournament.id, thirdPlacePerCat[cat] ?? false, manualOrderPerCat[cat] ?? false
+    );
+  };
+  const [previewCat, setPreviewCat] = useState<string | null>(null);
+
   const generateBracket = async (onlyCat?: string) => {
     const catsToGenerate = onlyCat ? [onlyCat] : Object.keys(participants);
 
@@ -572,22 +598,7 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
     }
 
     const allRows: any[] = [];
-    for (const cat of catsToGenerate) {
-      const rawParts = participants[cat] ?? [];
-      if (rawParts.length < 2) continue;
-      if (formatPerCat[cat] === "repechage") {
-        allRows.push(...generateRepechageBracket(
-          rawParts.map(toBracketParticipant), cat, tournament.id, thirdPlacePerCat[cat] ?? false
-        ));
-        continue;
-      }
-      const parts = manualOrderPerCat[cat]
-        ? [...rawParts].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""))
-        : rawParts;
-      allRows.push(...generateSingleElimBracket(
-        parts.map(toBracketParticipant), cat, tournament.id, thirdPlacePerCat[cat] ?? false, manualOrderPerCat[cat] ?? false
-      ));
-    }
+    for (const cat of catsToGenerate) allRows.push(...rowsFor(cat));
     if (!allRows.length) {
       toast.error("Need at least 2 participants in a category to generate bracket");
       return;
@@ -952,7 +963,7 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                           key={value}
                           role="radio"
                           aria-checked={on}
-                          onClick={() => setFormatPerCat((p) => ({ ...p, [cat]: value }))}
+                          onClick={() => setFormatPerCat((p) => ({ ...p, [cat]: value }), true)}
                           className={`px-2.5 py-1 rounded-md text-[11px] font-black transition ${on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
                         >
                           {label}
@@ -962,7 +973,10 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                   </div>
                 </div>
                 {formatPerCat[cat] === "repechage" && (
-                  <RepechageSummary entries={(participants[cat] ?? []).length} />
+                  <RepechageSummary
+                    entries={(participants[cat] ?? []).length}
+                    byes={(participants[cat] ?? []).filter((p) => isByeEntry({ displayName: p.display_name ?? "", playerId: p.player_id })).length}
+                  />
                 )}
               </div>
               <div className="flex items-center justify-between">
@@ -985,7 +999,15 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                 </button>
               </div>
               )}
-              <div className="flex justify-end gap-2 pt-2">
+              {previewCat === cat && <DrawPreview rows={rowsFor(cat)} onClose={() => setPreviewCat(null)} />}
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <button
+                  onClick={() => setPreviewCat(previewCat === cat ? null : cat)}
+                  aria-expanded={previewCat === cat}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border-strong text-foreground hover:bg-muted text-xs font-black transition"
+                >
+                  {previewCat === cat ? "Hide preview" : "Preview draw"}
+                </button>
                 <button
                   onClick={() => saveSeeds(cat)}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary text-primary-foreground text-xs font-black shadow transition"
@@ -1010,7 +1032,7 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
 }
 
 /** What a seeded-with-repechage draw will look like for this many entries. */
-function RepechageSummary({ entries }: { entries: number }) {
+function RepechageSummary({ entries, byes = 0 }: { entries: number; byes?: number }) {
   const plan = planRepechage(entries);
   if (!plan) {
     return (
@@ -1026,6 +1048,9 @@ function RepechageSummary({ entries }: { entries: number }) {
   return (
     <p className="text-[11px] leading-relaxed text-muted-foreground">
       {entries} entries · {parts.join(" · ")} · {plan.totalMatches} matches, plus the 3rd place playoff if it's on. Seeds decide every pairing.
+      {byes > 0 && (
+        <> {byes === 1 ? "1 entry is a bye" : `${byes} entries are byes`} (named BYE or Buffer Player): their matches are skipped and their opponents go straight through.</>
+      )}
     </p>
   );
 }
