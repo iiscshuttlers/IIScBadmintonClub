@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { generateSingleElimBracket, planDraw, entryRoundLabel, findWalkoverMatches } from "@/lib/bracketGenerator";
+import { generateRepechageBracket, planRepechage, isRepechageDraw, REPECHAGE_MIN_ENTRIES } from "@/lib/repechageBracket";
 import { exportToImage } from "@/utils/exportUtils";
 import { downloadCSV, readCSVFile } from "@/utils/csvUtils";
 import {
@@ -19,6 +20,8 @@ import { ParticipantSeedingTable } from "./ParticipantSeedingTable";
 import { ParticipantDuplicatesModal, type DuplicateGroupItem } from "./ParticipantDuplicatesModal";
 import { ParticipantContactsModal } from "./ParticipantContactsModal";
 import { fetchParticipantEmails } from "@/services/playerPrivateService";
+
+type DrawFormat = "knockout" | "repechage";
 
 /**
  * `host`: the tournament's creator editing entries outside the Manager (the
@@ -64,6 +67,22 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
   const [adding, setAdding] = useState<string | null>(null);
   const [thirdPlacePerCat, setThirdPlacePerCat] = useState<Record<string, boolean>>({});
   const [manualOrderPerCat, setManualOrderPerCat] = useState<Record<string, boolean>>({});
+  /** Draw format per category. Starts from the draw already made, if any. */
+  const [formatPerCat, setFormatPerCat] = useState<Record<string, DrawFormat>>({});
+  useEffect(() => {
+    if (isHost) return;
+    let cancelled = false;
+    tournamentService.fetchTournamentMatchCodes(tournament.id).then((rows) => {
+      if (cancelled) return;
+      const byCat = new Map<string, { match_code: string }[]>();
+      for (const r of rows) byCat.set(r.category, [...(byCat.get(r.category) ?? []), r]);
+      const found: Record<string, DrawFormat> = {};
+      byCat.forEach((list, cat) => { if (isRepechageDraw(list)) found[cat] = "repechage"; });
+      // A choice made before the codes arrived wins.
+      setFormatPerCat((prev) => ({ ...found, ...prev }));
+    }).catch(() => { /* the toggle just starts on Knockout */ });
+    return () => { cancelled = true; };
+  }, [tournament.id, isHost]);
   const [bulkCat, setBulkCat] = useState<string | null>(null);
   const [allCatImporting, setAllCatImporting] = useState(false);
   const [selectedParts, setSelectedParts] = useState<string[]>([]);
@@ -476,6 +495,13 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
 
     for (const cat of catsToGenerate) {
       const parts = participants[cat] ?? [];
+      if (formatPerCat[cat] === "repechage") {
+        if (parts.length < REPECHAGE_MIN_ENTRIES) {
+          toast.error(`${cat}: the repechage format needs at least ${REPECHAGE_MIN_ENTRIES} entries.`);
+          return;
+        }
+        continue; // entry rounds don't apply: the format places everyone by seed
+      }
       if (parts.length < 2) continue;
       const plan = planDraw(parts.map(toBracketParticipant));
       if (plan.overAllocatedSlots > 0) {
@@ -493,6 +519,14 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
       catsToGenerate,
       { flagOn: isRegistrationFlagOn(tournament) },
     );
+    // The repechage format pairs everyone by seed, so missing seeds matter more.
+    for (const cat of catsToGenerate) {
+      if (formatPerCat[cat] !== "repechage") continue;
+      const unseeded = (participants[cat] ?? []).filter((p) => p.seed == null).length;
+      if (unseeded > 0) {
+        drawWarnings.push(`${cat}: ${unseeded} ${unseeded === 1 ? "entry has" : "entries have"} no seed and will be placed last, in list order.`);
+      }
+    }
     if (drawWarnings.length > 0) {
       const go = await confirm({
         title: "Before you make the draw",
@@ -528,6 +562,12 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
     for (const cat of catsToGenerate) {
       const rawParts = participants[cat] ?? [];
       if (rawParts.length < 2) continue;
+      if (formatPerCat[cat] === "repechage") {
+        allRows.push(...generateRepechageBracket(
+          rawParts.map(toBracketParticipant), cat, tournament.id, thirdPlacePerCat[cat] ?? false
+        ));
+        continue;
+      }
       const parts = manualOrderPerCat[cat]
         ? [...rawParts].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""))
         : rawParts;
@@ -858,8 +898,32 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                 </div>
               ) : (
               <>
-              {/* Per-category 3rd place and manual order toggles */}
-              <div className="pt-2 border-t border-border flex items-center justify-between">
+              {/* Per-category draw format, 3rd place and manual order toggles */}
+              <div className="pt-2 border-t border-border space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground font-bold">Draw format</span>
+                  <div role="radiogroup" aria-label={`${cat} draw format`} className="inline-flex rounded-lg border border-border-strong p-0.5">
+                    {([["knockout", "Knockout"], ["repechage", "Seeded + repechage"]] as const).map(([value, label]) => {
+                      const on = (formatPerCat[cat] ?? "knockout") === value;
+                      return (
+                        <button
+                          key={value}
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => setFormatPerCat((p) => ({ ...p, [cat]: value }))}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-black transition ${on ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {formatPerCat[cat] === "repechage" && (
+                  <RepechageSummary entries={(participants[cat] ?? []).length} />
+                )}
+              </div>
+              <div className="flex items-center justify-between">
                 <span className="text-xs text-muted-foreground font-bold">3rd Place Playoff</span>
                 <button
                   onClick={() => setThirdPlacePerCat((p) => ({ ...p, [cat]: !p[cat] }))}
@@ -868,6 +932,7 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                   <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-foreground shadow transition-transform ${thirdPlacePerCat[cat] ? "translate-x-4" : ""}`} />
                 </button>
               </div>
+              {formatPerCat[cat] !== "repechage" && (
               <div className="flex items-center justify-between">
                 <span className="text-xs text-muted-foreground font-bold">Manual draw order</span>
                 <button
@@ -877,6 +942,7 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                   <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-foreground shadow transition-transform ${manualOrderPerCat[cat] ? "translate-x-4" : ""}`} />
                 </button>
               </div>
+              )}
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   onClick={() => saveSeeds(cat)}
@@ -898,5 +964,26 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
         );
       })()}
     </div>
+  );
+}
+
+/** What a seeded-with-repechage draw will look like for this many entries. */
+function RepechageSummary({ entries }: { entries: number }) {
+  const plan = planRepechage(entries);
+  if (!plan) {
+    return (
+      <p className="text-[11px] text-warning">Needs at least {REPECHAGE_MIN_ENTRIES} entries ({entries} now).</p>
+    );
+  }
+  const parts = [
+    `Round 1: ${plan.round1Matches} matches${plan.round1Bye ? " (top seed has a bye)" : ""}`,
+    `Repechage for Round 1 losers: ${plan.repechageMatches}${plan.repechageBye ? " (loser of the last Round 1 match goes straight through)" : ""}`,
+    plan.playInMatches > 0 ? `Play-in: ${plan.playInMatches}` : null,
+    `Knockout of ${plan.mainDraw}`,
+  ].filter(Boolean);
+  return (
+    <p className="text-[11px] leading-relaxed text-muted-foreground">
+      {entries} entries · {parts.join(" · ")} · {plan.totalMatches} matches, plus the 3rd place playoff if it's on. Seeds decide every pairing.
+    </p>
   );
 }
