@@ -11,6 +11,7 @@ import {
   Users, ShieldCheck, UserPlus, Loader2, CalendarClock, Plus, Trash2,
   Swords, CheckSquare, Square, MapPin,
 } from "lucide-react";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 type Channel = "in_app" | "push";
 type Audience = "tournament" | "officials" | "matches" | "custom";
@@ -272,7 +273,7 @@ export function SendReminderSheet({
       const time = formatMatchTime(m.scheduled_at);
       const court = m.court_number ? `Court ${m.court_number}` : "TBD";
       const cat = CAT_LABELS_SHORT[m.category] ?? m.category;
-      return `${cat} ${m.match_code}: ${m.team1_label ?? "TBD"} vs ${m.team2_label ?? "TBD"} — ${time || "Time TBD"}, ${court}`;
+      return `${cat} ${m.match_code}: ${friendlySlotLabel(m.team1_label ?? "TBD")} vs ${friendlySlotLabel(m.team2_label ?? "TBD")} — ${time || "Time TBD"}, ${court}`;
     });
     setBody("Please report to your court.\n\n" + lines.join("\n"));
   };
@@ -581,7 +582,7 @@ export function SendReminderSheet({
                                 )}
                               </div>
                               <p className="text-xs font-bold text-soft truncate">
-                                {m.team1_label ?? "TBD"} vs {m.team2_label ?? "TBD"}
+                                {friendlySlotLabel(m.team1_label ?? "TBD")} vs {friendlySlotLabel(m.team2_label ?? "TBD")}
                               </p>
                             </div>
                           </button>

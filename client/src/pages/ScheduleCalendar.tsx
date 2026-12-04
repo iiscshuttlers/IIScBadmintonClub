@@ -32,6 +32,7 @@ import {
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { ScheduleView } from "@/pages/ScheduleView";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 interface CalendarEvent {
   date: string;
@@ -196,7 +197,7 @@ export default function ScheduleCalendar() {
             const localDate = new Date(m.scheduled_at);
             const matchDate = `${localDate.getFullYear()}-${String(localDate.getMonth() + 1).padStart(2, "0")}-${String(localDate.getDate()).padStart(2, "0")}`;
             const timeStr = localDate.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-            const title = `${m.category} • ${m.match_code} (${m.team1_label || 'TBD'} vs ${m.team2_label || 'TBD'})`;
+            const title = `${m.category} • ${m.match_code} (${friendlySlotLabel(m.team1_label || 'TBD')} vs ${friendlySlotLabel(m.team2_label || 'TBD')})`;
             
             merged.push({
               date: matchDate,

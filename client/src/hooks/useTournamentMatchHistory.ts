@@ -8,11 +8,63 @@ export interface TournamentRun {
   wins: number;
   losses: number;
   deepest_round_name: string;
-  eliminated: boolean; // true = lost a match; false = still in or won it all
+  eliminated: boolean; // true = lost their latest match; false = still in or won it all
 }
 
 /** A run while it is being built; `_round` tracks the deepest round seen. */
-type RunInProgress = TournamentRun & { _round?: number };
+type RunInProgress = TournamentRun & { _round: number };
+
+export interface RunMatchRow {
+  tournament_id: string;
+  category: string;
+  round: number;
+  round_name: string | null;
+  winner_side: number | null;
+  player1_id: string | null;
+  player2_id: string | null;
+  player3_id: string | null;
+  player4_id: string | null;
+  tournaments?: { name: string | null } | null;
+}
+
+/**
+ * One run per tournament + category. A player is out only when they lost
+ * their latest match: in a repechage draw a Round 1 loss isn't the end, so
+ * an earlier loss must not mark the run as eliminated.
+ */
+export function buildTournamentRuns(rows: RunMatchRow[], playerId: string): TournamentRun[] {
+  const map = new Map<string, RunInProgress>();
+  const sorted = [...rows].sort((a, b) => (a.round ?? 0) - (b.round ?? 0));
+  for (const m of sorted) {
+    const key = `${m.tournament_id}__${m.category}`;
+    const isTeam1 = m.player1_id === playerId || m.player3_id === playerId;
+    const playerWon = (isTeam1 && m.winner_side === 1) || (!isTeam1 && m.winner_side === 2);
+    const roundName = m.round_name ?? `Round ${m.round}`;
+
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, {
+        tournament_id: m.tournament_id,
+        tournament_name: m.tournaments?.name ?? "Tournament",
+        category: m.category,
+        wins: playerWon ? 1 : 0,
+        losses: playerWon ? 0 : 1,
+        deepest_round_name: roundName,
+        eliminated: !playerWon,
+        _round: m.round ?? 0,
+      });
+      continue;
+    }
+    if (playerWon) existing.wins++;
+    else existing.losses++;
+    if ((m.round ?? 0) >= existing._round) {
+      existing._round = m.round ?? 0;
+      existing.deepest_round_name = roundName;
+      existing.eliminated = !playerWon; // the latest result decides
+    }
+  }
+  return Array.from(map.values()).map(({ _round, ...run }) => run);
+}
 
 export function useTournamentMatchHistory(playerId: string | undefined) {
   return useQuery<TournamentRun[]>({
@@ -34,40 +86,7 @@ export function useTournamentMatchHistory(playerId: string | undefined) {
       if (error) throw error;
       if (!data) return [];
 
-      // Group by tournament + category
-      const map = new Map<string, RunInProgress>();
-
-      for (const m of data) {
-        const key = `${m.tournament_id}__${m.category}`;
-        const isTeam1 =
-          m.player1_id === playerId || m.player3_id === playerId;
-        const playerWon =
-          (isTeam1 && m.winner_side === 1) ||
-          (!isTeam1 && m.winner_side === 2);
-
-        const existing = map.get(key);
-        if (!existing) {
-          map.set(key, {
-            tournament_id: m.tournament_id,
-            tournament_name: m.tournaments?.name ?? "Tournament",
-            category: m.category,
-            wins: playerWon ? 1 : 0,
-            losses: playerWon ? 0 : 1,
-            deepest_round_name: m.round_name ?? `Round ${m.round}`,
-            eliminated: !playerWon,
-          });
-        } else {
-          if (playerWon) existing.wins++;
-          else { existing.losses++; existing.eliminated = true; }
-          // Keep the highest round as "deepest"
-          if (m.round > existing._round) {
-            existing.deepest_round_name = m.round_name ?? `Round ${m.round}`;
-          }
-          existing._round = Math.max(existing._round ?? 0, m.round);
-        }
-      }
-
-      return Array.from(map.values());
+      return buildTournamentRuns(data as unknown as RunMatchRow[], playerId);
     },
   });
 }

@@ -4,6 +4,7 @@ import { format, formatDistanceToNowStrict } from "date-fns";
 import { Trophy, Clock, Shield, Edit2, Lock, FileText, CheckCircle2 } from "lucide-react";
 import { resolveTeamName } from "@/lib/teamNames";
 import { MatchScorecardModal } from "@/components/feed/MatchScorecardModal";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 export interface RecentMatchData {
   id: string;
@@ -225,7 +226,7 @@ export function RecentMatchCard({ match, isAdmin, currentUserId, onEdit }: Recen
                 </span>
                 {match.team1_label && match.team1_label.trim().toLowerCase() !== team1DisplayName.trim().toLowerCase() && (
                   <span className="text-[10px] text-muted-foreground font-mono block">
-                    {match.team1_label}
+                    {friendlySlotLabel(match.team1_label)}
                   </span>
                 )}
               </div>
@@ -268,7 +269,7 @@ export function RecentMatchCard({ match, isAdmin, currentUserId, onEdit }: Recen
                 </span>
                 {match.team2_label && match.team2_label.trim().toLowerCase() !== team2DisplayName.trim().toLowerCase() && (
                   <span className="text-[10px] text-muted-foreground font-mono block">
-                    {match.team2_label}
+                    {friendlySlotLabel(match.team2_label)}
                   </span>
                 )}
               </div>

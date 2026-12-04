@@ -19,6 +19,7 @@ import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { subscriptionService, type TournamentSubscription, type PlayerSubscription } from "@/services/subscriptionService";
 import { PLAYER_PUBLIC_COLUMNS } from "@/lib/playerColumns";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 export default function SubscriptionsPage() {
   const { session, profile, refreshProfile } = useAuth();
@@ -487,7 +488,7 @@ export default function SubscriptionsPage() {
                     const labelKnown = (l?: string | null) => !!l && l.trim() && l.trim().toUpperCase() !== "TBD";
                     const hasTeams = labelKnown(m?.team1_label) || labelKnown(m?.team2_label);
                     const title = hasTeams
-                      ? `${m?.team1_label || "TBD"} vs ${m?.team2_label || "TBD"}`
+                      ? `${friendlySlotLabel(m?.team1_label || "TBD")} vs ${friendlySlotLabel(m?.team2_label || "TBD")}`
                       : [m?.round_name, m?.match_code].filter(Boolean).join(" · ") || "Upcoming match";
                     const link = m?.tournament_id
                       ? `/tournaments/${m.tournament_id}/matches/${sub.match_id}`

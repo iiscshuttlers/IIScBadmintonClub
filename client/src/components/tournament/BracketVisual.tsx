@@ -65,6 +65,16 @@ interface BracketVisualProps {
   seeds?: PublishedSeeds | null;
 }
 
+interface BracketVisualInnerProps extends BracketVisualProps {
+  /**
+   * Every match of the category, for the player roadmap and search, when the
+   * tree only draws part of it (a repechage draw's knockout).
+   */
+  journeyMatches?: BracketMatch[];
+  /** Open this player's roadmap (bumping `n` re-opens the same name). */
+  focusRequest?: { name: string; n: number } | null;
+}
+
 const sideSeeds = (m: BracketMatch, seeds: PublishedSeeds | null | undefined): [number | null, number | null] => [
   seedForSide(seeds, [m.player1_id, m.player3_id], m.team1_label),
   seedForSide(seeds, [m.player2_id, m.player4_id], m.team2_label),
@@ -247,7 +257,7 @@ function RoadmapPanel({ player, matches, isMobile, onClose }: RoadmapPanelProps)
                       <div className="flex items-center gap-1 min-w-0">
                         {playerWon && <Trophy size={9} className="text-gold shrink-0" />}
                         <span className={`text-[10px] font-black truncate ${playerWon ? "text-gold" : playerLost ? "text-muted-foreground" : "text-foreground"}`}>
-                          {playerName}
+                          {friendlySlotLabel(playerName)}
                         </span>
                       </div>
                       {sets && (
@@ -264,7 +274,7 @@ function RoadmapPanel({ player, matches, isMobile, onClose }: RoadmapPanelProps)
                     {/* Opponent row */}
                     <div className={`px-2.5 flex items-center justify-between gap-1 ${playerLost ? "bg-warning/10" : ""}`} style={{ minHeight: 36 }}>
                       <span className={`text-[10px] font-semibold truncate ${playerLost ? "text-warning" : "text-muted-foreground"}`}>
-                        {opponentName}
+                        {friendlySlotLabel(opponentName)}
                       </span>
                       {sets && (
                         <div className="flex gap-0.5 shrink-0">
@@ -360,6 +370,8 @@ class BracketVisualErrorBoundary extends React.Component<
 }
 
 export function BracketVisual(props: BracketVisualProps) {
+  // A name tapped in the early-stage lists opens that player's roadmap in the tree.
+  const [focusRequest, setFocusRequest] = useState<{ name: string; n: number } | null>(null);
   // A seeded-with-repechage draw: Round 1, Repechage and Play-in don't halve
   // like a tree, so they show as lists and the picture holds the knockout only.
   const early = props.matches.filter(isRepechageEarlyStage);
@@ -375,11 +387,25 @@ export function BracketVisual(props: BracketVisualProps) {
   return (
     <BracketVisualErrorBoundary>
       <div className="space-y-4">
-        <RepechageStages key={props.category} matches={early} seeds={props.seeds} />
+        <RepechageStages
+          key={props.category}
+          matches={early}
+          seeds={props.seeds}
+          onPlayerClick={props.enablePathHighlight && knockout.length > 0
+            ? (name) => setFocusRequest((prev) => ({ name, n: (prev?.n ?? 0) + 1 }))
+            : undefined}
+        />
         {knockout.length > 0 && (
           <div>
             <h3 className="text-sm font-black text-foreground mb-2 px-1">Knockout</h3>
-            <BracketVisualInner key={props.category} {...props} matches={knockout} rounds={knockoutRounds} />
+            <BracketVisualInner
+              key={props.category}
+              {...props}
+              matches={knockout}
+              rounds={knockoutRounds}
+              journeyMatches={props.matches}
+              focusRequest={focusRequest}
+            />
           </div>
         )}
       </div>
@@ -387,7 +413,7 @@ export function BracketVisual(props: BracketVisualProps) {
   );
 }
 
-function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onExportExcel, tournamentName = "Tournament", category = "All", seeds }: BracketVisualProps) {
+function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onExportExcel, tournamentName = "Tournament", category = "All", seeds, journeyMatches, focusRequest }: BracketVisualInnerProps) {
   const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [bracketSegment, setBracketSegment] = useState<string>("full");
@@ -396,6 +422,12 @@ function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onEx
   const [scale, setScale] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showRoadmap, setShowRoadmap] = useState(false);
+  const roadMatches = journeyMatches ?? matches;
+  useEffect(() => {
+    if (!focusRequest || !enablePathHighlight) return;
+    setSelectedPlayer(focusRequest.name);
+    setShowRoadmap(true);
+  }, [focusRequest, enablePathHighlight]);
   const normalContainerRef = useRef<HTMLDivElement>(null);
   const fsContainerRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
@@ -488,7 +520,17 @@ function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onEx
       return;
     }
 
-    const hit = findInBracket(roundData, val);
+    const lower = val.toLowerCase();
+    // A player still in Round 1 or the repechage isn't in the tree; an exact
+    // name there beats a loose (fuzzy) hit in the tree.
+    const earlyName = journeyMatches
+      ? roadMatches
+          .flatMap((m) => [m.team1_label, m.team2_label])
+          .find((l): l is string => !!l && !isPlaceholderLabel(l) && l.toLowerCase().includes(lower))
+      : undefined;
+    const treeHit = findInBracket(roundData, val);
+    const treeIsExact = !!treeHit?.playerName?.toLowerCase().includes(lower);
+    const hit = treeHit && (treeIsExact || !earlyName) ? treeHit : null;
 
     if (hit) {
       const { pos: foundPos, ri: foundRi, playerName: exactPlayerName } = hit;
@@ -511,7 +553,10 @@ function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onEx
       normalContainerRef.current?.scrollTo(scrollOpts(normalContainerRef.current));
       fsContainerRef.current?.scrollTo(scrollOpts(fsContainerRef.current));
     } else {
-      if (val.length >= 2) {
+      if (earlyName && enablePathHighlight) {
+        setSelectedPlayer(earlyName);
+        setShowRoadmap(true);
+      } else if (val.length >= 2) {
         setSelectedPlayer(null);
         setShowRoadmap(false);
       }
@@ -1058,7 +1103,7 @@ function BracketVisualInner({ matches, rounds, enablePathHighlight = false, onEx
       {enablePathHighlight && selectedPlayer && showRoadmap && (
         <RoadmapPanel
           player={selectedPlayer}
-          matches={matches}
+          matches={roadMatches}
           isMobile={isMobile}
           onClose={() => setShowRoadmap(false)}
         />

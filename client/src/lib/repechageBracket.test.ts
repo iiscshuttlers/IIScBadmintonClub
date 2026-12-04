@@ -6,6 +6,7 @@ import {
   isRepechageDraw,
   isRepechageEarlyStage,
   friendlySlotLabel,
+  defaultRepechageStageRules,
 } from "./repechageBracket";
 import type { BracketParticipant, TournamentMatchInsert } from "./bracketGenerator";
 
@@ -170,5 +171,27 @@ describe("friendlySlotLabel", () => {
     expect(friendlySlotLabel("Winner of MS_R2_03")).toBe("Winner of R2 #3");
     expect(friendlySlotLabel("Winner of Play-in")).toBe("Winner of Play-in");
     expect(friendlySlotLabel("Abhishek / Rahul")).toBe("Abhishek / Rahul");
+  });
+});
+
+describe("defaultRepechageStageRules", () => {
+  it("sets the sheets' rules per round for a 42-entry draw", () => {
+    const rules = defaultRepechageStageRules(generateRepechageBracket(entrants(42), "MS", "t1", true));
+    expect(rules.map((r) => `${r.round_name}:${r.points_to_win}/${r.best_of_sets}/${r.golden_point}`)).toEqual([
+      "Round 1:30/1/30",
+      "Repechage:30/1/30",
+      "Round of 32:30/1/30",
+      "Round of 16:30/1/30",
+      "Quarterfinal:15/3/21",
+      "Semifinal:15/3/21",
+      "Final:21/3/30",
+    ]);
+  });
+
+  it("covers the play-in and gives one rule per round", () => {
+    const rows = generateRepechageBracket(entrants(19), "XD", "t1", true);
+    const rules = defaultRepechageStageRules(rows);
+    expect(rules.map((r) => r.round_name)).toEqual(["Round 1", "Repechage", "Play-in", "Quarterfinal", "Semifinal", "Final"]);
+    expect(new Set(rows.map((r) => r.round)).size).toBe(rules.length);
   });
 });

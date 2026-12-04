@@ -55,6 +55,7 @@ import {
 } from "./umpireTournamentLogic";
 import { matchRules } from "@/lib/badmintonScore";
 import { isByeLabel } from "@/lib/umpire/umpireStateLogic";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 export interface TournamentMatchForUmpire {
   id: string;
@@ -204,7 +205,7 @@ export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament }: 
       });
 
       toast.success("Score submitted", {
-        description: `${directScoreFor.team1_label ?? "Team 1"} vs ${directScoreFor.team2_label ?? "Team 2"}: ${scoreStr}`,
+        description: `${friendlySlotLabel(directScoreFor.team1_label ?? "Team 1")} vs ${friendlySlotLabel(directScoreFor.team2_label ?? "Team 2")}: ${scoreStr}`,
       });
       setDirectScoreFor(null);
       goTo(UMPIRE_ROOT, { replace: true });
@@ -700,11 +701,11 @@ export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament }: 
                       return (
                         <div className="flex items-center justify-between gap-2 mt-1.5">
                           <span className={cn("font-bold text-xs truncate flex-1", t1Won ? "text-success" : t2Won ? "text-muted-foreground line-through decoration-soft" : "text-foreground")}>
-                            {t1Won && <CheckCircle2 className="w-3 h-3 inline mr-0.5 -mt-0.5" />}{m.team1_label ?? "TBD"}
+                            {t1Won && <CheckCircle2 className="w-3 h-3 inline mr-0.5 -mt-0.5" />}{friendlySlotLabel(m.team1_label ?? "TBD")}
                           </span>
                           <span className="text-[9px] font-black text-danger shrink-0">vs</span>
                           <span className={cn("font-bold text-xs truncate flex-1 text-right", t2Won ? "text-success" : t1Won ? "text-muted-foreground line-through decoration-soft" : "text-foreground")}>
-                            {m.team2_label ?? "TBD"}{t2Won && <CheckCircle2 className="w-3 h-3 inline ml-0.5 -mt-0.5" />}
+                            {friendlySlotLabel(m.team2_label ?? "TBD")}{t2Won && <CheckCircle2 className="w-3 h-3 inline ml-0.5 -mt-0.5" />}
                           </span>
                         </div>
                       );
@@ -927,7 +928,7 @@ export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament }: 
                                         t1Won ? "text-success" : t2Won ? "text-muted-foreground" : "text-foreground group-hover:text-primary"
                                       )}>
                                         {t1Won && <CheckCircle2 className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />}
-                                        {m.team1_label ?? "TBD"}
+                                        {friendlySlotLabel(m.team1_label ?? "TBD")}
                                       </span>
                                     </div>
                                     <div className="shrink-0 flex flex-col items-center justify-center px-2 sm:px-3">
@@ -944,7 +945,7 @@ export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament }: 
                                         t2Won ? "text-success" : t1Won ? "text-muted-foreground" : "text-foreground group-hover:text-primary"
                                       )}>
                                         {t2Won && <CheckCircle2 className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />}
-                                        {m.team2_label ?? "TBD"}
+                                        {friendlySlotLabel(m.team2_label ?? "TBD")}
                                       </span>
                                     </div>
                                   </div>
@@ -1011,12 +1012,12 @@ export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament }: 
             <div className="flex items-center justify-between gap-2">
               <div className="flex-1 min-w-0">
                 <p className="text-[9px] text-muted-foreground font-bold uppercase">Team 1</p>
-                <p className="text-foreground font-black text-xs truncate">{selectedMatch.team1_label ?? "TBD"}</p>
+                <p className="text-foreground font-black text-xs truncate">{friendlySlotLabel(selectedMatch.team1_label ?? "TBD")}</p>
               </div>
               <span className="text-[9px] font-black text-danger bg-card px-2 py-0.5 rounded-full shrink-0">VS</span>
               <div className="flex-1 min-w-0 text-right">
                 <p className="text-[9px] text-muted-foreground font-bold uppercase">Team 2</p>
-                <p className="text-foreground font-black text-xs truncate">{selectedMatch.team2_label ?? "TBD"}</p>
+                <p className="text-foreground font-black text-xs truncate">{friendlySlotLabel(selectedMatch.team2_label ?? "TBD")}</p>
               </div>
             </div>
 
@@ -1140,7 +1141,7 @@ export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament }: 
                 <CalendarDays className="w-10 h-10 text-info mx-auto" />
                 <h2 className="text-lg font-black text-foreground uppercase tracking-wider">Reschedule</h2>
                 <p className="text-xs text-muted-foreground">
-                  {rescheduleFor.match_code} · {rescheduleFor.team1_label ?? "TBD"} vs {rescheduleFor.team2_label ?? "TBD"}
+                  {rescheduleFor.match_code} · {friendlySlotLabel(rescheduleFor.team1_label ?? "TBD")} vs {friendlySlotLabel(rescheduleFor.team2_label ?? "TBD")}
                 </p>
               </div>
 
@@ -1263,16 +1264,16 @@ export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament }: 
                 <ClipboardEdit className="w-10 h-10 text-success mx-auto" />
                 <h2 className="text-lg font-black text-foreground uppercase tracking-wider">Submit Score</h2>
                 <p className="text-xs text-muted-foreground">
-                  {directScoreFor.match_code} · {directScoreFor.team1_label ?? "TBD"} vs {directScoreFor.team2_label ?? "TBD"}
+                  {directScoreFor.match_code} · {friendlySlotLabel(directScoreFor.team1_label ?? "TBD")} vs {friendlySlotLabel(directScoreFor.team2_label ?? "TBD")}
                 </p>
                 <p className="text-[11px] font-bold text-soft">{describeMatchRules(matchRules(directScoreFor))}</p>
               </div>
 
               <div className="space-y-3">
                 <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-center text-[10px] font-black uppercase tracking-widest text-muted-foreground px-1">
-                  <span className="truncate">{directScoreFor.team1_label ?? "Team 1"}</span>
+                  <span className="truncate">{friendlySlotLabel(directScoreFor.team1_label ?? "Team 1")}</span>
                   <span />
-                  <span className="truncate text-right">{directScoreFor.team2_label ?? "Team 2"}</span>
+                  <span className="truncate text-right">{friendlySlotLabel(directScoreFor.team2_label ?? "Team 2")}</span>
                 </div>
 
                 {directSets.map((set, i) => (

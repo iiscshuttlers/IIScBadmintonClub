@@ -16,6 +16,7 @@
  *    scheduled_at (nulls last), round, match_number.
  */
 
+import { friendlySlotLabel } from "./slotLabel";
 import { parseDiscipline, type Discipline } from "@/lib/tournamentRoutes";
 import { publishedSeedCount } from "@/lib/seeding";
 
@@ -207,7 +208,8 @@ function side(
   const text = (label ?? "").trim();
   const seed = seeds ? playerIds.map((id) => seeds.get(`${seedKey}::${id}`)).find((s) => s != null) ?? null : null;
   return {
-    label: text || "To be decided",
+    // "Loser of XD_RD1_09" → "Loser of R1 #9"; real names are unchanged.
+    label: friendlySlotLabel(text) || "To be decided",
     isTbd: !text || /^tbd$/i.test(text),
     isBye: BYE_RE.test(text),
     isWinner,

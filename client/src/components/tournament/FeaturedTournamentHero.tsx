@@ -9,6 +9,7 @@ import { getEventFamily } from "@/lib/tournamentTheme";
 import { parseScoreSets, startsInLabel } from "@/lib/tournamentHub";
 import type { LiveScorePeek } from "@/hooks/useLiveScoresFor";
 import type { MyRole } from "@/hooks/useMyTournamentRoles";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 export interface FeaturedTournamentHeroProps {
   /** A live or upcoming tournament (see pickFeaturedTournament). */
@@ -68,7 +69,7 @@ export function FeaturedTournamentHero({ tournament: t, href, liveScore, myRole,
               >
                 <span className="w-2.5 h-2.5 rounded-full bg-live animate-pulse" aria-hidden="true" />
                 <span className="font-bold text-foreground">
-                  {liveScore.team1_label || "Side 1"} vs {liveScore.team2_label || "Side 2"}
+                  {friendlySlotLabel(liveScore.team1_label || "Side 1")} vs {friendlySlotLabel(liveScore.team2_label || "Side 2")}
                 </span>
                 {sets.length > 0 && (
                   <span className="flex items-center gap-1.5 font-mono font-black text-live tabular-nums">

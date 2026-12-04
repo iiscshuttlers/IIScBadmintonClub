@@ -11,6 +11,7 @@ import { PollsSection } from "@/components/feed/PollsSection";
 import { BarChart2, Plus, Minus } from "lucide-react";
 import { useAnyTournamentLive } from "@/hooks/queries/useAnyTournamentLive";
 import { HomeLiveStrip } from "@/components/home/HomeLiveStrip";
+import { friendlySlotLabel } from "@/lib/slotLabel";
 
 /**
  * Home "Happening now": the active tournament, live score tickers for every
@@ -378,7 +379,7 @@ export function ActiveTournamentWidget() {
                               isCompleted ? "text-muted-foreground" : 
                               "text-soft"
                             }`}>
-                              {m.team1_label}
+                              {friendlySlotLabel(m.team1_label)}
                             </p>
                           </div>
                           
@@ -393,7 +394,7 @@ export function ActiveTournamentWidget() {
                               isCompleted ? "text-muted-foreground" : 
                               "text-soft"
                             }`}>
-                              {m.team2_label}
+                              {friendlySlotLabel(m.team2_label)}
                             </p>
                           </div>
                         </div>
