@@ -159,11 +159,16 @@ describe("helpers", () => {
 });
 
 describe("friendlySlotLabel", () => {
-  it("shortens early-stage placeholders and leaves everything else", () => {
+  it("shortens match-code placeholders and leaves everything else", () => {
     expect(friendlySlotLabel("Loser of XD_RD1_09")).toBe("Loser of R1 #9");
     expect(friendlySlotLabel("Winner of MS_REP_10")).toBe("Winner of Rep #10");
     expect(friendlySlotLabel("Winner of XD_PI_07")).toBe("Winner of Play-in #7");
-    expect(friendlySlotLabel("Winner of MS_QF_01")).toBe("Winner of MS_QF_01");
+    expect(friendlySlotLabel("Winner of MS_KO32_01")).toBe("Winner of R32 #1");
+    expect(friendlySlotLabel("Winner of MS_KO16_08")).toBe("Winner of R16 #8");
+    expect(friendlySlotLabel("Winner of MS_QF_02")).toBe("Winner of QF #2");
+    expect(friendlySlotLabel("Loser of MS_SF_01")).toBe("Loser of SF #1");
+    expect(friendlySlotLabel("Winner of MS_R2_03")).toBe("Winner of R2 #3");
+    expect(friendlySlotLabel("Winner of Play-in")).toBe("Winner of Play-in");
     expect(friendlySlotLabel("Abhishek / Rahul")).toBe("Abhishek / Rahul");
   });
 });
