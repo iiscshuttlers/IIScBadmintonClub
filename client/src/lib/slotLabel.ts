@@ -19,3 +19,19 @@ export function friendlySlotLabel(label: string | null | undefined): string {
     },
   );
 }
+
+/**
+ * Whether a match can be played yet: both sides hold an entry. Otherwise the
+ * earlier matches it waits on, readable ("R1 #3", "Rep #2"); an empty or TBD
+ * side waits on something unnamed.
+ */
+export function matchReadiness(m: { team1_label?: string | null; team2_label?: string | null }): { ready: boolean; waitsFor: string[] } {
+  const waitsFor: string[] = [];
+  for (const raw of [m.team1_label, m.team2_label]) {
+    const label = (raw ?? "").trim();
+    const ref = /^(?:Winner|Loser) of (.+)$/i.exec(label);
+    if (ref) waitsFor.push(friendlySlotLabel(label).replace(/^(?:Winner|Loser) of /i, ""));
+    else if (!label || /^tbd$/i.test(label)) waitsFor.push("an earlier result");
+  }
+  return { ready: waitsFor.length === 0, waitsFor: [...new Set(waitsFor)] };
+}

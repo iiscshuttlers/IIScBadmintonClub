@@ -23,7 +23,7 @@ import {
   Loader2, CalendarClock, MapPin, Clock, Check, Swords, LayoutGrid,
   RefreshCw, AlertTriangle, Radio, ShieldAlert, Sparkles, X,
 } from "lucide-react";
-import { friendlySlotLabel } from "@/lib/slotLabel";
+import { friendlySlotLabel, matchReadiness } from "@/lib/slotLabel";
 
 const CAT_LABELS: Record<string, string> = {
   MS: "Men's Singles", WS: "Women's Singles", MD: "Men's Doubles",
@@ -417,6 +417,17 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
           <span className="text-[11px] font-bold text-muted-foreground">{CAT_LABELS[m.category] ?? m.category}</span>
           <span className="text-[11px] text-muted-foreground">· {m.round_name}</span>
           {live && <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-black text-live"><Radio className="w-3 h-3 animate-pulse" /> Live</span>}
+          {!live && !m.is_tie && m.status !== "completed" && m.status !== "walkover" && (() => {
+            // Repechage and later rounds depend on earlier results: say which.
+            const r = matchReadiness(m);
+            return r.ready ? (
+              <span className="ml-auto text-[10px] font-black uppercase tracking-wider text-success bg-success/10 px-1.5 py-0.5 rounded-md">Ready</span>
+            ) : (
+              <span className="ml-auto text-[10px] font-bold text-muted-foreground bg-muted px-1.5 py-0.5 rounded-md" title="Can't be played until these finish">
+                Waits for {r.waitsFor.join(" & ")}
+              </span>
+            );
+          })()}
         </div>
         <div className="mt-1.5 flex items-center gap-2 min-w-0">
           <span className="text-sm font-black text-foreground truncate flex-1 text-right">{friendlySlotLabel(m.team1_label ?? "TBD")}</span>

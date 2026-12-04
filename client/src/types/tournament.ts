@@ -25,6 +25,8 @@ export interface Tournament {
   ignore_gender_rules?: boolean;
   play_dead_rubbers?: boolean;
   tie_format_config?: any;
+  /** Per-category draw format chosen before the draw ({"XD": "repechage"}). */
+  draw_formats?: Record<string, "knockout" | "repechage"> | null;
   max_rubbers_per_player?: number;
   team_roster_min?: number;
   require_app_registration?: boolean;

@@ -112,7 +112,16 @@ export function planRepechage(n: number): RepechagePlan | null {
   };
 }
 
+/**
+ * A padding entry the organisers add to keep the draw's shape ("BYE",
+ * "Buffer Player"): it never plays. Real (linked) players never count.
+ */
+export function isByeEntry(p: Pick<BracketParticipant, "displayName" | "playerId">): boolean {
+  return !p.playerId && /^(bye|buffer(\s+player)?)$/i.test(p.displayName.trim());
+}
+
 type Source =
+  | { kind: "bye" }
   | { kind: "entry"; participant: BracketParticipant }
   | { kind: "winner"; code: string }
   | { kind: "loser"; code: string };
@@ -223,12 +232,36 @@ export function generateRepechageBracket(
     });
   }
 
+  // Bye entries: a match against one is never played. Its other side takes
+  // the winner's place and the bye takes the loser's, all the way through,
+  // so the draw keeps the shape the organisers padded it to.
+  const resolved = new Map<string, { winner: Source; loser: Source }>();
+  const resolve = (src: Source): Source => {
+    if (src.kind === "entry") return isByeEntry(src.participant) ? { kind: "bye" } : src;
+    if (src.kind === "bye") return src;
+    const r = resolved.get(src.code);
+    return r ? (src.kind === "winner" ? r.winner : r.loser) : src;
+  };
+  const played: DraftMatch[] = [];
+  for (const d of drafts) {
+    const a = resolve(d.a);
+    const b = resolve(d.b);
+    if (a.kind === "bye" || b.kind === "bye") {
+      const other = a.kind === "bye" ? b : a;
+      resolved.set(d.code, { winner: other, loser: { kind: "bye" } });
+      continue;
+    }
+    played.push({ ...d, a, b });
+  }
+
   // Rows, then wire each source match to the slot it feeds.
-  const rows: TournamentMatchInsert[] = drafts.map((d) => {
+  const rows: TournamentMatchInsert[] = played.map((d) => {
     const side = (s: Source) =>
       s.kind === "entry"
         ? { label: s.participant.displayName, playerId: s.participant.playerId, partnerId: s.participant.partnerId }
-        : { label: `${s.kind === "winner" ? "Winner" : "Loser"} of ${s.code}`, playerId: null, partnerId: null };
+        : s.kind === "bye"
+          ? { label: "BYE", playerId: null, partnerId: null } // unreachable: bye matches are dropped
+          : { label: `${s.kind === "winner" ? "Winner" : "Loser"} of ${s.code}`, playerId: null, partnerId: null };
     const a = side(d.a);
     const b = side(d.b);
     return {
@@ -251,9 +284,9 @@ export function generateRepechageBracket(
     };
   });
   const byCode = new Map(rows.map((r) => [r.match_code, r]));
-  drafts.forEach((d) => {
+  played.forEach((d) => {
     ([[d.a, 1], [d.b, 2]] as const).forEach(([s, position]) => {
-      if (s.kind === "entry") return;
+      if (s.kind === "entry" || s.kind === "bye") return;
       const from = byCode.get(s.code);
       if (!from) return;
       if (s.kind === "winner") {

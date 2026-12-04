@@ -7,6 +7,7 @@ import {
   isRepechageEarlyStage,
   friendlySlotLabel,
   defaultRepechageStageRules,
+  isByeEntry,
 } from "./repechageBracket";
 import type { BracketParticipant, TournamentMatchInsert } from "./bracketGenerator";
 
@@ -193,5 +194,46 @@ describe("defaultRepechageStageRules", () => {
     const rules = defaultRepechageStageRules(rows);
     expect(rules.map((r) => r.round_name)).toEqual(["Round 1", "Repechage", "Play-in", "Quarterfinal", "Semifinal", "Final"]);
     expect(new Set(rows.map((r) => r.round)).size).toBe(rules.length);
+  });
+});
+
+describe("bye entries", () => {
+  const withBuffer = () => [...entrants(41), { playerId: null, partnerId: null, displayName: "Buffer Player", seed: 42 }];
+
+  it("skips the Buffer Player's matches and moves the others straight on", () => {
+    const rows = generateRepechageBracket(withBuffer(), "MS", "t1", true);
+    const byCode = new Map(rows.map((r) => [r.match_code, r]));
+    // Round 1 #1 (seed 1 v Buffer) and Repechage #1 (Buffer v loser of R1 #20) are never played.
+    expect(byCode.has("MS_RD1_01")).toBe(false);
+    expect(byCode.has("MS_REP_01")).toBe(false);
+    expect(rows).toHaveLength(63 - 2);
+    expect(rows.some((r) => /buffer|bye/i.test(`${r.team1_label} ${r.team2_label}`))).toBe(false);
+    // Seed 1 is placed straight into the Round of 32 against the winner of Rep #10.
+    expect(byCode.get("MS_KO32_01")).toMatchObject({ team1_label: "Seed 1", team2_label: "Winner of MS_REP_10" });
+    // The loser of R1 #20 takes Rep #1's knockout slot (sheet M43: W10 v W22).
+    const ko = rows.find((r) => r.team2_label === "Loser of MS_RD1_20" || r.team1_label === "Loser of MS_RD1_20")!;
+    expect(ko.round_name).toBe("Round of 32");
+    expect([ko.team1_label, ko.team2_label]).toContain("Winner of MS_RD1_10");
+    expect(byCode.get("MS_RD1_20")!.advances_to_match_loser).toBe(ko.match_code);
+  });
+
+  it("leaves no dangling links", () => {
+    const rows = generateRepechageBracket(withBuffer(), "MS", "t1", true);
+    const codes = new Set(rows.map((r) => r.match_code));
+    for (const r of rows) {
+      if (r.advances_to_match) expect(codes.has(r.advances_to_match)).toBe(true);
+      if (r.advances_to_match_loser) expect(codes.has(r.advances_to_match_loser)).toBe(true);
+      for (const l of [r.team1_label, r.team2_label]) {
+        const m = /^(?:Winner|Loser) of (.+)$/.exec(l);
+        if (m) expect(codes.has(m[1])).toBe(true);
+      }
+    }
+  });
+
+  it("only treats unlinked BYE / Buffer names as byes", () => {
+    expect(isByeEntry({ displayName: "BYE", playerId: null })).toBe(true);
+    expect(isByeEntry({ displayName: " buffer player ", playerId: null })).toBe(true);
+    expect(isByeEntry({ displayName: "Buffer Player", playerId: "p1" })).toBe(false);
+    expect(isByeEntry({ displayName: "Byeong Kim", playerId: null })).toBe(false);
   });
 });

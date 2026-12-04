@@ -127,7 +127,7 @@ function StageMatchCard({
           tabIndex={clickable ? 0 : undefined}
           onClick={clickable ? () => onPlayerClick!(side.label) : undefined}
           onKeyDown={clickable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPlayerClick!(side.label); } } : undefined}
-          title={clickable ? `Show ${side.label}'s road through the draw` : undefined}
+          aria-label={clickable ? `Show ${side.label}'s road through the draw` : undefined}
           className={cn(
             "flex items-center gap-2 px-3 py-2",
             i === 0 && "border-b border-border",

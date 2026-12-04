@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "https://esm.sh/jose@5.2.2";
 import { getNotificationTargets } from "../_shared/notifications.ts";
+import { friendlySlotLabel } from "../_shared/slotLabel.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -161,7 +162,7 @@ serve(async () => {
         return now >= triggerTime && now - triggerTime < CATCHUP_WINDOW_MS;
       };
       const notifiedThisMatch = new Set<string>();
-      const vs = `${match.team1_label || "Team 1"} vs ${match.team2_label || "Team 2"}`;
+      const vs = `${friendlySlotLabel(match.team1_label || "Team 1")} vs ${friendlySlotLabel(match.team2_label || "Team 2")}`;
       const timeStr = istTime(match.scheduled_at);
       const courtStr = match.court_number ? ` on Court ${match.court_number}` : "";
 

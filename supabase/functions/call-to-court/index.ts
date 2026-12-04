@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { courtLabel, LIVE_STATUSES } from "../_shared/courtQueue.ts";
+import { friendlySlotLabel } from "../_shared/slotLabel.ts";
 
 /**
  * "Call to court": an umpire/official taps a button and players get an
@@ -108,7 +109,7 @@ Deno.serve(async (req) => {
     let body: string;
     if (wholeMatch) {
       title = `📣 ${where ?? "Your court"} is ready for you`;
-      body = `${m.category ? m.category + " · " : ""}${m.team1_label || "Side 1"} vs ${m.team2_label || "Side 2"} — please come to the court now.`;
+      body = `${m.category ? m.category + " · " : ""}${friendlySlotLabel(m.team1_label || "Side 1")} vs ${friendlySlotLabel(m.team2_label || "Side 2")} — please come to the court now.`;
     } else {
       // Is everyone we're not calling already here?
       const others = everyone.filter((p) => !targets.includes(p));
