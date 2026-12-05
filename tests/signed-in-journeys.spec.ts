@@ -375,16 +375,22 @@ test("tournament match back preserves filters and scroll context", async ({ page
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(filteredRoute);
-  const firstMatch = matches[0].id;
+  // Tap a match further down the list, as a user would after scrolling: tapping
+  // one above the fold makes Playwright scroll back up first, so the position
+  // at the tap is near the top and the saved offset was 0 (the old flake).
+  const firstMatch = matches[9].id;
   const matchLink = page.locator(`a[href="/tournaments/${TOURNAMENT}/matches/${firstMatch}"]`).first();
-  await page.locator("summary").filter({ hasText: "Sunday, 15 November" }).click();
+  const day = page.locator("details").filter({ has: page.locator("summary", { hasText: "Sunday, 15 November" }) }).first();
+  await expect(day).toBeAttached();
+  // The day may start open (it's today's or the only day); only open it if closed.
+  if (!(await day.evaluate((d) => (d as HTMLDetailsElement).open))) await day.locator("summary").click();
   await expect(matchLink).toBeVisible();
 
-  await page.evaluate(() => window.scrollTo(0, Math.min(700, document.documentElement.scrollHeight - innerHeight)));
-  const listScroll = await page.evaluate(() => window.scrollY);
-  expect(listScroll).toBeGreaterThan(100);
+  await matchLink.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
 
-  await matchLink.click();
+  // The upcoming-match cards pulse, so they never count as "stable"; tap anyway.
+  await matchLink.click({ force: true });
   await expect(page).toHaveURL(new RegExp(`/tournaments/${TOURNAMENT}/matches/${firstMatch}$`));
   const savedListScroll = await page.evaluate((route) =>
     Number(sessionStorage.getItem(`iiscshuttlers:scroll:${route}`)), filteredRoute);
@@ -399,8 +405,8 @@ test("tournament match back preserves filters and scroll context", async ({ page
   await expect(page).toHaveURL(new RegExp(`${filteredRoute.replace(/[?]/g, "\\?")}$`));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(Math.max(0, savedListScroll - 5));
 
-  await page.locator("summary").filter({ hasText: "Sunday, 15 November" }).click();
-  await matchLink.click();
+  if (!(await day.evaluate((d) => (d as HTMLDetailsElement).open))) await day.locator("summary").click();
+  await matchLink.click({ force: true });
   await tournamentBack.click();
   await expect(page).toHaveURL(new RegExp(`${filteredRoute.replace(/[?]/g, "\\?")}$`));
   expectNoPrivatePlayerReads(seen);
@@ -765,3 +771,211 @@ for (const [theme, width] of [["paper", 375], ["smash", 1280]] as const) {
     await page.screenshot({ path: `test-results/registration-view-${width}-${theme}.png`, fullPage: true });
   });
 }
+
+test("assigned organiser (not the creator) sees the Manage menu with Umpire, Referee and Organiser", async ({ page }) => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  await installApi(page, MEMBER, {
+    tournaments: () => [{
+      id: TOURNAMENT, name: "Staff Open", status: "active", format_family: "OPEN_EVENT", created_by: ADMIN,
+      categories: ["MS"], show_participants: true, show_brackets: true, start_date: day(-1), end_date: day(1),
+    }],
+    tournament_matches: () => [],
+    tournament_officials: (url) =>
+      url.searchParams.get("user_id") === `eq.${MEMBER}` || !url.searchParams.get("user_id")
+        ? [
+            { tournament_id: TOURNAMENT, user_id: MEMBER, role: "ORGANIZER" },
+            { tournament_id: TOURNAMENT, user_id: MEMBER, role: "UMPIRE" },
+            { tournament_id: TOURNAMENT, user_id: MEMBER, role: "REFEREE" },
+          ]
+        : [],
+  });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/tournaments/${TOURNAMENT}`);
+  const manage = page.getByRole("navigation", { name: "Tournament sections" }).getByRole("button", { name: /Manage/ });
+  await expect(manage).toBeVisible({ timeout: 30_000 }).catch(async (e) => {
+    await dumpAppErrors(page);
+    await page.screenshot({ path: "test-results/organiser-manage-missing.png", fullPage: true });
+    throw e;
+  });
+  await manage.scrollIntoViewIfNeeded();
+  const box = await manage.boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+  await page.screenshot({ path: "test-results/organiser-manage-360.png" });
+  await manage.click();
+  await expect(page.getByRole("menuitem", { name: "Organiser" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Umpire" })).toBeVisible();
+});
+
+test("organiser (not admin) runs their tournament in the Tournament Manager: bye walkover, fill courts", async ({ page }) => {
+  const OTHER = "00000000-0000-4000-8000-000000000202";
+  const base = { tournament_id: TOURNAMENT, category: "MS", status: "scheduled", score: null, sets_history: null, winner_side: null,
+    court_number: null, scheduled_at: null, started_at: null, ended_at: null, player2_id: null, player3_id: null, player4_id: null,
+    advances_to_match: null, advances_to_position: null, advances_to_match_loser: null, advances_to_position_loser: null };
+  const matches = [
+    { ...base, id: "00000000-0000-4000-8000-000000000501", match_code: "MS_RD1_01", round: 1, round_name: "Round 1", match_number: 1,
+      team1_label: "Abhishek Sampath", team2_label: "Buffer Player", player1_id: MEMBER },
+    { ...base, id: "00000000-0000-4000-8000-000000000502", match_code: "MS_RD1_02", round: 1, round_name: "Round 1", match_number: 2,
+      team1_label: "Ravi Kumar", team2_label: "Om Prakash", player1_id: null },
+    { ...base, id: "00000000-0000-4000-8000-000000000503", match_code: "MS_RD1_03", round: 1, round_name: "Round 1", match_number: 3,
+      team1_label: "Kiran Rao", team2_label: "Dev Shah", player1_id: null },
+    { ...base, id: "00000000-0000-4000-8000-000000000504", match_code: "MS_REP_01", round: 2, round_name: "Repechage", match_number: 1,
+      team1_label: "Loser of MS_RD1_02", team2_label: "Loser of MS_RD1_03", player1_id: null },
+  ];
+  const writes: { method: string; url: string; body: unknown }[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/rest/v1/tournament_matches") && r.method() === "PATCH") writes.push({ method: "PATCH", url: r.url(), body: r.postDataJSON() });
+  });
+  const seen = await installApi(page, MEMBER, {
+    // created_by filter (useManagedTournaments): neither tournament is the member's own.
+    tournaments: (url) => url.searchParams.get("created_by")?.includes(MEMBER) ? [] : [
+      { id: TOURNAMENT, name: "Staff Open", status: "active", format_family: "OPEN_EVENT", created_by: ADMIN, categories: ["MS"],
+        start_date: "2026-12-06", end_date: "2026-12-07", created_at: "2026-12-01T00:00:00Z", estimated_match_minutes: 30, min_rest_minutes: 15 },
+      { id: OTHER, name: "Someone Else's Cup", status: "active", format_family: "OPEN_EVENT", created_by: ADMIN, categories: ["MS"],
+        start_date: "2026-12-06", end_date: "2026-12-07", created_at: "2026-12-02T00:00:00Z" },
+    ],
+    tournament_officials: (url) => {
+      const who = url.searchParams.get("user_id") ?? "";
+      const role = url.searchParams.get("role") ?? "";
+      if (who && !who.includes(MEMBER)) return [];
+      if (role && role !== "eq.ORGANIZER") return [];
+      return [{ tournament_id: TOURNAMENT, user_id: MEMBER, role: "ORGANIZER" }];
+    },
+    tournament_matches: () => matches,
+    tournament_participants: () => [],
+    tournament_round_rules: () => [],
+    "rpc:record_tournament_walkover": () => null,
+  });
+
+  await page.goto(`/tournament-admin?id=${TOURNAMENT}#tournaments/draw`);
+  await expect(page.getByText("Access Denied")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Tournament Manager" })).toBeVisible({ timeout: 30_000 }).catch(async (e) => {
+    await dumpAppErrors(page);
+    throw e;
+  });
+  await expect(page.getByText("Someone Else's Cup")).toHaveCount(0);
+
+  // The Buffer Player match: one tap records the walkover for the real entry.
+  const bye = page.getByRole("status").filter({ hasText: "against a bye or Buffer Player" });
+  await expect(bye).toContainText("Abhishek Sampath");
+  await bye.getByRole("button", { name: "Record walkovers" }).click();
+  await expect.poll(() => seen.rpcs.find((r) => r.fn === "record_tournament_walkover")?.body).toMatchObject({
+    p_match_id: matches[0].id,
+    p_winner_side: 1,
+  });
+
+  // Schedule: draft courts for the two ready Round 1 matches, then save them.
+  await page.goto(`/tournament-admin?id=${TOURNAMENT}#tournaments/schedule`);
+  const fill = page.getByTestId("fill-courts");
+  await expect(fill).toContainText("(2 ready)", { timeout: 30_000 });
+  await fill.getByLabel("Courts to fill").fill("C1, C2");
+  await fill.getByLabel("Start time").fill("2026-12-06T09:00");
+  await fill.getByRole("button", { name: "Draft schedule" }).click();
+  await fill.getByRole("button", { name: "Save drafts (2)" }).click();
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes.map((w) => (w.body as any).court_number).sort()).toEqual(["C1", "C2"]);
+  expect(new Set(writes.map((w) => (w.body as any).scheduled_at)).size).toBe(1);
+});
+
+test("organiser's Now view: next match for a free court, running late, check-in QR code", async ({ page }) => {
+  const soon = (mins: number) => new Date(Date.now() + mins * 60_000).toISOString();
+  const base = { tournament_id: TOURNAMENT, category: "MS", round: 1, round_name: "Round 1", score: null, sets_history: null, winner_side: null,
+    started_at: null, ended_at: null, player1_id: null, player2_id: null, player3_id: null, player4_id: null };
+  const matches = [
+    { ...base, id: "00000000-0000-4000-8000-000000000601", match_code: "MS_RD1_01", match_number: 1, status: "in_progress",
+      court_number: "1", scheduled_at: soon(-20), started_at: soon(-15), team1_label: "Asha Rao", team2_label: "Bina Das" },
+    { ...base, id: "00000000-0000-4000-8000-000000000602", match_code: "MS_RD1_02", match_number: 2, status: "scheduled",
+      court_number: "2", scheduled_at: soon(30), team1_label: "Ravi Kumar", team2_label: "Om Prakash" },
+    { ...base, id: "00000000-0000-4000-8000-000000000603", match_code: "MS_RD1_03", match_number: 3, status: "scheduled",
+      court_number: "2", scheduled_at: soon(60), team1_label: "Kiran Rao", team2_label: "Dev Shah" },
+  ];
+  const calls: unknown[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/functions/v1/call-to-court")) calls.push(r.postDataJSON());
+  });
+  const seen = await installApi(page, MEMBER, {
+    tournaments: (url) => url.searchParams.get("created_by")?.includes(MEMBER) ? [] : [{
+      id: TOURNAMENT, name: "Staff Open", status: "active", format_family: "OPEN_EVENT", created_by: ADMIN, categories: ["MS"],
+      show_participants: true, show_brackets: true, start_date: "2026-12-06", end_date: "2026-12-07", min_rest_minutes: 15,
+    }],
+    tournament_officials: (url) => {
+      const role = url.searchParams.get("role") ?? "";
+      if (role && role !== "eq.ORGANIZER") return [];
+      return [{ tournament_id: TOURNAMENT, user_id: MEMBER, role: "ORGANIZER" }];
+    },
+    tournament_matches: () => matches,
+    tournament_participants: () => [],
+    tournament_checkins: () => [],
+    "rpc:shift_tournament_schedule": () => ({ moved: 2, minutes: 25, court: "2" }),
+  });
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.goto(`/tournaments/${TOURNAMENT}?panel=organizer`);
+
+  // Court 2 is free: its next booked match, one tap to put it on and call.
+  const nextUp = page.getByTestId("courts-next-up");
+  await expect(nextUp).toContainText("Court 2 is free", { timeout: 30_000 }).catch(async (e) => {
+    await dumpAppErrors(page);
+    await page.screenshot({ path: "test-results/court-tools-missing.png", fullPage: true });
+    throw e;
+  });
+  await expect(nextUp).toContainText("MS_RD1_02");
+  await expect(nextUp).toContainText("Players aren't on the app, so call them in person");
+  await page.screenshot({ path: "test-results/court-tools-now.png", fullPage: true });
+  await nextUp.getByRole("button", { name: "Put on Court 2 & call" }).click();
+  await expect.poll(() => calls[0]).toMatchObject({ match_id: matches[1].id });
+
+  // Running late: Court 2, 25 minutes later.
+  const late = page.getByTestId("running-late");
+  await late.getByLabel("Court to move").selectOption("2");
+  await late.getByLabel("Minutes to move").fill("25");
+  await expect(late).toContainText("2 matches on Court 2 haven't started yet");
+  await late.getByRole("button", { name: "Move 2 matches 25 min later" }).click();
+  await expect.poll(() => seen.rpcs.find((r) => r.fn === "shift_tournament_schedule")?.body).toEqual({
+    p_tournament_id: TOURNAMENT,
+    p_minutes: 25,
+    p_court: "2",
+  });
+
+  // One check-in QR code for the venue.
+  const qr = page.getByTestId("checkin-qr-code");
+  const download = page.waitForEvent("download");
+  await qr.getByRole("button", { name: "Download QR code (PDF)" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^check-in-qr.*\.pdf$/);
+});
+
+test("player scans the venue QR code: checked in at their match's court, can tap another", async ({ page }) => {
+  const seen = await installApi(page, MEMBER, {
+    tournaments: () => [{ id: TOURNAMENT, name: "Staff Open", status: "active", format_family: "OPEN_EVENT", created_by: ADMIN, min_rest_minutes: 15 }],
+    tournament_matches: () => [
+      {
+        id: "00000000-0000-4000-8000-000000000701", tournament_id: TOURNAMENT, match_code: "MS_RD1_05", category: "MS", round: 1,
+        round_name: "Round 1", match_number: 5, status: "scheduled", court_number: "C1", scheduled_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+        started_at: null, ended_at: null, team1_label: "Member One", team2_label: "Rival Two", player1_id: MEMBER, player2_id: RIVAL,
+        player3_id: null, player4_id: null,
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000702", tournament_id: TOURNAMENT, match_code: "MS_RD1_06", category: "MS", round: 1,
+        round_name: "Round 1", match_number: 6, status: "scheduled", court_number: "3", scheduled_at: null,
+        started_at: null, ended_at: null, team1_label: "X", team2_label: "Y", player1_id: null, player2_id: null,
+        player3_id: null, player4_id: null,
+      },
+    ],
+    "rpc:tournament_court_checkin": () => ({ checked_in: true }),
+  });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`/tournaments/${TOURNAMENT}/court`);
+  await expect(page.getByText("You're at Court 1")).toBeVisible({ timeout: 30_000 }).catch(async (e) => {
+    await dumpAppErrors(page);
+    await page.screenshot({ path: "test-results/court-qr-page.png", fullPage: true });
+    throw e;
+  });
+  const courtCalls = () => seen.rpcs.filter((r) => r.fn === "tournament_court_checkin");
+  expect(courtCalls()).toHaveLength(1);
+  expect(courtCalls()[0].body).toEqual({ p_tournament_id: TOURNAMENT, p_player_id: MEMBER, p_court: "1" });
+
+  // Standing at Court 3 instead: one tap.
+  await page.getByRole("group", { name: "Court you're at" }).getByRole("button", { name: "Court 3" }).click();
+  await expect(page.getByText("You're at Court 3")).toBeVisible();
+  expect(courtCalls()[1].body).toMatchObject({ p_court: "3" });
+  await expect(page.getByText("Your match is on Court 1, but you're marked at Court 3. Please go to Court 1.")).toBeVisible();
+  await page.screenshot({ path: "test-results/court-qr-page.png", fullPage: true });
+});

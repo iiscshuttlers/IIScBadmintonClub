@@ -45,3 +45,33 @@ export function isPlaceholderLabel(label: string | null | undefined): boolean {
   const l = (label ?? "").trim();
   return l === "" || /^(tbd|bye)$/i.test(l) || /^(winner|loser) of /i.test(l);
 }
+
+/** "BYE" or the organisers' filler entry ("Buffer", "Buffer Player"): a side nobody plays. */
+export function isByeLabel(label: string | null | undefined): boolean {
+  return /^(bye|buffer(\s+player)?)$/i.test((label ?? "").trim());
+}
+
+type ByeMatch = {
+  status?: string | null;
+  team1_label?: string | null;
+  team2_label?: string | null;
+  player1_id?: string | null;
+  player2_id?: string | null;
+  player3_id?: string | null;
+  player4_id?: string | null;
+};
+
+/**
+ * The side that wins by walkover when a real entry meets a bye, else null:
+ * nothing to do yet (the other side is still "Winner of …"), both sides are
+ * byes, or the match has started or finished. A bye side holds no player.
+ */
+export function byeWalkoverSide(m: ByeMatch): 1 | 2 | null {
+  if (m.status && !["scheduled", "pending"].includes(m.status)) return null;
+  const bye1 = isByeLabel(m.team1_label) && !m.player1_id && !m.player3_id;
+  const bye2 = isByeLabel(m.team2_label) && !m.player2_id && !m.player4_id;
+  if (bye1 === bye2) return null;
+  const other = bye1 ? m.team2_label : m.team1_label;
+  if (isPlaceholderLabel(other) || isByeLabel(other)) return null;
+  return bye1 ? 2 : 1;
+}

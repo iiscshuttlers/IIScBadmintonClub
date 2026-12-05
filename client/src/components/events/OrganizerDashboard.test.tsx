@@ -41,6 +41,12 @@ vi.mock("@/components/checkin/OrganiserCheckin", () => ({
   CourtsAndQueue: () => <div>COURTS AND QUEUE</div>,
   WhosHereRoster: () => <div>WHO'S HERE</div>,
 }));
+vi.mock("@/components/checkin/CourtTools", () => ({
+  CourtsNextUp: () => <div>COURTS NEXT UP</div>,
+  RunningLate: () => <div>RUNNING LATE</div>,
+  CheckinQrCode: () => <div>CHECK-IN QR CODE</div>,
+}));
+vi.mock("@/components/tournament/SendReminderSheet", () => ({ SendReminderSheet: () => null }));
 vi.mock("./HostSetupSections", () => ({
   canHostSetup: (t: { id?: string; created_by?: string } | null, userId?: string) => !!t?.id && t.created_by === userId,
   HostSetupSections: () => <div>SET-UP SECTIONS</div>,

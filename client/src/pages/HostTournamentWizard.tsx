@@ -437,7 +437,7 @@ export default function HostTournamentWizard() {
       }
 
       toast.success("Tournament created as a draft");
-      navigate(data?.id ? tournamentManagePath(data.id, isAdmin) : (isAdmin ? '/tournament-admin' : '/host-tournament'));
+      navigate(data?.id ? tournamentManagePath(data.id) : (isAdmin ? '/tournament-admin' : '/host-tournament'));
       
     } catch (error: any) {
       console.error(error);

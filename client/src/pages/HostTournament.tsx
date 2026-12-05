@@ -85,7 +85,7 @@ export default function HostTournament() {
 
                 <div className="mt-5 pt-4 border-t border-border grid grid-cols-2 gap-2">
                   <Link
-                    href={tournamentManagePath(t.id, isAdmin)}
+                    href={tournamentManagePath(t.id)}
                     className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground py-2 rounded-lg text-xs font-bold transition-colors"
                   >
                     <LayoutDashboard className="w-3.5 h-3.5" /> Manage

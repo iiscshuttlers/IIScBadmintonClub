@@ -17,6 +17,7 @@ import {
   playerPresence,
   sideOf,
   suggestCourts,
+  courtsPlayersAreAt,
   type CourtState,
   type MatchReadiness,
   type ReadinessMatch,
@@ -255,7 +256,7 @@ export function hereCounts(data: TournamentReadiness) {
 export function ReadySections({ data, tournamentId, title = true }: { data: TournamentReadiness; tournamentId: string; title?: boolean }) {
   const actions = useOfficialActions(tournamentId);
   const [showAllWaiting, setShowAllWaiting] = useState(false);
-  const suggested = useMemo(() => suggestCourts(data.board.ready, data.free), [data.board.ready, data.free]);
+  const suggested = useMemo(() => suggestCourts(data.board.ready, data.free, courtsPlayersAreAt(data.ctx, data.board.ready)), [data.board.ready, data.free, data.ctx]);
   const waiting = waitingWorthShowing(data);
   const counts = hereCounts(data);
   if (data.loading || !data.checkinsAvailable) return null;

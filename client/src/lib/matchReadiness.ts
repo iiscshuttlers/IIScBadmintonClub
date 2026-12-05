@@ -24,6 +24,7 @@
 
 import { LIVE_STATUSES, courtKey } from "@/lib/matchView";
 import { DEFAULT_MIN_REST_MINS, restEndsAt } from "@/lib/restConflicts";
+import { isByeLabel, matchReadiness as slotsKnown } from "@/lib/slotLabel";
 
 export interface CheckinRow {
   tournament_id: string;
@@ -35,6 +36,9 @@ export interface CheckinRow {
   here_since?: string | null;
   checked_in_by?: string | null;
   expires_at: string;
+  /** Court key of the court QR code last scanned (migration 20261206100000). */
+  at_court?: string | null;
+  at_court_since?: string | null;
 }
 
 export interface CourtCallRow {
@@ -346,10 +350,20 @@ export function callCoversEveryone(call: CourtCallRow, m: ReadinessMatch): boole
  * Suggested court for a ready match: its own court if free, else the first
  * free court not already suggested for a match higher in the queue.
  */
-export function suggestCourts(ready: ReadinessMatch[], free: string[]): Record<string, string | null> {
+export function suggestCourts(
+  ready: ReadinessMatch[],
+  free: string[],
+  /** Court the match's players are standing at (court QR), tried first. */
+  prefer: Record<string, string> = {},
+): Record<string, string | null> {
   const left = [...free];
   const out: Record<string, string | null> = {};
   for (const m of ready) {
+    const at = prefer[m.id] ? left.findIndex((c) => sameCourt(c, prefer[m.id])) : -1;
+    if (at >= 0) {
+      out[m.id] = left.splice(at, 1)[0];
+      continue;
+    }
     const own = normCourt(m.court_number);
     const idx = own ? left.indexOf(own) : -1;
     if (idx >= 0) {
@@ -357,6 +371,95 @@ export function suggestCourts(ready: ReadinessMatch[], free: string[]): Record<s
     } else {
       out[m.id] = left.shift() ?? null;
     }
+  }
+  return out;
+}
+
+/** Court keys compare without case: the database lower-cases named courts. */
+export function sameCourt(a: string | null | undefined, b: string | null | undefined): boolean {
+  const ka = courtKey(a);
+  const kb = courtKey(b);
+  return !!ka && !!kb && ka.toLowerCase() === kb.toLowerCase();
+}
+
+/**
+ * The court a player is standing at, from the last court QR they scanned.
+ * Counts only while they are checked in, not on a break, not playing, and
+ * only if they scanned after their last match ended.
+ */
+export function atCourt(ctx: ReadinessContext, playerId: string): string | null {
+  const row = ctx.checkins.get(playerId);
+  if (!row?.at_court || !row.at_court_since || isOnBreak(row, ctx.now) || ctx.liveByPlayer.has(playerId)) return null;
+  const since = ts(row.at_court_since);
+  if (!Number.isFinite(since)) return null;
+  for (const m of ctx.matches) {
+    if (!m.ended_at || !matchPlayerIds(m).includes(playerId)) continue;
+    if (ts(m.ended_at) >= since) return null;
+  }
+  return courtKey(row.at_court);
+}
+
+/** Match id → the court most of its players are standing at (court QR), if any. */
+export function courtsPlayersAreAt(ctx: ReadinessContext, matches: ReadinessMatch[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of matches) {
+    const counts = new Map<string, number>();
+    for (const p of matchPlayerIds(m)) {
+      const c = atCourt(ctx, p);
+      if (c) counts.set(c.toLowerCase(), (counts.get(c.toLowerCase()) ?? 0) + 1);
+    }
+    const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (best) out[m.id] = best[0];
+  }
+  return out;
+}
+
+export interface CourtNextUp {
+  match: ReadinessMatch;
+  /** Every player checked in, rested and free (the Ready list). */
+  ready: boolean;
+  /** How many of its players scanned this court's QR code. */
+  atThisCourt: number;
+}
+
+/**
+ * What to put on each free court next. Ready matches come first (players at
+ * that court, then matches booked on it, then the rest of the Ready queue).
+ * With nothing ready, the next playable match booked on that court or not
+ * booked anywhere, so courts keep moving when entrants have no app account to
+ * check in with. A match is suggested for one court only.
+ */
+export function nextUpForCourts(ctx: ReadinessContext, board: ReadinessBoard, free: string[]): Record<string, CourtNextUp | null> {
+  const readyIds = new Set(board.ready.map((m) => m.id));
+  const at = courtsPlayersAreAt(ctx, ctx.matches);
+  const atCount = (m: ReadinessMatch, court: string) =>
+    matchPlayerIds(m).filter((p) => sameCourt(atCourt(ctx, p), court)).length;
+  const busy = (m: ReadinessMatch) => matchPlayerIds(m).some((p) => ctx.liveByPlayer.has(p));
+  const others = [...ctx.matches]
+    .filter(
+      (m) =>
+        !readyIds.has(m.id) &&
+        WAITING.has((m.status ?? "").toLowerCase()) &&
+        slotsKnown(m).ready &&
+        !isByeLabel(m.team1_label) &&
+        !isByeLabel(m.team2_label) &&
+        board.byMatch[m.id]?.state !== "resting" &&
+        !busy(m),
+    )
+    .sort(compareQueueOrder);
+  const ready = [...board.ready];
+  const take = (list: ReadinessMatch[], pred: (m: ReadinessMatch) => boolean) => {
+    const i = list.findIndex(pred);
+    return i >= 0 ? list.splice(i, 1)[0] : null;
+  };
+  const out: Record<string, CourtNextUp | null> = {};
+  for (const court of free) {
+    const standing = (m: ReadinessMatch) => !!at[m.id] && sameCourt(at[m.id], court);
+    const booked = (m: ReadinessMatch) => sameCourt(m.court_number, court);
+    const unbooked = (m: ReadinessMatch) => !normCourt(m.court_number);
+    const r = take(ready, standing) ?? take(ready, booked) ?? take(ready, () => true);
+    const m = r ?? take(others, standing) ?? take(others, booked) ?? take(others, unbooked);
+    out[court] = m ? { match: m, ready: !!r, atThisCourt: atCount(m, court) } : null;
   }
   return out;
 }

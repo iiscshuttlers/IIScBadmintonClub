@@ -24,6 +24,7 @@ import {
   RefreshCw, AlertTriangle, Radio, ShieldAlert, Sparkles, X,
 } from "lucide-react";
 import { friendlySlotLabel, matchReadiness } from "@/lib/slotLabel";
+import { isFillable, planCourtFill } from "@/lib/courtFill";
 
 const CAT_LABELS: Record<string, string> = {
   MS: "Men's Singles", WS: "Women's Singles", MD: "Men's Doubles",
@@ -90,6 +91,14 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
     conflictingId?: string;
   } | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
+  // "Fill courts": drafted court/time per match, saved together.
+  const [fillCourts, setFillCourts] = useState("");
+  const [fillStart, setFillStart] = useState(() => {
+    const d = new Date(Math.ceil(Date.now() / (5 * 60_000)) * 5 * 60_000);
+    return toLocalDateTimeInput(d.toISOString());
+  });
+  const [draftIds, setDraftIds] = useState<string[]>([]);
+  const [savingDrafts, setSavingDrafts] = useState(false);
   const [overriding, setOverriding] = useState(false);
 
   const load = useCallback(async (silent = false) => {
@@ -359,6 +368,57 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
     ["1", "2", "3", "4"].forEach((c) => courtsSet.add(c));
     return Array.from(courtsSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [matches, tournamentPolicy.unavailable_court_periods]);
+
+  const fillable = useMemo(
+    () => matches.filter((m) => inCat(m) && isFillable(m)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [matches, category, viewScope],
+  );
+  const courtsField = fillCourts || allCourts.join(", ");
+
+  const draftFill = () => {
+    const start = localDateTimeInputToIso(fillStart);
+    if (!start) return toast.error("Pick a start time first");
+    const courts = courtsField.split(/[,\s]+/).filter(Boolean);
+    const plan = planCourtFill(
+      // Other categories' matches still occupy courts and players.
+      matches.filter((m) => fillable.some((f) => f.id === m.id) || !isFillable(m)),
+      { courts, start: new Date(start), estimatedMinutes: tournamentPolicy.estimated_match_minutes, minRestMinutes: tournamentPolicy.min_rest_minutes },
+    );
+    if (!plan.length) return toast.info("No ready matches to place");
+    setEdits((prev) => {
+      const next = { ...prev };
+      for (const d of plan) next[d.matchId] = { court: d.court, time: toLocalDateTimeInput(d.start.toISOString()) };
+      return next;
+    });
+    setDraftIds(plan.map((d) => d.matchId));
+    toast.success(`Drafted ${plan.length} match${plan.length === 1 ? "" : "es"} on ${new Set(plan.map((d) => d.court)).size} court(s). Check them, then Save drafts.`);
+  };
+
+  const saveDrafts = async () => {
+    setSavingDrafts(true);
+    let saved = 0;
+    const failed: string[] = [];
+    for (const id of draftIds) {
+      const m = matches.find((x) => x.id === id);
+      const e = edits[id];
+      if (!m || !e) continue;
+      const res = await updateTournamentMatchResult(id, {
+        court_number: e.court.trim() || null,
+        scheduled_at: localDateTimeInputToIso(e.time),
+        status: "scheduled",
+        reminder_sent: false,
+      } as any);
+      if (res.error) failed.push(friendlySlotLabel(`Winner of ${m.match_code}`).replace(/^Winner of /, ""));
+      else saved++;
+    }
+    setSavingDrafts(false);
+    setEdits((prev) => { const n = { ...prev }; draftIds.forEach((id) => delete n[id]); return n; });
+    setDraftIds([]);
+    if (failed.length) toast.error(`Saved ${saved}; couldn't save ${failed.join(", ")} (court taken or no permission)`);
+    else toast.success(`Scheduled ${saved} match${saved === 1 ? "" : "es"}. Players with the app are notified.`);
+    load(true);
+  };
 
   // Rest checks use actual completion when present, otherwise a labelled estimate.
   // Uses pending edits so the warning appears before saving.
@@ -675,6 +735,69 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
             <div role="status" className="rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm font-bold text-warning flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               {conflictCount} match{conflictCount === 1 ? "" : "es"} have a player-rest or court-overlap warning. Check the highlighted rows.
+            </div>
+          )}
+
+          {/* Fill courts */}
+          {(fillable.length > 0 || draftIds.length > 0) && (
+            <div className={cardCls} data-testid="fill-courts">
+              <div className="flex items-center gap-2 mb-1">
+                <LayoutGrid className="w-4 h-4 text-primary" />
+                <h4 className="text-sm font-black text-soft">Fill courts</h4>
+                <span className="text-[11px] font-bold text-muted-foreground">({fillable.length} ready)</span>
+              </div>
+              <p className="text-xs text-muted-foreground mb-3">
+                Drafts a court and time for every ready match, earliest round first, keeping {tournamentPolicy.min_rest_minutes} min rest
+                and {tournamentPolicy.estimated_match_minutes} min per match. Nothing is saved until you press Save drafts.
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="flex flex-col gap-1 text-[11px] font-bold text-muted-foreground">
+                  Courts
+                  <input
+                    value={courtsField}
+                    onChange={(e) => setFillCourts(e.target.value)}
+                    className={`${fieldCls} w-40`}
+                    aria-label="Courts to fill"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-[11px] font-bold text-muted-foreground">
+                  From
+                  <input
+                    type="datetime-local"
+                    value={fillStart}
+                    onChange={(e) => setFillStart(e.target.value)}
+                    className={fieldCls}
+                    aria-label="Start time"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={draftFill}
+                  disabled={fillable.length === 0}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-black transition disabled:opacity-40"
+                >
+                  Draft schedule
+                </button>
+                {draftIds.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={saveDrafts}
+                      disabled={savingDrafts}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-black transition disabled:opacity-40"
+                    >
+                      {savingDrafts && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Save drafts ({draftIds.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setEdits((prev) => { const n = { ...prev }; draftIds.forEach((id) => delete n[id]); return n; }); setDraftIds([]); }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold text-muted-foreground hover:text-foreground"
+                    >
+                      Discard
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           )}
 

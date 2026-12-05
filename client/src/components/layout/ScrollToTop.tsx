@@ -21,8 +21,16 @@ export function ScrollToTop() {
     const onScroll = () => {
       lastScrollY.current = window.scrollY;
     };
+    // A tap can land before the scroll event of a fling or a programmatic
+    // scroll is dispatched; read the offset at the tap, before navigating.
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("pointerdown", onScroll, { capture: true, passive: true });
+    window.addEventListener("click", onScroll, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointerdown", onScroll, { capture: true });
+      window.removeEventListener("click", onScroll, { capture: true });
+    };
   }, []);
 
   // Runs right after the new route commits, before the browser dispatches the

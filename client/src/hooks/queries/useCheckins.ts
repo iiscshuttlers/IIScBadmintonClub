@@ -28,6 +28,8 @@ import {
 
 export const CHECKIN_COLUMNS =
   "tournament_id, player_id, state, checked_in_at, break_until, break_started_at, here_since, checked_in_by, expires_at";
+/** Court QR columns (migration 20261206100000); read only when the database has them. */
+export const CHECKIN_COURT_COLUMNS = `${CHECKIN_COLUMNS}, at_court, at_court_since`;
 
 export interface CheckinTournament {
   id: string;
@@ -57,12 +59,13 @@ export function useTournamentCheckins(tournamentId: string | null | undefined, e
     staleTime: 15_000,
     refetchInterval: 60_000,
     queryFn: async (): Promise<CheckinRow[]> => {
-      const { data, error } = await supabase
-        .from("tournament_checkins")
-        .select(CHECKIN_COLUMNS)
-        .eq("tournament_id", tournamentId!);
+      const read = (columns: string) =>
+        supabase.from("tournament_checkins").select(columns).eq("tournament_id", tournamentId!);
+      let { data, error } = await read(CHECKIN_COURT_COLUMNS);
+      // Before the court QR migration is applied the columns don't exist (42703).
+      if (error && (error as { code?: string }).code === "42703") ({ data, error } = await read(CHECKIN_COLUMNS));
       if (error) throw error;
-      return (data ?? []) as CheckinRow[];
+      return (data ?? []) as unknown as CheckinRow[];
     },
   });
 }
@@ -271,4 +274,37 @@ export async function callPlayers(matchId: string, playerIds?: string[]): Promis
     throw new Error(detail || error.message || "Couldn't call the players");
   }
   return (data ?? {}) as { notified?: number; called?: string[]; on_court?: string[] };
+}
+
+/** Check in at a court from its QR code (migration 20261206100000). */
+export async function courtCheckin(tournamentId: string, playerId: string, court: string): Promise<{ court: string }> {
+  const { data, error } = await supabase.rpc("tournament_court_checkin" as never, {
+    p_tournament_id: tournamentId,
+    p_player_id: playerId,
+    p_court: court,
+  } as never);
+  if (error) throw error;
+  return (data ?? { court }) as { court: string };
+}
+
+/** Move a court's (or every court's) unstarted matches today by some minutes. */
+export async function shiftSchedule(tournamentId: string, minutes: number, court: string | null): Promise<{ moved: number }> {
+  const { data, error } = await supabase.rpc("shift_tournament_schedule" as never, {
+    p_tournament_id: tournamentId,
+    p_minutes: minutes,
+    p_court: court,
+  } as never);
+  if (error) throw error;
+  return (data ?? { moved: 0 }) as { moved: number };
+}
+
+/** Plain "I'm here" check-in, with no court (the venue QR when no court is known yet). */
+export async function plainCheckin(tournamentId: string, playerId: string): Promise<void> {
+  const { error } = await supabase.rpc("tournament_checkin", {
+    p_tournament_id: tournamentId,
+    p_player_id: playerId,
+    p_action: "check_in",
+    p_break_minutes: null,
+  });
+  if (error) throw error;
 }

@@ -9,12 +9,14 @@ import { PlayerSelect } from "@/components/ui/PlayerSelect";
 import {
   Bell, X, Send, Clock, Mail, Smartphone, MonitorSmartphone,
   Users, ShieldCheck, UserPlus, Loader2, CalendarClock, Plus, Trash2,
-  Swords, CheckSquare, Square, MapPin,
+  Swords, CheckSquare, Square, MapPin, Layers,
 } from "lucide-react";
 import { friendlySlotLabel } from "@/lib/slotLabel";
+import { DISCIPLINE_LABELS, disciplineOf } from "@/lib/matchView";
+import { categoryAudience, messageTemplates } from "@/lib/messageAudience";
 
 type Channel = "in_app" | "push";
-type Audience = "tournament" | "officials" | "matches" | "custom";
+type Audience = "tournament" | "category" | "officials" | "matches" | "custom";
 
 interface MatchForReminder {
   id: string;
@@ -61,6 +63,7 @@ function storedAudience(a: Audience): "tournament" | "custom" {
 
 const AUDIENCES: { key: Audience; label: string; desc: string; icon: typeof Users }[] = [
   { key: "tournament", label: "All participants", desc: "Everyone entered in this event", icon: Users },
+  { key: "category", label: "One category", desc: "Everyone entered in it", icon: Layers },
   { key: "officials", label: "Officials", desc: "Assigned umpires & referees", icon: ShieldCheck },
   { key: "matches", label: "Match players", desc: "Select matches to notify", icon: Swords },
   { key: "custom", label: "Specific people", desc: "Pick players individually", icon: UserPlus },
@@ -121,12 +124,15 @@ export function SendReminderSheet({
 
   const [players, setPlayers] = useState<any[]>([]);
   const [participantIds, setParticipantIds] = useState<string[]>([]);
+  const [entries, setEntries] = useState<Array<{ category: string | null; player_id: string | null; partner_id: string | null }>>([]);
+  const [category, setCategory] = useState<string>("");
   const [officialIds, setOfficialIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
   // Match-based audience state
   const [allMatches, setAllMatches] = useState<MatchForReminder[]>([]);
+  const [everyMatch, setEveryMatch] = useState<MatchForReminder[]>([]);
   const [selectedMatchIds, setSelectedMatchIds] = useState<Set<string>>(new Set());
   const [matchCourtFilter, setMatchCourtFilter] = useState<Set<string>>(new Set());
   const [matchCatFilter, setMatchCatFilter] = useState<Set<string>>(new Set());
@@ -147,6 +153,7 @@ export function SendReminderSheet({
     setMatchCourtFilter(new Set());
     setMatchCatFilter(new Set());
     setMatchTimeWindow(0);
+    setCategory("");
   }, [open, defaultTitle, defaultBody, defaultAudience, prefillPlayerIds]);
 
   const load = useCallback(async () => {
@@ -159,12 +166,16 @@ export function SendReminderSheet({
         tournamentService.fetchTournamentMatches(tournament.id),
       ]);
       setPlayers((plData as any) ?? []);
+      // Partners are entered too: a doubles pair is two people to tell.
       setParticipantIds(
-        Array.from(new Set((partData ?? []).map((r) => r.player_id).filter(Boolean))),
+        Array.from(new Set((partData ?? []).flatMap((r: any) => [r.player_id, r.partner_id]).filter(Boolean))),
       );
+      setEntries(((partData ?? []) as any[]).map((r) => ({ category: r.category ?? null, player_id: r.player_id ?? null, partner_id: r.partner_id ?? null })));
       setOfficialIds(
         Array.from(new Set((offData ?? []).map((r: any) => r.user_id).filter(Boolean))),
       );
+      const allRows = (matchData ?? []) as MatchForReminder[];
+      setEveryMatch(allRows);
       const filteredMatches = (matchData ?? []).filter((m) =>
         m.status === "scheduled" || m.status === "in_progress"
       );
@@ -197,12 +208,27 @@ export function SendReminderSheet({
     return Array.from(ids);
   }, [allMatches, selectedMatchIds]);
 
+  const categories = useMemo(
+    () => Array.from(new Set([...entries.map((e) => e.category), ...everyMatch.map((m) => m.category)].filter(Boolean) as string[])).sort(),
+    [entries, everyMatch],
+  );
+  const chosenCategory = category || categories[0] || "";
+  const catAudience = useMemo(
+    () => categoryAudience(chosenCategory, entries, everyMatch),
+    [chosenCategory, entries, everyMatch],
+  );
+  const catLabel = (c: string) => {
+    const d = disciplineOf(c);
+    return d ? DISCIPLINE_LABELS[d] : c;
+  };
+
   const recipients = useMemo(() => {
     if (audience === "tournament") return participantIds;
+    if (audience === "category") return catAudience.recipients;
     if (audience === "officials") return officialIds;
     if (audience === "matches") return matchRecipientIds;
     return customIds;
-  }, [audience, participantIds, officialIds, matchRecipientIds, customIds]);
+  }, [audience, participantIds, catAudience, officialIds, matchRecipientIds, customIds]);
 
   const toggleChannel = (c: Channel) =>
     setChannels((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
@@ -397,6 +423,21 @@ export function SendReminderSheet({
         <div className="overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
           {/* Message */}
           <div className="space-y-2">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Templates">
+              {messageTemplates(audience === "category" && chosenCategory ? catLabel(chosenCategory) : null).map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => {
+                    setTitle(t.title);
+                    setBody(t.body);
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold border bg-muted border-border-strong text-soft hover:border-border-strong/90"
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -421,7 +462,7 @@ export function SendReminderSheet({
               {AUDIENCES.map((a) => {
                 const Icon = a.icon;
                 const active = audience === a.key;
-                const count = a.key === "tournament" ? participantIds.length : a.key === "officials" ? officialIds.length : a.key === "matches" ? matchRecipientIds.length : customIds.length;
+                const count = a.key === "tournament" ? participantIds.length : a.key === "category" ? catAudience.recipients.length : a.key === "officials" ? officialIds.length : a.key === "matches" ? matchRecipientIds.length : customIds.length;
                 return (
                   <button
                     key={a.key}
@@ -446,6 +487,31 @@ export function SendReminderSheet({
                 );
               })}
             </div>
+
+            {audience === "category" && (
+              <div className="space-y-1.5 pt-1">
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
+                  {categories.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={chosenCategory === c}
+                      onClick={() => setCategory(c)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                        chosenCategory === c ? "bg-primary/15 border-primary text-primary" : "bg-muted border-border-strong text-soft"
+                      }`}
+                    >
+                      {catLabel(c)}
+                    </button>
+                  ))}
+                </div>
+                {catAudience.unlinked > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {catAudience.unlinked} {catAudience.unlinked === 1 ? "entry has" : "entries have"} no app account and won't get this. Tell them in person.
+                  </p>
+                )}
+              </div>
+            )}
 
             {audience === "custom" && (
               <div className="space-y-2 pt-1">

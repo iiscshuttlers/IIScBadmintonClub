@@ -73,7 +73,7 @@ BEGIN
   PERFORM pg_temp.reg_expect('admin_alias', 'admin matched by e-mail manages', 'true', 'SELECT public.is_tournament_manager(:reg)::text');
   PERFORM pg_temp.reg_expect('admin', 'admin by id manages', 'true', 'SELECT public.is_tournament_manager(:reg)::text');
   PERFORM pg_temp.reg_expect('A', 'member does not manage', 'false', 'SELECT public.is_tournament_manager(:reg)::text');
-  PERFORM pg_temp.reg_expect('org', 'ORGANIZER official: unchanged (not a manager)', 'false', 'SELECT public.is_tournament_manager(:reg)::text');
+  PERFORM pg_temp.reg_expect('org', 'ORGANIZER official co-manages (migration 20261205160000)', 'true', 'SELECT public.is_tournament_manager(:reg)::text');
 
   PERFORM pg_temp.reg_check('reveal functions: no inline role lookup', '0',
     (SELECT count(*)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

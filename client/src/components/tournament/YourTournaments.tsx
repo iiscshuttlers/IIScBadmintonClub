@@ -66,7 +66,7 @@ export function YourTournaments({ myPlayerId, tournaments, myRoles, isAdmin, onM
                   </div>
                   {isOrganizer ? (
                     <Button asChild size="sm" variant="outline" className="shrink-0 border-border-strong">
-                      <Link href={tournamentManagePath(t.id, isAdmin)}>Manage</Link>
+                      <Link href={tournamentManagePath(t.id)}>Manage</Link>
                     </Button>
                   ) : officialPanel ? (
                     <Button asChild size="sm" variant="outline" className="shrink-0 border-border-strong">

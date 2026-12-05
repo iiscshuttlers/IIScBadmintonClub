@@ -577,16 +577,23 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
     }
 
     // Only this category's matches when regenerating one category.
-    const existingMatchesCount = await tournamentService.countTournamentMatches(tournament.id, onlyCat);
+    const progress = await tournamentService.fetchDrawProgress(tournament.id, onlyCat);
+    const existingMatchesCount = progress.total;
 
     if (existingMatchesCount > 0) {
-      const msg = onlyCat
-        ? `This will delete existing bracket matches for ${onlyCat} and regenerate. Continue?`
-        : "This will delete existing bracket matches and regenerate. Continue?";
+      const scope = onlyCat ? `${onlyCat}'s` : "the";
+      const lost = [
+        progress.played && `${progress.played} result${progress.played === 1 ? "" : "s"}`,
+        progress.live && `${progress.live} match${progress.live === 1 ? "" : "es"} in play`,
+        progress.scheduled && `${progress.scheduled} court/time assignment${progress.scheduled === 1 ? "" : "s"}`,
+      ].filter(Boolean) as string[];
+      const risky = progress.played > 0 || progress.live > 0;
       const ok = await confirm({
-        title: "Regenerate Bracket",
-        description: msg,
-        confirmLabel: "Regenerate",
+        title: risky ? "This draw already has results" : "Regenerate Bracket",
+        description: lost.length
+          ? `Regenerating deletes ${scope} ${existingMatchesCount} matches, including ${lost.join(", ")}. Results can't be recovered and players' records will change. To fix a single entry, edit the entry and use Sync Names instead.`
+          : `This will delete ${scope} ${existingMatchesCount} existing matches and regenerate. Continue?`,
+        confirmLabel: risky ? `Delete ${progress.played + progress.live} results and regenerate` : "Regenerate",
         confirmVariant: "danger",
       });
       if (!ok) return;
