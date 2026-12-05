@@ -81,6 +81,11 @@ export function migrationBody(sql) {
     .join("\n");
 }
 
+/** Release notes with real line breaks; a typed "\n" counts as one too. */
+export function releaseNotes(text) {
+  return String(text).replace(/\r/g, "").replace(/\\n/g, "\n").trim();
+}
+
 /** Local migration versions production hasn't recorded, oldest first. */
 export function pendingMigrations(localFiles, appliedVersions) {
   const applied = new Set(appliedVersions.map(String));
@@ -196,7 +201,11 @@ async function main() {
     if (o.dryRun) {
       console.log(`  Would run release.mjs with: ${o.release}`);
     } else {
-      sh(`node scripts/release.mjs ${JSON.stringify(o.release)}`);
+      // No shell: Windows' shell turns the notes' line breaks into a literal
+      // "\n", and release.mjs splits the notes on real line breaks.
+      console.log("  $ node scripts/release.mjs <notes>");
+      const rel = spawnSync(process.execPath, ["scripts/release.mjs", releaseNotes(o.release)], { cwd: root, stdio: "inherit" });
+      if (rel.status !== 0) throw new Error("release.mjs failed");
       const code = /versionCode (\d+)/.exec(readFileSync(join(root, "android", "app", "build.gradle"), "utf8"))?.[1];
       const tag = git("tag --points-at HEAD~1").split("\n").concat(git("tag --points-at HEAD").split("\n")).find((t) => t.endsWith(`-build${code}`));
       if (tag) sh(`git push origin ${tag}`);

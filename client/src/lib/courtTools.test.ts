@@ -13,7 +13,7 @@ import { categoryAudience, messageTemplates } from "@/lib/messageAudience";
 import { checkinQrUrl, matchesToShift } from "@/components/checkin/CourtTools";
 import { courtCheckinPath } from "@/lib/tournamentRoutes";
 import { appPathFromUrl } from "@/lib/deepLink";
-import { migrationBody, parseArgs, pendingMigrations } from "../../../scripts/ship.mjs";
+import { migrationBody, parseArgs, pendingMigrations, releaseNotes } from "../../../scripts/ship.mjs";
 
 const NOW = Date.parse("2026-12-06T05:00:00.000Z"); // 10:30 am IST
 const iso = (mins: number) => new Date(NOW + mins * 60_000).toISOString();
@@ -162,6 +162,10 @@ describe("category messages", () => {
 describe("ship script", () => {
   it("strips BEGIN/COMMIT and CRLF from a migration", () => {
     expect(migrationBody("-- x\r\nBEGIN;\r\nSELECT 1;\r\nCOMMIT;\r\n")).toBe("-- x\nSELECT 1;\n");
+  });
+
+  it("gives release.mjs real line breaks, also for a typed backslash-n", () => {
+    expect(releaseNotes("One" + String.fromCharCode(92) + "nTwo\r\nThree")).toBe("One\nTwo\nThree");
   });
 
   it("lists unrecorded migrations oldest first", () => {
