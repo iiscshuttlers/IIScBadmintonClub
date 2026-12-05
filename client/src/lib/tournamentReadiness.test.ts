@@ -183,7 +183,7 @@ describe("evaluateLifecycleReadiness", () => {
       expect(report.blockers.map((b) => b.code)).toContain("NO_PLAYABLE_MATCHES");
     });
 
-    it("blocks start_play when playable match lacks court or scheduled time", () => {
+    it("allows start_play with nothing scheduled, and warns about unscheduled matches", () => {
       const report = evaluateLifecycleReadiness({
         action: "start_play",
         tournament: {
@@ -196,11 +196,28 @@ describe("evaluateLifecycleReadiness", () => {
           { id: "m1", player1_id: "p1", player2_id: "p2", points_to_win: 21, best_of_sets: 3, court_number: null, scheduled_at: null },
         ],
       });
-      expect(report.allowed).toBe(false);
-      const blocker = report.blockers.find((b) => b.code === "UNSCHEDULED_PLAYABLE_MATCHES");
-      expect(blocker).toBeDefined();
-      expect(blocker?.entity_ids).toEqual(["m1"]);
-      expect(blocker?.fix_tab).toBe("schedule");
+      expect(report.allowed).toBe(true);
+      expect(report.blockers.map((b) => b.code)).not.toContain("UNSCHEDULED_PLAYABLE_MATCHES");
+      const warning = report.warnings.find((w) => w.code === "UNSCHEDULED_PLAYABLE_MATCHES");
+      expect(warning).toMatchObject({ severity: "warning", fix_tab: "schedule", entity_ids: ["m1"] });
+    });
+
+    it("does not count 'Winner of' / 'Loser of' / TBD / BYE slots as playable", () => {
+      const rule = { points_to_win: 30, best_of_sets: 1, golden_point: 30 };
+      const report = evaluateLifecycleReadiness({
+        action: "start_play",
+        tournament: { name: "Staff Open", start_date: "2026-12-10T09:00:00Z", venue: "Gymkhana" },
+        participants: [{ id: "p1", category: "MS" }, { id: "p2", category: "MS" }],
+        matches: [
+          { id: "r1", team1_label: "Amy", team2_label: "Bo", ...rule },
+          { id: "rep", team1_label: "Loser of MS_RD1_01", team2_label: "Loser of MS_RD1_08", ...rule },
+          { id: "ko", team1_label: "Cy", team2_label: "Winner of MS_REP_01", ...rule },
+          { id: "tbd", team1_label: "TBD", team2_label: "BYE", ...rule },
+        ],
+      });
+      expect(report.allowed).toBe(true);
+      const warning = report.warnings.find((w) => w.code === "UNSCHEDULED_PLAYABLE_MATCHES");
+      expect(warning?.entity_ids).toEqual(["r1"]);
     });
 
     it("blocks start_play when playable match overlaps court blackout period", () => {
