@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * One command for a full ship: checks → database migrations → PR + merge
  * (GitHub Pages deploys from main) → optional Android release and rollout.
