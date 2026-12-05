@@ -10,6 +10,8 @@ import {
   rosterPlayerIds,
   rosterRank,
   suggestCourts,
+  courtsPlayersAreAt,
+  atCourt,
   type PlayerPresence,
 } from "@/lib/matchReadiness";
 import type { TournamentReadiness } from "@/hooks/queries/useCheckins";
@@ -48,7 +50,7 @@ export function CheckinStatCards({ data }: { data: TournamentReadiness }) {
 
 export function CourtsAndQueue({ data, tournamentId }: { data: TournamentReadiness; tournamentId: string }) {
   const actions = useOfficialActions(tournamentId);
-  const suggested = useMemo(() => suggestCourts(data.board.ready, data.free), [data.board.ready, data.free]);
+  const suggested = useMemo(() => suggestCourts(data.board.ready, data.free, courtsPlayersAreAt(data.ctx, data.board.ready)), [data.board.ready, data.free, data.ctx]);
   const readyByCourt = useMemo(() => {
     const out: Record<string, string | null> = {};
     for (const m of data.board.ready) {
@@ -192,8 +194,10 @@ export function WhosHereRoster({ data, tournamentId }: { data: TournamentReadine
         return `${e.presence.matchCode ?? "Playing"}${e.presence.court ? ` on ${courtLabel(e.presence.court)}` : ""}${e.next?.match_code ? ` · then ${e.next.match_code}` : ""}`;
       case "resting":
         return `Free from ${clockLabel(e.presence.until)} · ${next}`;
-      default:
-        return `Since ${clockLabel(e.presence.since)} · ${next}`;
+      default: {
+        const court = atCourt(data.ctx, e.id);
+        return `${court ? `At ${courtLabel(court)} · ` : ""}Since ${clockLabel(e.presence.since)} · ${next}`;
+      }
     }
   };
 

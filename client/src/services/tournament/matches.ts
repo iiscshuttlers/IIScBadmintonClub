@@ -234,6 +234,30 @@ export async function fetchUmpireDoneMatches(tournamentIds: string[]) {
   return { data, error };
 }
 
+/**
+ * What a regenerate would throw away: matches with a result (walkovers
+ * included), matches in play, and matches already given a court or time.
+ */
+export async function fetchDrawProgress(
+  tournamentId: string,
+  category?: string,
+): Promise<{ total: number; played: number; live: number; scheduled: number }> {
+  let query = supabase
+    .from("tournament_matches")
+    .select("status, score, winner_side, court_number, scheduled_at")
+    .eq("tournament_id", tournamentId);
+  if (category) query = query.eq("category", category);
+  const { data, error } = await query;
+  if (error) throw error;
+  const rows = data ?? [];
+  return {
+    total: rows.length,
+    played: rows.filter((m) => ["completed", "walkover"].includes(m.status ?? "") || m.winner_side != null || !!m.score).length,
+    live: rows.filter((m) => ["in_progress", "live"].includes(m.status ?? "")).length,
+    scheduled: rows.filter((m) => m.court_number != null || m.scheduled_at != null).length,
+  };
+}
+
 export async function countTournamentMatches(
   tournamentId: string,
   category?: string,

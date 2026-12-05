@@ -15,6 +15,7 @@ import { TieUmpireConsole } from '@/components/umpire/TieUmpireConsole';
 import { useTeamModal } from '@/contexts/TeamModalContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { tournamentManagePath } from '@/lib/tournamentRoutes';
+import { useManagedTournaments } from '@/hooks/useManagedTournaments';
 import { courtKey } from '@/lib/matchView';
 import { HostSetupSections, canHostSetup } from './HostSetupSections';
 import { isRegistrationFlagOn } from '@/services/tournament/registrationEntries';
@@ -22,6 +23,8 @@ import { calculateMinRosterRequirements, normalizeGender } from '@/lib/teamLineu
 import { useTournamentReadiness } from '@/hooks/queries/useCheckins';
 import { AllMatchesList } from '@/components/tournament/AllMatchesList';
 import { CheckinStatCards, CourtsAndQueue, WhosHereRoster } from '@/components/checkin/OrganiserCheckin';
+import { CheckinQrCode, CourtsNextUp, RunningLate } from '@/components/checkin/CourtTools';
+import { SendReminderSheet } from '@/components/tournament/SendReminderSheet';
 import type { Tables } from '@/lib/supabase-types-auto';
 import type { Tournament } from '@/types/tournament';
 import type { TieFormatConfig, TieFormatConfigObject, TieFormatRubber, TieWithTeams } from '@/types/teamTie';
@@ -119,8 +122,8 @@ function DashboardHeader({
   unit: string;
   stats: HeaderStat[];
 }) {
-  // The Tournament Manager is admin-only; for a host this panel is the console.
-  const { isAdmin } = useAuth();
+  // Admins, the creator and Organizers get the full Tournament Manager; umpires keep this console.
+  const { canManage } = useManagedTournaments();
   return (
     <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -136,9 +139,9 @@ function DashboardHeader({
           >
             <RefreshCw className="w-3.5 h-3.5" />
           </Button>
-          {isAdmin && (
+          {canManage(tournamentId) && (
             <Link
-              href={tournamentManagePath(tournamentId, true)}
+              href={tournamentManagePath(tournamentId)}
               className="inline-flex h-8 items-center gap-1 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground hover:bg-primary/90 transition whitespace-nowrap"
             >
               Tournament Manager <ChevronRight className="w-3 h-3" />
@@ -379,6 +382,8 @@ function IndividualEventDashboard({ tournamentId, tournament }: OrganizerDashboa
   const hasSetup = canHostSetup(tournament, user?.id) || isRegistrationFlagOn(tournament);
   const checkinLive = unfinished > 0 && readiness.checkinsAvailable && readiness.matches.length > 0;
 
+  const [messageOpen, setMessageOpen] = useState(false);
+
   type View = 'now' | 'matches' | 'checkin' | 'setup';
   const tabs: ViewTab<View>[] = [
     ...(unfinished > 0 ? [{ key: 'now' as const, label: 'Now', alert: inProgressMatches.length > 0 || matchesMissingCourt.length > 0 }] : []),
@@ -442,6 +447,17 @@ function IndividualEventDashboard({ tournamentId, tournament }: OrganizerDashboa
                     { key: 'SCHEDULED', count: scheduledMatches.length, label: 'Still to play', tone: 'slate' },
                   ]}
                 />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setMessageOpen(true)}
+                    className="min-h-[44px] rounded-xl border border-border-strong bg-card px-3 text-sm font-bold text-foreground"
+                  >
+                    Message players
+                  </button>
+                </div>
+                {/* Free courts first: what to put on each, with or without check-ins. */}
+                {readiness.matches.length > 0 && <CourtsNextUp data={readiness} tournamentId={tournamentId} />}
                 {/* Player check-in: who's here at a glance, courts and the ready queue. */}
                 {checkinLive && (
                   <>
@@ -449,6 +465,8 @@ function IndividualEventDashboard({ tournamentId, tournament }: OrganizerDashboa
                     <CourtsAndQueue data={readiness} tournamentId={tournamentId} />
                   </>
                 )}
+                {readiness.matches.length > 0 && <RunningLate data={readiness} tournamentId={tournamentId} />}
+                <CheckinQrCode tournamentId={tournamentId} tournamentName={tournament?.name} />
               </>
             )}
 
@@ -470,6 +488,11 @@ function IndividualEventDashboard({ tournamentId, tournament }: OrganizerDashboa
           </div>
         </>
       )}
+      <SendReminderSheet
+        open={messageOpen}
+        onClose={() => setMessageOpen(false)}
+        tournament={{ id: tournamentId, name: tournament?.name ?? null, slug: tournament?.slug ?? null }}
+      />
     </div>
   );
 }

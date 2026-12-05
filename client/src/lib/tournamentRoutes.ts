@@ -144,14 +144,21 @@ export function tournamentPath(
 }
 
 /**
- * Where "Manage" takes someone who runs a tournament. The Tournament Manager
- * (/tournament-admin) is admin-only, so a host or organiser who is not an
- * admin gets the tournament page's Organiser panel instead of Access Denied.
+ * The Tournament Manager for one tournament. Admins see every tournament there;
+ * creators and Organizers see the ones they manage (see useManagedTournaments).
  */
-export function tournamentManagePath(tournamentId: string, isAdmin: boolean): string {
-  return isAdmin
-    ? `/tournament-admin?id=${encodeURIComponent(tournamentId)}`
-    : tournamentPath(tournamentId, null, { panel: "organizer" });
+export function tournamentManagePath(tournamentId: string): string {
+  return `/tournament-admin?id=${encodeURIComponent(tournamentId)}`;
+}
+
+/**
+ * The page the venue's check-in QR code opens (one code for every court):
+ * scanning it checks the player in, at their next match's court when it has
+ * one. A court in the path (older per-court codes) marks that court instead.
+ */
+export function courtCheckinPath(tournamentId: string, court?: string | null): string {
+  const base = `/tournaments/${encodeURIComponent(tournamentId)}/court`;
+  return court?.trim() ? `${base}/${encodeURIComponent(court.trim())}` : base;
 }
 
 export function matchPath(tournamentId: string, matchId: string, tab?: MatchTab | null): string {

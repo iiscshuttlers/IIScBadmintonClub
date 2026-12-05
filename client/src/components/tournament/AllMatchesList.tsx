@@ -234,7 +234,7 @@ export function AllMatchesList({
     } else if (b === "unscheduled") {
       action = (
         <Link
-          href={isAdmin ? tournamentManagePath(tournamentId, true) : tournamentPath(tournamentId, null, { panel: "umpire" })}
+          href={isAdmin ? tournamentManagePath(tournamentId) : tournamentPath(tournamentId, null, { panel: "umpire" })}
           className="inline-flex min-h-[44px] items-center rounded-xl border border-border-strong px-3 text-xs font-black text-foreground hover:bg-muted"
         >
           Set time &amp; court

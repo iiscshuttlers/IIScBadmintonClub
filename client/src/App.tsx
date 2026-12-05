@@ -108,6 +108,7 @@ const TvNextUp = lazy(() => import("@/pages/TvNextUp"));
 const BracketPredictPage = lazy(() => import("@/pages/BracketPredictPage"));
 const VerifyCertificate = lazy(() => import("@/pages/VerifyCertificate"));
 const RateTournamentPage = lazy(() => import("@/pages/RateTournamentPage"));
+const CourtCheckinPage = lazy(() => import("@/pages/CourtCheckinPage"));
 const ObsOverlayScoreboard = lazy(() => import("./pages/ObsOverlayScoreboard"));
 const CameraBroadcast = lazy(() => import("./pages/CameraBroadcast"));
 
@@ -175,6 +176,7 @@ function AppRoutes() {
           <Route path="/tournaments" component={TournamentsHub} />
           {/* WP5 canonical routes — docs/decisions/wp5-canonical-routes.md */}
           <Route path="/tournaments/:id/matches/:matchId/:mtab?" component={TournamentMatchPage} />
+          <Route path="/tournaments/:id/court/:court?"><ProtectedRoute><CourtCheckinPage /></ProtectedRoute></Route>
           <Route path="/tournaments/:id/venue" component={VenueScoreboardPage} />
           <Route path="/tournaments/:id/scoreboard" component={VenueScoreboardPage} />
           <Route path="/tournaments/:id/:tab?" component={TournamentPage} />

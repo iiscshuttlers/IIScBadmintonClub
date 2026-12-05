@@ -75,7 +75,12 @@ const readLocationTab = (): { tab: SubTab; section?: SetupSection } => {
   return resolveTab(window.location.hash.replace("#", "").split("/")[1]) ?? { tab: "setup" };
 };
 
-export function TournamentManager() {
+export function TournamentManager({
+  allowedIds = null,
+}: {
+  /** Organisers: only these tournaments. null = every tournament (admin). */
+  allowedIds?: string[] | null;
+} = {}) {
   const { session, isMainAdmin } = useAuth();
   const { recordAction } = useAdminHistory();
   const { confirm } = useConfirm();
@@ -107,7 +112,8 @@ export function TournamentManager() {
   const loadTournaments = useCallback(async (isInitial = false) => {
     if (isInitial) setLoading(true);
     try {
-      const allTournaments = await fetchTournaments();
+      const fetched = await fetchTournaments();
+      const allTournaments = allowedIds ? fetched.filter((t) => allowedIds.includes(t.id)) : fetched;
       setTournaments(allTournaments);
 
       setSelected((prev) => {
@@ -133,7 +139,8 @@ export function TournamentManager() {
     } finally {
       if (isInitial) setLoading(false);
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowedIds?.join(",")]);
 
   useEffect(() => { loadTournaments(true); }, [loadTournaments]);
 

@@ -19,6 +19,7 @@ import {
 import {
   fetchTournamentMatches,
   countTournamentMatches,
+  fetchDrawProgress,
   fetchTournamentMatchCodes,
   fetchScheduledTournamentMatches,
   fetchMyTournamentMatches,
@@ -111,6 +112,7 @@ export const tournamentService = {
   createTournamentMatches,
   deleteTournamentMatchesByTournament,
   countTournamentMatches,
+  fetchDrawProgress,
   fetchTournamentMatchCodes,
   fetchTournamentRegistrations,
   approveTournamentRegistration,

@@ -117,7 +117,9 @@ async function installFixtureApi(page: Page) {
       return fulfillJson(route, tournamentMatches.slice(0, table === "matches" ? 64 : 127));
     }
     if (table === "site_data") {
-      return fulfillJson(route, wantsObject ? { value: { showTournamentStandings: true } } : [{ value: { showTournamentStandings: true } }]);
+      // site_data is read in one batch keyed by `key` (lib/siteData.ts).
+      const row = { key: "club_settings", value: { showTournamentStandings: true } };
+      return fulfillJson(route, wantsObject ? row : [row]);
     }
     if (table === "elo_calculation_logs") return fulfillJson(route, []);
     return fulfillJson(route, wantsObject ? null : []);

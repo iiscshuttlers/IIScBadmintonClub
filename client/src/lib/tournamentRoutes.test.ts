@@ -43,12 +43,8 @@ describe("tournamentPath", () => {
 });
 
 describe("tournamentManagePath", () => {
-  it("sends admins to the Tournament Manager", () => {
-    expect(tournamentManagePath(TID, true)).toBe(`/tournament-admin?id=${TID}`);
-  });
-
-  it("sends hosts who are not admins to the Organiser panel", () => {
-    expect(tournamentManagePath(TID, false)).toBe(`/tournaments/${TID}?panel=organizer`);
+  it("opens the Tournament Manager on that tournament (admins, hosts and organisers alike)", () => {
+    expect(tournamentManagePath(TID)).toBe(`/tournament-admin?id=${TID}`);
   });
 });
 

@@ -10,6 +10,8 @@ import {
   Loader2, Swords, Download, FileText, Camera, CalendarDays, RefreshCw, SkipForward
 } from "lucide-react";
 import { syncBracketNames } from "@/lib/bracketSync";
+import { byeWalkoverSide } from "@/lib/slotLabel";
+import { drawSheetRows } from "@/lib/drawSheet";
 import { exportToImage, exportToPDF } from "@/utils/exportUtils";
 import { themeColorFor, withAlpha, type ThemeColorToken } from "@/lib/themeColors";
 import { downloadCSV } from "@/utils/csvUtils";
@@ -95,15 +97,10 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
   const batchAdvance = async () => {
     let advanced = 0;
 
-    const pendingByes = matches.filter((m) => 
-      (m.status === "scheduled" || m.status === "in_progress") &&
-      (m.team1_label === "BYE" || m.team2_label === "BYE")
-    );
-    for (const m of pendingByes) {
-      let winningSide: 0 | 1 | 2 = 0;
-      if (m.team1_label === "BYE" && m.team2_label !== "BYE") winningSide = 2;
-      else if (m.team2_label === "BYE" && m.team1_label !== "BYE") winningSide = 1;
-      
+    // A real entry against "BYE" or the organisers' "Buffer Player" wins by walkover.
+    for (const m of matches) {
+      const winningSide = byeWalkoverSide(m);
+      if (!winningSide) continue;
       try {
         await tournamentService.recordTournamentWalkover({
           p_match_id: m.id,
@@ -130,61 +127,16 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
     toast.success(`Batch advanced (${advanced} actions applied)`);
   };
 
+  /** The draw sheet for the notice board: one page per category ("ALL" = every category). */
   const downloadMatchesPDF = async (cat: string) => {
-    const catMatches = matches.filter((m) => m.category === cat);
-    if (!catMatches.length) {
+    const cats = cat === "ALL" ? (tournament.categories || []).filter((c) => matches.some((m) => m.category === c)) : [cat];
+    if (!cats.length || !matches.some((m) => cats.includes(m.category))) {
       toast.error("No matches to export");
       return;
     }
-
-    const header = [
-      "Match Code",
-      "Round",
-      "Court",
-      "Schedule",
-      "Team 1",
-      "Team 2",
-      "Status",
-      "Score / Result"
-    ];
-
-    const rows = catMatches.map((m) => {
-      const scheduleStr = m.scheduled_at
-        ? new Date(m.scheduled_at).toLocaleString("en-IN", {
-            weekday: "short",
-            day: "2-digit",
-            month: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          })
-        : "TBD";
-
-      const courtStr = m.court_number ? `Court ${m.court_number}` : "-";
-      
-      let scoreStr = "-";
-      if (m.status === "walkover") {
-        scoreStr = `W/O (${m.winner_side === 1 ? m.team1_label : m.team2_label})`;
-      } else if (m.sets_history && m.sets_history.length > 0) {
-        scoreStr = m.sets_history.join(", ");
-      } else if (m.score) {
-        scoreStr = m.score;
-      }
-
-      return [
-        m.match_code || "",
-        m.round_name || `Round ${m.round}`,
-        courtStr,
-        scheduleStr,
-        m.team1_label || "TBD",
-        m.team2_label || "TBD",
-        (m.status || "pending").toUpperCase(),
-        scoreStr
-      ];
-    });
-
-    const sheetName = `${tournament.name} - ${cat} Matches`;
-    const filename = `${tournament.name.replace(/\s+/g, '_')}_${cat}_matches`;
-    await exportToPDF([{ name: sheetName, data: [header, ...rows] }], filename);
+    const sheets = cats.map((c) => ({ name: `${tournament.name} · ${c} draw`, data: drawSheetRows(matches, c) }));
+    const filename = `${tournament.name.replace(/\s+/g, "_")}_${cat === "ALL" ? "all" : cat}_draw`;
+    await exportToPDF(sheets, filename);
   };
 
   const printDailySchedulePDF = async () => {
@@ -388,8 +340,14 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
           <div className="flex gap-2 w-full">
             <button onClick={() => downloadMatchesPDF(activeCategory)}
               className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-danger text-xs font-black text-danger hover:bg-danger/30 transition">
-              <FileText className="w-3.5 h-3.5 shrink-0" /> Export PDF
+              <FileText className="w-3.5 h-3.5 shrink-0" /> Draw sheet PDF
             </button>
+            {(tournament.categories?.length ?? 0) > 1 && (
+              <button onClick={() => downloadMatchesPDF("ALL")}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-danger text-xs font-black text-danger hover:bg-danger/30 transition">
+                <FileText className="w-3.5 h-3.5 shrink-0" /> All categories
+              </button>
+            )}
             <button onClick={() => downloadMatchesCSV(activeCategory)}
               className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-success text-xs font-black text-success hover:bg-success/30 transition">
               <Download className="w-3.5 h-3.5 shrink-0" /> Export CSV
@@ -474,6 +432,30 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
           </div>
         </div>
       </div>
+
+      {(() => {
+        const byes = matches.filter((m) => byeWalkoverSide(m));
+        if (!byes.length) return null;
+        const names = byes.slice(0, 3).map((m) => (byeWalkoverSide(m) === 1 ? m.team1_label : m.team2_label)).join(", ");
+        return (
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-warning/50 bg-warning/10 px-4 py-3">
+            <p className="flex-1 min-w-[200px] text-xs font-bold text-foreground">
+              {byes.length} {byes.length === 1 ? "match is" : "matches are"} against a bye or Buffer Player ({names}{byes.length > 3 ? "…" : ""}).
+              <span className="block font-normal text-muted-foreground">Nobody plays these: record them as walkovers so the winners move on.</span>
+            </p>
+            <button
+              disabled={isAdvancing}
+              onClick={async () => {
+                setIsAdvancing(true);
+                try { await batchAdvance(); } finally { setIsAdvancing(false); }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-warning text-on-accent text-xs font-black disabled:opacity-50"
+            >
+              {isAdvancing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <SkipForward className="w-3.5 h-3.5" />} Record walkovers
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Visual bracket */}
       {viewMode === "visual" && (
