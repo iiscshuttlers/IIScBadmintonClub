@@ -26,14 +26,8 @@ export const LABEL_H = 26;
 /** Height of one first-round slot. */
 export const SLOT_H = Math.max(MATCH_H + 20, 90);
 
-/**
- * A slot that doesn't hold a player yet: "Winner of …", "Loser of …", TBD,
- * BYE or empty. There is no one to follow, so clicking it selects nothing.
- */
-export const isPlaceholderLabel = (label: string | null | undefined): boolean => {
-  const l = (label ?? "").trim();
-  return l === "" || /^(tbd|bye)$/i.test(l) || /^(winner|loser) of /i.test(l);
-};
+/** A slot with no player yet; see lib/slotLabel. Re-exported for bracket callers. */
+export { isPlaceholderLabel } from "@/lib/slotLabel";
 
 /** Short round name for the "From" picker: Round of 16 → R16, Quarterfinal → QF. */
 export function shortRoundName(name: string | null | undefined, round: number): string {

@@ -35,3 +35,13 @@ export function matchReadiness(m: { team1_label?: string | null; team2_label?: s
   }
   return { ready: waitsFor.length === 0, waitsFor: [...new Set(waitsFor)] };
 }
+
+/**
+ * A slot that doesn't hold an entry yet: "Winner of …", "Loser of …", TBD,
+ * BYE or empty. Nobody to follow in a bracket, and the match can't be
+ * played. Mirrored in verify_tournament_readiness (migration 20261205140000).
+ */
+export function isPlaceholderLabel(label: string | null | undefined): boolean {
+  const l = (label ?? "").trim();
+  return l === "" || /^(tbd|bye)$/i.test(l) || /^(winner|loser) of /i.test(l);
+}

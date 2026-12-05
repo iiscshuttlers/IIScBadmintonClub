@@ -95,8 +95,10 @@ export interface ReadinessMatch {
 const doublesCategory = (category: string | null | undefined) =>
   ["MD", "WD", "XD", "DOUBLES", "MIXED"].some((token) => (category ?? "").toUpperCase().includes(token));
 
+/** Both sides hold an entry: a player, or a real name (not "Winner of …", TBD or BYE). */
 const assigned = (match: ReadinessMatch) =>
-  !!(match.player1_id || match.team1_label) && !!(match.player2_id || match.team2_label);
+  (!!match.player1_id || !isPlaceholderLabel(match.team1_label)) &&
+  (!!match.player2_id || !isPlaceholderLabel(match.team2_label));
 
 export interface EvaluateLifecycleInput {
   action: LifecycleAction;
@@ -276,15 +278,17 @@ export function evaluateLifecycleReadiness(input: EvaluateLifecycleInput): Lifec
       severity: "blocker",
     });
   } else {
+    // A tournament can go live before anything is scheduled: matches can be
+    // put on court as play goes. Unscheduled matches are only a reminder.
     const unscheduled = playable.filter((m) => !m.court_number?.trim() || !m.scheduled_at);
     if (unscheduled.length > 0) {
-      blockers.push({
+      warnings.push({
         code: "UNSCHEDULED_PLAYABLE_MATCHES",
-        message: `Assign court and scheduled time for ${unscheduled.length} playable match(es)`,
+        message: `${unscheduled.length} playable match(es) have no court and time yet`,
         count: unscheduled.length,
         entity_ids: unscheduled.map((m) => m.id).filter(Boolean) as string[],
         fix_tab: "schedule",
-        severity: "blocker",
+        severity: "warning",
       });
     }
 
@@ -427,7 +431,7 @@ export function evaluateTournamentReadiness(input: {
     {
       key: "schedule",
       state: playable.length > 0 && scheduled.length === playable.length ? "pass" : "fail",
-      blocking: true,
+      blocking: false,
       detail: `${scheduled.length}/${playable.length} currently playable matches have a court and time.`,
       code: playable.length === 0 ? "NO_PLAYABLE_MATCHES" : "UNSCHEDULED_PLAYABLE_MATCHES",
       tab: "schedule",
@@ -449,5 +453,6 @@ export function evaluateTournamentReadiness(input: {
     },
   ];
 }
+import { isPlaceholderLabel } from "./slotLabel";
 import { findCourtConflicts, type CourtScheduledMatch } from "./courtConflicts";
 
