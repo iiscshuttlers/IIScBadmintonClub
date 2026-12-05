@@ -1,5 +1,13 @@
 [
   {
+    "versionCode": 438,
+    "versionName": "4.38",
+    "date": "2026-12-05T19:38:53.279Z",
+    "changes": [
+      "Organisers can now run their own tournament from the Tournament Manager.\\nNew check-in QR code: scan it at the venue to check in at your match's court.\\nOrganisers see the next match for each free court and can push a court's schedule back.\\nMessage players in one category.\\nResult notifications now tell you your next match or your second chance."
+    ]
+  },
+  {
     "versionCode": 437,
     "versionName": "4.37",
     "date": "2026-12-04T19:20:25.128Z",

@@ -1,6 +1,6 @@
 {
-  "versionCode": 437,
-  "versionName": "4.37",
+  "versionCode": 438,
+  "versionName": "4.38",
   "downloadUrl": "https://play.google.com/store/apps/details?id=shuttlers.iisc.com",
-  "changelog": "New draw format: Seeded + repechage, with a second chance for Round 1 losers\nReadable bracket labels and notifications (Winner of QF #2)\nFollow a player through every stage; draw preview for organisers\nOrder of Play shows which matches are ready\nProfile runs now show the right result\nBracket fixes"
+  "changelog": "Organisers can now run their own tournament from the Tournament Manager.\\nNew check-in QR code: scan it at the venue to check in at your match's court.\\nOrganisers see the next match for each free court and can push a court's schedule back.\\nMessage players in one category.\\nResult notifications now tell you your next match or your second chance."
 }
