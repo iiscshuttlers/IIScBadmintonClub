@@ -575,7 +575,7 @@ export function CareerHighlightsSection({ player }: { player: any }) {
                     <Star className={`w-3.5 h-3.5 ${color.icon}`} />
                   </div>
                   {/* Card */}
-                  <div className="flex-1 bg-foreground bg-foreground/5 shadow-sm dark:shadow-none rounded-xl p-4 border border-foreground/8 hover:border-foreground/15 hover:bg-foreground/90 bg-foreground/8 hover:-translate-y-0.5 transition-all duration-300">
+                  <div className="flex-1 bg-foreground/5 shadow-sm dark:shadow-none rounded-xl p-4 border border-foreground/8 hover:border-foreground/15 hover:bg-foreground/8 hover:-translate-y-0.5 transition-all duration-300">
                     <div className="text-[9px] font-black uppercase tracking-[0.18em] text-foreground/60 mb-1">
                       {h.year}
                     </div>

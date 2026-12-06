@@ -9,7 +9,7 @@ export default function Join() {
   const auth = useJoinAuth();
 
   return (
-    <div className="min-h-screen bg-gradient-to-tr from-team/20 via-success to-primary flex flex-col justify-center py-12 sm:px-6 lg:px-6 relative overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-tr from-team via-success to-primary flex flex-col justify-center py-12 sm:px-6 lg:px-6 relative overflow-hidden">
       {/* Decorative background */}
       <div className="absolute inset-0 hero-pattern opacity-50" />
       <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />

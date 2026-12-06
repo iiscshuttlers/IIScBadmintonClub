@@ -1,3 +1,4 @@
+import { medalFill } from "@/lib/medals";
 import { useState, useEffect } from "react";
 import { feedService } from "@/services/feedService";
 import { Award, Trophy, Sparkles, HelpCircle, Loader2 } from "lucide-react";
@@ -66,7 +67,7 @@ export function PredictionLeaderboard() {
           >
             <div className="flex items-center gap-2.5">
               <span className={`w-5 h-5 rounded-full flex items-center justify-center font-black text-[11px] ${
-                i === 0 ? "bg-warning text-warning-foreground" : i === 1 ? "bg-soft text-background" : i === 2 ? "bg-warning text-warning-foreground" : "bg-muted text-muted-foreground"
+                medalFill(i)
               }`}>
                 {i + 1}
               </span>

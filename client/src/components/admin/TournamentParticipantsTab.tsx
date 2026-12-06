@@ -1,9 +1,11 @@
 import { makeDrawWarnings } from "@/lib/registration/drawWarnings";
 import { isRegistrationFlagOn } from "@/services/tournament/registrationEntries";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { LinkAccountsPanel } from "./LinkAccountsPanel";
+import { byeWalkoverSide } from "@/lib/slotLabel";
 import { toast } from "sonner";
 import { useConfirm } from "@/contexts/ConfirmContext";
-import { generateSingleElimBracket, planDraw, entryRoundLabel, findWalkoverMatches } from "@/lib/bracketGenerator";
+import { generateSingleElimBracket, planDraw, entryRoundLabel } from "@/lib/bracketGenerator";
 import { generateRepechageBracket, planRepechage, isRepechageDraw, REPECHAGE_MIN_ENTRIES, defaultRepechageStageRules, isByeEntry } from "@/lib/repechageBracket";
 import { exportToImage } from "@/utils/exportUtils";
 import { downloadCSV, readCSVFile } from "@/utils/csvUtils";
@@ -613,21 +615,18 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
 
     try {
       const insertedRows = await tournamentService.createTournamentMatches(allRows);
-      const byeMatches = findWalkoverMatches(allRows);
+      // A real entry against a bye or the organisers' "Buffer Player" goes
+      // through at once (same rule as the Draw tab's "Record walkovers").
       let advanced = 0;
-      if (byeMatches.length) {
-        const byCode = new Map((insertedRows ?? []).map((r) => [r.match_code, r]));
-        for (const bye of byeMatches) {
-          const row = byCode.get(bye.match_code);
-          if (!row) continue;
-          const winningSide: 1 | 2 = bye.team2_label === "BYE" ? 1 : 2;
-          await tournamentService.recordTournamentWalkover({
-            p_match_id: row.id,
-            p_winner_side: winningSide,
-            p_umpire_id: null,
-          });
-          advanced++;
-        }
+      for (const row of (insertedRows ?? []) as any[]) {
+        const winningSide = byeWalkoverSide(row);
+        if (!winningSide) continue;
+        await tournamentService.recordTournamentWalkover({
+          p_match_id: row.id,
+          p_winner_side: winningSide,
+          p_umpire_id: null,
+        });
+        advanced++;
       }
       toast.success(`Bracket generated — ${allRows.length} matches created${advanced ? `, ${advanced} bye(s) advanced` : ""}`);
       await applyRepechageStageRules(catsToGenerate.filter((c) => formatPerCat[c] === "repechage"), allRows);
@@ -692,6 +691,14 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
           }}
         />
       )}
+
+      {/* Typed-in entries → app accounts, so those players get alerts and can check in. */}
+      <LinkAccountsPanel
+        tournamentId={tournament.id}
+        entries={Object.values(participants).flat() as any}
+        isDoubles={isDoubles}
+        onChanged={load}
+      />
 
       {/* Category selector. Old "#…/participants/ALL" links land on the first category. */}
       <div role="group" aria-label="Category" className="flex flex-wrap items-center gap-1.5 mb-4">

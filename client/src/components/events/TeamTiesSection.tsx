@@ -367,11 +367,11 @@ export function TeamTiesSection({ tournamentId, tournament }: Props) {
                   }`}
                 >
                   {isLivePill && (
-                    <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-foreground animate-ping' : 'bg-live'}`} />
+                    <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-current animate-ping' : 'bg-live'}`} />
                   )}
                   <span>{label}</span>
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    isActive ? 'bg-media/20 text-current' : 'bg-muted-strong text-muted-foreground'
+                    isActive ? 'bg-current/15 text-current' : 'bg-muted-strong text-current'
                   }`}>
                     {count}
                   </span>

@@ -630,13 +630,13 @@ export default function TournamentTeamHub({ params }: { params?: { id: string } 
                     >
                       <span className={`font-mono text-[11px] px-1.5 py-0.5 rounded-md font-bold ${
                         isSelected 
-                          ? 'bg-primary-foreground/15 text-primary-foreground' 
-                          : 'bg-muted text-soft border border-border-strong'
+                          ? 'bg-current/15 text-current'
+                          : 'bg-muted text-current border border-border-strong'
                       }`}>
                         {tie.tie_code}
                       </span>
                       <span className="font-bold">
-                        <span className={isSelected ? 'text-primary-foreground/70 font-semibold' : 'text-muted-foreground font-semibold'}>vs</span>{' '}
+                        <span className="opacity-70 font-semibold">vs</span>{' '}
                         {opponentObj?.short_name || opponentObj?.name || 'TBD'}
                       </span>
                       {isLocked ? (

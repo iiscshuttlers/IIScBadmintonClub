@@ -724,13 +724,13 @@ export function PlayersManager() {
             <button onClick={() => bulkApprove(false)} className="px-3 py-1.5 text-xs font-bold text-warning bg-warning/10 hover:bg-warning/15 rounded-lg transition flex items-center gap-1">
               <UserX className="w-3 h-3" /> Revoke
             </button>
-            <button onClick={() => bulkRetire(true)} className="px-3 py-1.5 text-xs font-bold text-background bg-soft hover:bg-soft/90 rounded-lg transition flex items-center gap-1">
+            <button onClick={() => bulkRetire(true)} className="px-3 py-1.5 text-xs font-bold text-soft bg-muted hover:bg-muted-strong border border-border-strong rounded-lg transition flex items-center gap-1">
               <Sunset className="w-3 h-3" /> Retire
             </button>
             <button onClick={() => bulkDelete()} className="px-3 py-1.5 text-xs font-bold text-danger bg-danger/10 hover:bg-danger/15 rounded-lg transition flex items-center gap-1">
               <Trash2 className="w-3 h-3" /> Delete
             </button>
-            <button onClick={() => setSelectedPlayers([])} className="px-3 py-1.5 text-xs font-bold text-background bg-soft hover:bg-soft/90 rounded-lg transition flex items-center gap-1">
+            <button onClick={() => setSelectedPlayers([])} className="px-3 py-1.5 text-xs font-bold text-soft bg-muted hover:bg-muted-strong border border-border-strong rounded-lg transition flex items-center gap-1">
               Clear
             </button>
           </div>

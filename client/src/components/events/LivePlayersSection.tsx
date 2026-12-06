@@ -13,6 +13,9 @@ import { toPng } from "html-to-image";
 import { themeColor } from "@/lib/themeColors";
 import { getDepartmentAcronym } from "@/data/departments";
 import { publishedSeedCount } from "@/lib/seeding";
+import { claimRole } from "@/lib/entryLinking";
+import { claimEntry, fetchEntryClaims } from "@/services/tournament/entryLinks";
+import { toast } from "sonner";
 
 interface Participant {
   id: string;
@@ -84,6 +87,26 @@ export function LivePlayersSection({
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // "This is me": entries typed in by name that match the signed-in player.
+  const [claimed, setClaimed] = useState<string[]>([]);
+  const [claiming, setClaiming] = useState<string | null>(null);
+  useEffect(() => {
+    if (!myId) return;
+    void fetchEntryClaims(tournamentId).then((rows) => setClaimed(rows.filter((r) => r.player_id === myId).map((r) => r.participant_id)));
+  }, [tournamentId, myId]);
+  const claim = async (p: Participant, role: "player" | "partner") => {
+    if (!myId) return;
+    setClaiming(p.id);
+    try {
+      await claimEntry(p.id, myId, role);
+      setClaimed((c) => [...c, p.id]);
+      toast.success("Sent to the organisers", { description: "You'll get a notification when they link the entry to your account." });
+    } catch (e: any) {
+      toast.error(String(e?.message ?? "") || "Couldn't send your claim");
+    } finally {
+      setClaiming(null);
+    }
+  };
   const searchParams = safeGetSearchParams();
   const [activeCat, setActiveCat] = useState<string>(searchParams.get("cat") || "");
   const exportRef = useRef<HTMLDivElement>(null);
@@ -393,6 +416,28 @@ export function LivePlayersSection({
                 }
               })()}
             </div>
+
+            {(() => {
+              if (!myId || exporting || p.player_id === myId || p.partner_id === myId) return null;
+              const role = claimRole(
+                { id: p.id, category: p.category, display_name: p.display_name, player_id: p.player_id ?? null, partner_id: p.partner_id ?? null },
+                profile?.full_name,
+                isDoublesCategory(p.category),
+              );
+              if (!role) return null;
+              return claimed.includes(p.id) ? (
+                <span className="relative z-10 ml-2 shrink-0 rounded-full bg-info/15 px-2.5 py-1 text-[11px] font-black text-info">Waiting for the organisers</span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={claiming === p.id}
+                  onClick={() => void claim(p, role)}
+                  className="relative z-10 ml-2 min-h-[40px] shrink-0 rounded-xl border border-primary/60 bg-primary/10 px-3 text-xs font-black text-primary disabled:opacity-50"
+                >
+                  This is me
+                </button>
+              );
+            })()}
 
             {/* Only published seeds are shown; the rest of the draw order stays private. */}
             {p.seed != null && p.seed <= seedCount && (

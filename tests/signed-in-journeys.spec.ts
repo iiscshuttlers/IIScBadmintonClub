@@ -979,3 +979,94 @@ test("player scans the venue QR code: checked in at their match's court, can tap
   await expect(page.getByText("Your match is on Court 1, but you're marked at Court 3. Please go to Court 1.")).toBeVisible();
   await page.screenshot({ path: "test-results/court-qr-page.png", fullPage: true });
 });
+
+test("organiser links typed-in entries to app accounts and approves a claim", async ({ page }) => {
+  const E1 = "00000000-0000-4000-8000-000000000801";
+  const E2 = "00000000-0000-4000-8000-000000000802";
+  const E3 = "00000000-0000-4000-8000-000000000803";
+  const seen = await installApi(page, MEMBER, {
+    tournaments: (url) => url.searchParams.get("created_by")?.includes(MEMBER) ? [] : [{
+      id: TOURNAMENT, name: "Staff Open", status: "active", format_family: "OPEN_EVENT", created_by: ADMIN, categories: ["MS"],
+      start_date: "2026-12-06", end_date: "2026-12-07", created_at: "2026-12-01T00:00:00Z",
+    }],
+    tournament_officials: (url) => {
+      const role = url.searchParams.get("role") ?? "";
+      if (role && role !== "eq.ORGANIZER") return [];
+      return [{ tournament_id: TOURNAMENT, user_id: MEMBER, role: "ORGANIZER" }];
+    },
+    tournament_participants: () => [
+      { id: E1, tournament_id: TOURNAMENT, category: "MS", display_name: "Asha Rao", player_id: null, partner_id: null, seed: 1 },
+      { id: E2, tournament_id: TOURNAMENT, category: "MS", display_name: "Unknown Person", player_id: null, partner_id: null, seed: 2 },
+      { id: E3, tournament_id: TOURNAMENT, category: "MS", display_name: "Bina Iyer", player_id: null, partner_id: null, seed: 3 },
+    ],
+    tournament_entry_claims: () => [
+      { id: "c1", tournament_id: TOURNAMENT, participant_id: E3, player_id: RIVAL, role: "player", status: "pending", created_at: "2026-12-06T00:00:00Z" },
+    ],
+    tournament_matches: () => [],
+    tournament_round_rules: () => [],
+    "rpc:link_tournament_entry": () => ({ linked: true, slots: 2 }),
+  });
+
+  await page.goto(`/tournament-admin?id=${TOURNAMENT}#tournaments/participants`);
+  const panel = page.getByTestId("link-accounts");
+  await expect(panel).toContainText("3 of 3 entries aren't on an app account", { timeout: 30_000 }).catch(async (e) => {
+    await dumpAppErrors(page);
+    await page.screenshot({ path: "test-results/link-accounts.png", fullPage: true });
+    throw e;
+  });
+  await page.screenshot({ path: "test-results/link-accounts.png", fullPage: true });
+
+  // A player's "This is me": approve it.
+  await expect(panel).toContainText('says they are "Bina Iyer"');
+  await panel.getByRole("button", { name: "Approve" }).click();
+  await expect.poll(() => seen.rpcs.find((r) => r.fn === "link_tournament_entry")?.body).toEqual({
+    p_participant_id: E3, p_player_id: RIVAL, p_partner_id: null, p_claim_id: "c1",
+  });
+
+  // Exact names link in one go, after a confirmation.
+  await panel.getByRole("button", { name: /Link \d exact match/ }).click();
+  await page.getByRole("button", { name: /^Link \d$/ }).click();
+  await expect.poll(() => seen.rpcs.filter((r) => r.fn === "link_tournament_entry").map((r) => (r.body as any).p_participant_id)).toContain(E1);
+});
+
+test("player taps This is me on an entry typed in with their name", async ({ page }) => {
+  const E1 = "00000000-0000-4000-8000-000000000901";
+  const seen = await installApi(page, MEMBER, {
+    tournaments: () => [{ id: TOURNAMENT, name: "Staff Open", status: "active", format_family: "OPEN_EVENT", created_by: ADMIN,
+      categories: ["MS"], show_participants: true, show_brackets: true }],
+    tournament_participants: () => [
+      { id: E1, tournament_id: TOURNAMENT, category: "MS", display_name: "Asha Rao", player_id: null, partner_id: null, seed: null, player: null, partner: null },
+      { id: "00000000-0000-4000-8000-000000000902", tournament_id: TOURNAMENT, category: "MS", display_name: "Someone Else", player_id: null, partner_id: null, seed: null, player: null, partner: null },
+    ],
+    tournament_entry_claims: () => [],
+    tournament_matches: () => [],
+    "rpc:claim_tournament_entry": () => ({ claimed: true, claim_id: "c9" }),
+  });
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.goto(`/tournaments/${TOURNAMENT}/players`);
+  const mine = page.getByRole("button", { name: "This is me" });
+  await expect(mine).toHaveCount(1, { timeout: 30_000 }).catch(async (e) => {
+    await dumpAppErrors(page);
+    await page.screenshot({ path: "test-results/this-is-me.png", fullPage: true });
+    throw e;
+  });
+  await mine.click();
+  await expect.poll(() => seen.rpcs.find((r) => r.fn === "claim_tournament_entry")?.body).toEqual({
+    p_participant_id: E1, p_player_id: MEMBER, p_role: "player",
+  });
+  await expect(page.getByText("Waiting for the organisers")).toBeVisible();
+  await page.screenshot({ path: "test-results/this-is-me.png", fullPage: true });
+});
+
+test("an umpire scanning the venue QR code gets a shortcut to scoring, not an error", async ({ page }) => {
+  const seen = await installApi(page, MEMBER, {
+    tournaments: () => [{ id: TOURNAMENT, name: "Staff Open", status: "active", format_family: "OPEN_EVENT", created_by: ADMIN }],
+    tournament_matches: () => [],
+    tournament_officials: () => [{ tournament_id: TOURNAMENT, user_id: MEMBER, role: "UMPIRE" }],
+  });
+  await page.goto(`/tournaments/${TOURNAMENT}/court`);
+  await expect(page.getByTestId("official-shortcut")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("link", { name: "Score a match" })).toBeVisible();
+  await expect(page.getByText("Not checked in")).toHaveCount(0);
+  expect(seen.rpcs.filter((r) => r.fn === "tournament_checkin" || r.fn === "tournament_court_checkin")).toHaveLength(0);
+});

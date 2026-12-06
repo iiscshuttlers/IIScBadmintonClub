@@ -41,7 +41,7 @@ export function ChipStrip({
             onClick={() => onChange(o.value)}
             className={`shrink-0 inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full text-xs font-black whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               active
-                ? "bg-foreground text-background"
+                ? "bg-primary text-primary-foreground"
                 : "bg-muted text-soft"
             }`}
           >

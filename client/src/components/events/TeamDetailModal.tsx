@@ -367,7 +367,7 @@ export function TeamDetailModal({
                   onClick={() => setGenderFilter("ALL")}
                   className={`text-xs font-bold px-3 py-1 rounded-full transition-all ${
                     genderFilter === "ALL"
-                      ? "bg-foreground text-background shadow-sm"
+                      ? "bg-primary text-primary-foreground shadow-sm"
                       : "bg-muted text-muted-foreground hover:bg-muted/90"
                   }`}
                 >

@@ -90,11 +90,52 @@ async function sendFcm(
   return { ok: false, stale: isDeadToken(res.status, await res.text()) };
 }
 
+type Caller = { authId: string; playerIds: string[]; name: string | null };
+// deno-lint-ignore no-explicit-any
+type Admin = any;
+
+/** The signed-in caller and their player ids (a login's player id can differ from its auth id). */
+async function callerPlayer(req: Request, admin: Admin): Promise<Caller | null> {
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return null;
+  const { data: { user }, error } = await admin.auth.getUser(jwt);
+  if (error || !user) return null;
+  const ids = new Set<string>([user.id]);
+  let name: string | null = null;
+  const { data: own } = await admin.from("players").select("id, full_name").eq("id", user.id).maybeSingle();
+  if (own) name = own.full_name ?? null;
+  // ilike without wildcards: "_" and "%" in an address must match literally.
+  const email = (user.email ?? "").toLowerCase().replace(/[\\%_]/g, (c: string) => `\\${c}`);
+  if (email && !/[,()]/.test(email)) {
+    const { data: byEmail } = await admin
+      .from("players")
+      .select("id, full_name")
+      .or(`email.ilike.${email},iisc_email.ilike.${email}`);
+    for (const p of byEmail ?? []) {
+      ids.add(p.id);
+      name = name ?? p.full_name ?? null;
+    }
+  }
+  return { authId: user.id, playerIds: [...ids], name };
+}
+
+/** Does the caller follow this player (subscription row, or the legacy following array)? */
+async function follows(admin: Admin, caller: Caller, target: string): Promise<boolean> {
+  const { count } = await admin
+    .from("user_player_subscriptions")
+    .select("player_id", { count: "exact", head: true })
+    .in("user_id", caller.playerIds)
+    .eq("player_id", target);
+  if ((count ?? 0) > 0) return true;
+  const { data } = await admin.from("players").select("following").in("id", caller.playerIds);
+  return (data ?? []).some((p: { following?: string[] | null }) => (p.following ?? []).includes(target));
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    const { type: rawType, to_player_id, from_name, from_player_id, new_status } = await req.json() as {
+    const { type: rawType, to_player_id, from_name: claimedName, from_player_id, new_status } = await req.json() as {
       type: "buddy_request" | "follow" | "new_follower" | "status_update";
       to_player_id?: string;
       from_name: string;
@@ -105,7 +146,7 @@ serve(async (req) => {
     // The app's follow button sends "new_follower"; older callers sent "follow".
     const type = rawType === "new_follower" ? "follow" : rawType;
 
-    if (!type || !from_name || !from_player_id) {
+    if (!type || !claimedName || !from_player_id) {
       return new Response(
         JSON.stringify({ error: "type, from_player_id, and from_name are required" }),
         { status: 400, headers: corsHeaders },
@@ -127,6 +168,21 @@ serve(async (req) => {
     }
 
     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+
+    // Only a signed-in player may send, only as themself, and a follow alert
+    // only for a player they really follow. Before this anyone could send
+    // "X started following you" pushes with any name to anyone.
+    const caller = await callerPlayer(req, supabase);
+    if (!caller) {
+      return new Response(JSON.stringify({ error: "Sign in first" }), { status: 401, headers: corsHeaders });
+    }
+    if (!caller.playerIds.includes(from_player_id)) {
+      return new Response(JSON.stringify({ error: "You can only send as yourself" }), { status: 403, headers: corsHeaders });
+    }
+    if (type === "follow" && !(await follows(supabase, caller, to_player_id!))) {
+      return new Response(JSON.stringify({ error: "You don't follow this player" }), { status: 403, headers: corsHeaders });
+    }
+    const from_name = caller.name ?? claimedName;
 
     let targetUserIds: string[] = [];
 
@@ -235,6 +291,6 @@ serve(async (req) => {
     return new Response(JSON.stringify({ sent }), { headers: corsHeaders });
   } catch (err) {
     console.error("[notify-social] Error:", err);
-    return new Response(JSON.stringify({ error: err.message }), { status: 500, headers: corsHeaders });
+    return new Response(JSON.stringify({ error: (err as Error).message }), { status: 500, headers: corsHeaders });
   }
 });

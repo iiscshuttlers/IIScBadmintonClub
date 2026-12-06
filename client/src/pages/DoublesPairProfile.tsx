@@ -150,7 +150,7 @@ export default function DoublesPairProfile() {
   return (
     <div className="min-h-screen bg-background pb-24 lg:pb-8">
       {/* Hero */}
-      <div className="bg-gradient-to-br from-team/20 via-success to-team/20 text-on-accent py-6 relative overflow-hidden">
+      <div className="bg-gradient-to-br from-team via-success to-team on-fill py-6 relative overflow-hidden">
         <div className="absolute inset-0 opacity-20 bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--success)_50%,transparent),transparent)] pointer-events-none" />
         <div className="container mx-auto px-4 max-w-3xl relative z-10">
           <BackButton parent="/players?tab=directory&dir_view=h2h" className="inline-flex items-center gap-1.5 text-foreground/60 hover:text-foreground text-sm font-bold mb-6 transition">
@@ -160,7 +160,7 @@ export default function DoublesPairProfile() {
             <div className="flex items-center gap-4">
               <Link href={`/player/${p1}`}><Avatar player={player1} size="lg" /></Link>
               <div className="flex flex-col items-center gap-1">
-                <Users className="w-6 h-6 text-primary" />
+                <Users className="w-6 h-6 text-foreground" />
                 <span className="text-xs font-black text-foreground/70 uppercase tracking-widest">Pair</span>
               </div>
               <Link href={`/player/${p2}`}><Avatar player={player2} size="lg" /></Link>
@@ -174,10 +174,10 @@ export default function DoublesPairProfile() {
                     { badge: "STATS", title: "Combined Stats", desc: "This page shows statistics specifically for when these two players play together as a team on the same side of the court." },
                     { badge: "ELO", title: "Pair record, not a rating", desc: "A pair has a won–lost record only. Elo ratings are individual: each partner's own doubles or mixed (XD) rating changes after every rated match. Walkovers and unfinished matches are not counted here." }
                   ]}
-                  triggerClassName="text-success hover:text-foreground"
+                  triggerClassName="text-foreground/80 hover:text-foreground"
                 />
               </div>
-              <p className="text-info text-sm mt-1">Doubles Pair Profile · {totalMatches} counted matches together</p>
+              <p className="text-muted-foreground text-sm mt-1">Doubles Pair Profile · {totalMatches} counted matches together</p>
               <Link href={`/h2h?mode=pairs&a=${p1},${p2}`} className="inline-flex items-center min-h-[44px] px-3 text-sm font-bold text-foreground underline">
                 Compare this pair with another pair
               </Link>

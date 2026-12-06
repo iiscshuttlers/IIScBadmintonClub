@@ -651,7 +651,7 @@ export default function Gallery() {
                   >
                     {cat.label}
                     <span
-                      className={`text-xs font-black px-1.5 py-0.5 rounded-full ${selectedCategory === cat.id ? "bg-foreground/25" : "bg-muted-strong text-muted-foreground"}`}
+                      className={`text-xs font-black px-1.5 py-0.5 rounded-full ${selectedCategory === cat.id ? "bg-current/15" : "bg-muted-strong text-current"}`}
                     >
                       {count}
                     </span>

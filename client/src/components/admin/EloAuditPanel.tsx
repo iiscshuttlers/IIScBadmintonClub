@@ -1,3 +1,4 @@
+import { medalText } from "@/lib/medals";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   RefreshCw, Loader2, RotateCcw, TrendingUp, TrendingDown, ChevronDown, ChevronUp, ArrowLeft, Play,
@@ -842,7 +843,7 @@ function SnapshotTab({
             onClick={() => loadPlayerHistory(p)}
             className={`${cardCls} flex items-center gap-3 w-full text-left hover:border-primary hover:shadow-md transition-all group`}
           >
-            <span className={`w-7 text-center text-xs font-black shrink-0 ${i < 3 ? "text-warning" : "text-muted-foreground"}`}>#{i + 1}</span>
+            <span className={`w-7 text-center text-xs font-black shrink-0 ${medalText(i, "text-muted-foreground")}`}>#{i + 1}</span>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <p className="font-bold text-foreground text-sm truncate group-hover:text-primary transition-colors">{p.full_name}</p>

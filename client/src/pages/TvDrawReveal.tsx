@@ -263,7 +263,7 @@ function Ceremony({ tournamentId }: { tournamentId: string }) {
             <Maximize2 className="w-5 h-5" />
           </button>
         </div>
-        <button type="button" onClick={next} className="px-4 py-2 rounded-lg bg-foreground text-background font-black">
+        <button type="button" onClick={next} className="px-4 py-2 rounded-lg bg-primary text-primary-foreground font-black">
           Next →
         </button>
       </footer>
