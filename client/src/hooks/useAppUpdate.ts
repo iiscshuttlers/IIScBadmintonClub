@@ -10,15 +10,7 @@ import {
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { fetchSiteData } from "@/lib/siteData";
-
-/** The `app_version` site_data record (see adminService.saveAppVersion). */
-type AppVersionRecord = {
-  versionCode?: number | string;
-  versionName?: string;
-  changelog?: string;
-  downloadUrl?: string;
-  forcedAt?: number | string;
-};
+import { LIVE_APP_VERSION_URL, newerVersion, type AppVersionRecord } from "@/lib/appVersion";
 
 export type AppUpdateInfo = {
   versionName: string;
@@ -66,10 +58,17 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
 
     const check = async () => {
       try {
-        const [info, latest] = await Promise.all([
+        // The admin record and the live website's release file: newest wins
+        // (lib/appVersion explains why both).
+        const [info, record, website] = await Promise.all([
           CapApp.getInfo(),
-          fetchSiteData<AppVersionRecord>("app_version", "app-version.json")
+          fetchSiteData<AppVersionRecord>("app_version", null).catch(() => null),
+          fetch(LIVE_APP_VERSION_URL, { cache: "no-store" })
+            .then((r) => (r.ok ? (r.json() as Promise<AppVersionRecord>) : null))
+            .catch(() => null),
         ]);
+        const latest = newerVersion(record, website);
+        if (!latest) return;
 
         const installed = Number.parseInt(info.build, 10);
         const required = Number(latest?.versionCode);
@@ -77,8 +76,8 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
 
         if (installed < required) {
           setUpdateInfo({
-            versionName: latest.versionName,
-            changelog: latest.changelog,
+            versionName: latest.versionName ?? String(required),
+            changelog: latest.changelog ?? "",
             downloadUrl:
               latest.downloadUrl ??
               "https://play.google.com/store/apps/details?id=shuttlers.iisc.com",

@@ -1,3 +1,4 @@
+import { medalFill } from "@/lib/medals";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -40,7 +41,33 @@ async function fetchRecordData() {
   };
 }
 
-function PlayerTable({ title, unit, rows }: { title: string; unit: string; rows: PlayerRecordRow[] }) {
+function RankMarker({ index }: { index: number }) {
+  if (index < 3) {
+    return (
+      <span
+        className={`inline-flex w-6 h-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black tabular-nums ${medalFill(index)}`}
+        aria-label={`Rank ${index + 1}`}
+      >
+        {index + 1}
+      </span>
+    );
+  }
+  return <span className="inline-flex w-6 shrink-0 justify-center text-xs tabular-nums text-faint">{index + 1}</span>;
+}
+
+function PlayerTable({
+  title,
+  unit,
+  rows,
+  tone = "primary",
+}: {
+  title: string;
+  unit: string;
+  rows: PlayerRecordRow[];
+  /** Colour of the record value: gold for titles, the theme colour otherwise. */
+  tone?: "gold" | "primary";
+}) {
+  const valueClass = tone === "gold" ? "text-gold" : "text-primary";
   return (
     <section className="rounded-3xl bg-card border border-border p-4">
       <h3 className="text-xs font-black uppercase tracking-wider text-muted-foreground mb-2">{title}</h3>
@@ -50,14 +77,19 @@ function PlayerTable({ title, unit, rows }: { title: string; unit: string; rows:
         <ol className="divide-y divide-border">
           {rows.map((r, i) => (
             <li key={r.playerId} className="flex items-center justify-between gap-3 py-2 min-h-[44px]">
-              <span className="flex items-center gap-2 min-w-0">
-                <span className="w-5 text-xs tabular-nums text-muted-foreground">{i + 1}.</span>
-                <Link href={`/player/${r.playerId}`} className="text-sm font-semibold break-words hover:text-primary hover:underline underline-offset-2">
+              <span className="flex items-center gap-2.5 min-w-0">
+                <RankMarker index={i} />
+                <Link
+                  href={`/player/${r.playerId}`}
+                  className={`text-sm break-words hover:text-primary hover:underline underline-offset-2 ${
+                    i === 0 ? "font-black text-foreground" : "font-semibold text-soft"
+                  }`}
+                >
                   {r.name}
                 </Link>
               </span>
               <span className="shrink-0 text-right">
-                <span className="block text-sm font-black tabular-nums">
+                <span className={`block text-base font-black tabular-nums ${valueClass}`}>
                   {r.value} {unit}
                 </span>
                 {r.note && <span className="block text-[11px] text-muted-foreground">{r.note}</span>}
@@ -90,7 +122,7 @@ function MatchTable({ title, unit, rows }: { title: string; unit: (v: number) =>
                   </span>
                   <span className="block text-xs text-muted-foreground">{r.detail}</span>
                 </span>
-                <span className="shrink-0 text-sm font-black tabular-nums">{unit(r.value)}</span>
+                <span className="shrink-0 text-base font-black tabular-nums text-primary">{unit(r.value)}</span>
               </Link>
             </li>
           ))}
@@ -156,7 +188,7 @@ export function RecordsBook() {
             {rankedOnly ? " that counted for ratings" : ""}. Friendly and cancelled matches aren't included.
           </p>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <PlayerTable title="Most titles" unit="" rows={records.mostTitles} />
+            <PlayerTable title="Most titles" unit="" rows={records.mostTitles} tone="gold" />
             <PlayerTable title="Most finals" unit="" rows={records.mostFinals} />
             <PlayerTable title="Most tournament match wins" unit="" rows={records.mostWins} />
             <PlayerTable title="Longest winning streak" unit="in a row" rows={records.longestStreak} />

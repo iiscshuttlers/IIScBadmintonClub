@@ -172,7 +172,7 @@ export function TeamStandingsTable({ tournamentId, qualifyingCutoff = 2, tournam
                 sideOffset={8}
                 className="max-w-xs p-3.5 space-y-2.5 text-xs bg-background/95 backdrop-blur-md text-foreground border border-border-strong/80 shadow-2xl rounded-2xl z-50"
               >
-                <div className="flex items-center gap-1.5 font-black text-gold text-xs border-b border-border-strong pb-1.5 border-border">
+                <div className="flex items-center gap-1.5 font-black text-gold text-xs border-b border-border-strong pb-1.5">
                   <Trophy className="w-3.5 h-3.5 text-gold shrink-0" />
                   <span>Points Table Rules & Columns</span>
                 </div>

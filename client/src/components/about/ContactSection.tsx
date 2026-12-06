@@ -110,7 +110,7 @@ export function ContactSection() {
             <Card className="border-0 shadow-md bg-gradient-to-br from-secondary/10 to-warning/10 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
               <CardHeader>
                 <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center mb-1">
-                  <Phone className="w-6 h-6 text-foreground" />
+                  <Phone className="w-6 h-6 text-secondary-foreground" />
                 </div>
                 <CardTitle className="text-secondary text-base">
                   Phone

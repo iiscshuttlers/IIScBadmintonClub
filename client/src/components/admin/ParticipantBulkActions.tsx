@@ -37,7 +37,7 @@ export function ParticipantBulkActions({
       </button>
       <button
         onClick={onClearSelection}
-        className="px-3 py-1.5 text-xs font-bold text-background bg-soft hover:bg-soft/90 rounded-lg transition flex items-center gap-1"
+        className="px-3 py-1.5 text-xs font-bold text-soft bg-muted hover:bg-muted-strong border border-border-strong rounded-lg transition flex items-center gap-1"
       >
         Clear
       </button>

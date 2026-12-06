@@ -232,7 +232,7 @@ export function ProfileOverviewTabRight({
                       >
                         <span className="text-xs">{icon}</span>
                       </div>
-                      <div className="flex-1 py-2 px-3 rounded-xl bg-foreground bg-foreground/4 border border-foreground/6 hover:bg-soft bg-foreground/8 transition-colors">
+                      <div className="flex-1 py-2 px-3 rounded-xl bg-foreground/5 border border-foreground/6 hover:bg-foreground/10 transition-colors">
                         <span className="text-xs font-bold text-foreground/80 leading-snug">
                           {ach}
                         </span>
@@ -269,7 +269,7 @@ export function ProfileOverviewTabRight({
                     <div className="relative -ml-[11px] shrink-0 w-6 h-6 rounded-full bg-info/10 ring-2 ring-info/25 flex items-center justify-center">
                       <div className="w-2 h-2 rounded-full bg-info" />
                     </div>
-                    <div className="flex-1 py-1.5 px-3 rounded-xl bg-foreground bg-foreground/4 border border-foreground/6 hover:bg-soft bg-foreground/8 transition-colors">
+                    <div className="flex-1 py-1.5 px-3 rounded-xl bg-foreground/5 border border-foreground/6 hover:bg-foreground/10 transition-colors">
                       <span className="text-xs font-bold text-foreground/80">
                         {t}
                       </span>

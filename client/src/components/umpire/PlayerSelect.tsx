@@ -153,7 +153,7 @@ export function PlayerSelect({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`truncate ${isAlreadyAdded ? "line-through text-muted-foreground font-semibold" : ""}`}>
+                    <span className={`truncate ${isAlreadyAdded ? "line-through opacity-70 font-semibold" : ""}`}>
                       {p.full_name}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { CheckCircle2, Loader2, MapPinned, TriangleAlert } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { usePageMeta } from "@/hooks/usePageMeta";
@@ -10,6 +11,20 @@ import { clockLabel, nextMatchFor, sameCourt } from "@/lib/matchReadiness";
 import { courtKey, courtLabel } from "@/lib/matchView";
 import { friendlySlotLabel } from "@/lib/slotLabel";
 import { matchPath, tournamentPath } from "@/lib/tournamentRoutes";
+
+/** Umpires, referees and organisers of this tournament (or club umpires/admins). */
+function useIsOfficial(tournamentId: string, ids: string[], clubOfficial: boolean) {
+  const q = useQuery({
+    queryKey: ["court-checkin-official", tournamentId, ids.join(",")],
+    enabled: !!tournamentId && ids.length > 0 && !clubOfficial,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<boolean> => {
+      const { data } = await supabase.from("tournament_officials").select("role").eq("tournament_id", tournamentId).in("user_id", ids).limit(1);
+      return (data ?? []).length > 0;
+    },
+  });
+  return { isOfficial: clubOfficial || q.data === true, known: clubOfficial || q.isFetched || ids.length === 0 };
+}
 
 /**
  * Opened by the venue's check-in QR code (/tournaments/:id/court), one code
@@ -23,6 +38,7 @@ import { matchPath, tournamentPath } from "@/lib/tournamentRoutes";
 
 type State =
   | { kind: "working" }
+  | { kind: "official" }
   | { kind: "done"; court: string | null }
   | { kind: "error"; message: string };
 
@@ -40,8 +56,10 @@ export default function CourtCheckinPage() {
   const [, params] = useRoute<{ id: string; court?: string }>("/tournaments/:id/court/:court?");
   const tournamentId = params?.id ?? "";
   const urlCourt = params?.court ? courtKey(decodeURIComponent(params.court)) : null;
-  const { profile } = useAuth();
+  const { profile, session, isUmpire } = useAuth();
   const myId = profile?.id ?? null;
+  const officialIds = useMemo(() => [...new Set([session?.user?.id, myId].filter(Boolean) as string[])], [session?.user?.id, myId]);
+  const official = useIsOfficial(tournamentId, officialIds, isUmpire);
   const qc = useQueryClient();
   const [state, setState] = useState<State>({ kind: "working" });
   const started = useRef(false);
@@ -82,11 +100,16 @@ export default function CourtCheckinPage() {
   // Check in once, as soon as we know the player's next match (or can't).
   useEffect(() => {
     if (started.current || !myId) return;
-    if (!urlCourt && matchesQ.isPending) return;
+    if (matchesQ.isPending || !official.known) return;
     started.current = true;
+    // An official with nothing to play came to score, not to check in.
+    if (official.isOfficial && !next) {
+      setState({ kind: "official" });
+      return;
+    }
     void checkIn(urlCourt ?? nextCourt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myId, urlCourt, nextCourt, matchesQ.isPending]);
+  }, [myId, urlCourt, nextCourt, matchesQ.isPending, official.known, official.isOfficial, next]);
 
   const atCourt = state.kind === "done" ? state.court : null;
   const elsewhere = !!next && !!nextCourt && !!atCourt && !sameCourt(nextCourt, atCourt);
@@ -128,6 +151,18 @@ export default function CourtCheckinPage() {
             >
               Try again
             </button>
+          </div>
+        )}
+
+        {official.isOfficial && (
+          <div className="space-y-2 rounded-2xl border border-primary/40 bg-primary/5 p-4" data-testid="official-shortcut">
+            <p className="font-black text-foreground">Here to umpire?</p>
+            <p className="text-sm text-soft">Open the umpire panel to score the match on your court.</p>
+            <div className="flex flex-wrap gap-2">
+              <Link href={tournamentPath(tournamentId, null, { panel: "umpire", court: urlCourt ?? null })}>
+                <span className="inline-flex min-h-[44px] items-center rounded-xl bg-primary px-4 text-sm font-black text-primary-foreground">Score a match</span>
+              </Link>
+            </div>
           </div>
         )}
 

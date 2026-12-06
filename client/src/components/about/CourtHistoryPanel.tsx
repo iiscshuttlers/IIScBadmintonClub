@@ -90,8 +90,8 @@ export function CourtHistoryPanel({
                   className={cn(
                     "px-1.5 py-0.5 rounded-full text-[10px] font-bold min-w-[18px] text-center",
                     historyTab === "upcoming"
-                      ? "bg-background/20 text-foreground"
-                      : "bg-muted text-muted-foreground"
+                      ? "bg-current/15 text-current"
+                      : "bg-muted text-current"
                   )}
                 >
                   {allBookingsHistory.filter((b) => b.date >= todayStr).length}
@@ -113,8 +113,8 @@ export function CourtHistoryPanel({
                   className={cn(
                     "px-1.5 py-0.5 rounded-full text-[10px] font-bold min-w-[18px] text-center",
                     historyTab === "past"
-                      ? "bg-background/20 text-foreground"
-                      : "bg-muted text-muted-foreground"
+                      ? "bg-current/15 text-current"
+                      : "bg-muted text-current"
                   )}
                 >
                   {allBookingsHistory.filter((b) => b.date < todayStr).length}
@@ -136,8 +136,8 @@ export function CourtHistoryPanel({
                   className={cn(
                     "px-1.5 py-0.5 rounded-full text-[10px] font-bold min-w-[18px] text-center",
                     historyTab === "all"
-                      ? "bg-background/20 text-foreground"
-                      : "bg-muted text-muted-foreground"
+                      ? "bg-current/15 text-current"
+                      : "bg-muted text-current"
                   )}
                 >
                   {allBookingsHistory.length}

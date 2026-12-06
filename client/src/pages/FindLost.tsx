@@ -378,7 +378,7 @@ export default function FindLost() {
           {session && (
             <Button
               onClick={openNewPost}
-              className="mt-3 bg-info hover:bg-info/90 shadow-lg shadow-info/40"
+              className="mt-3 bg-info hover:bg-info/90 text-info-foreground shadow-lg shadow-info/40"
             >
               <Plus className="w-3.5 h-3.5" /> Post Item
             </Button>

@@ -76,11 +76,17 @@ Deno.serve(async (req) => {
       playerId = playerById.id;
     } else if (userEmail) {
       // Fallback: player added manually — match by email
-      const { data: playerByEmail } = await adminClient
+      // Same rule as is_my_player_id(): personal or IISc address, any case.
+      const lower = userEmail.toLowerCase();
+      const { data: candidates } = await adminClient
         .from("players")
-        .select("id")
-        .eq("email", userEmail)
-        .maybeSingle();
+        .select("id, email, iisc_email")
+        .or(`email.eq.${userEmail},email.eq.${lower},iisc_email.eq.${userEmail},iisc_email.eq.${lower}`)
+        .limit(5);
+      const playerByEmail = (candidates ?? []).find(
+        (p: { email?: string | null; iisc_email?: string | null }) =>
+          (p.email ?? "").toLowerCase() === lower || (p.iisc_email ?? "").toLowerCase() === lower,
+      );
 
       if (playerByEmail) {
         playerId = playerByEmail.id;

@@ -369,7 +369,7 @@ export function LiveTeamsSection({ tournamentId, showParticipants }: LiveTeamsSe
             onClick={() => setSelectedPool("ALL")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
               selectedPool === "ALL"
-                ? "bg-foreground text-background shadow-xs"
+                ? "bg-primary text-primary-foreground shadow-xs"
                 : "bg-muted text-muted-foreground hover:bg-muted-strong"
             }`}
           >
@@ -383,7 +383,7 @@ export function LiveTeamsSection({ tournamentId, showParticipants }: LiveTeamsSe
                 onClick={() => setSelectedPool(p)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
                   selectedPool === p
-                    ? "bg-foreground text-background shadow-xs"
+                    ? "bg-primary text-primary-foreground shadow-xs"
                     : "bg-muted text-muted-foreground hover:bg-muted-strong"
                 }`}
               >

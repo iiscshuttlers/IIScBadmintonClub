@@ -65,7 +65,7 @@ export function ScrollTabs({
             aria-current={active ? "page" : undefined}
             className={`shrink-0 inline-flex items-center min-h-[44px] px-4 rounded-full text-sm font-black whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               active
-                ? "bg-foreground text-background"
+                ? "bg-primary text-primary-foreground"
                 : "bg-card text-soft border border-border"
             }`}
           >

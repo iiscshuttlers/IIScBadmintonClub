@@ -960,8 +960,8 @@ export default function CameraBroadcast() {
             )}
 
             {isRecording && (
-              <div className="bg-live/90 text-foreground font-mono font-black text-xs px-3 py-1.5 rounded-full flex items-center gap-2 shadow-lg">
-                <span className="w-2.5 h-2.5 rounded-full bg-foreground animate-ping" />
+              <div className="bg-live/90 text-live-foreground font-mono font-black text-xs px-3 py-1.5 rounded-full flex items-center gap-2 shadow-lg">
+                <span className="w-2.5 h-2.5 rounded-full bg-live-foreground animate-ping" />
                 {formatTime(recordingSeconds)}
               </div>
             )}

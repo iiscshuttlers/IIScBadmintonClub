@@ -1,3 +1,4 @@
+import { medalFill } from "@/lib/medals";
 import { tournamentLink } from "@/lib/tournamentRoutes";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Link } from "wouter";
@@ -260,7 +261,7 @@ export function WinnersWallSection() {
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-full bg-primary/40 text-primary font-black flex items-center justify-center shrink-0 text-sm">
+                        <div className={`w-8 h-8 rounded-full font-black flex items-center justify-center shrink-0 text-sm ${medalFill(idx)}`}>
                           #{idx + 1}
                         </div>
                         <div className="font-bold text-foreground truncate text-base">

@@ -85,6 +85,24 @@ export function releaseNotes(text) {
   return String(text).replace(/\r/g, "").replace(/\\n/g, "\n").trim();
 }
 
+/** Upsert of the site_data app_version record from app-version.json's text. */
+export function appVersionSql(json) {
+  const v = JSON.parse(json);
+  const value = JSON.stringify({
+    versionCode: v.versionCode,
+    versionName: v.versionName,
+    changelog: v.changelog,
+    downloadUrl: v.downloadUrl,
+  });
+  if (value.includes("$v$")) throw new Error("app-version.json contains $v$");
+  return [
+    "INSERT INTO public.site_data (key, value, updated_at)",
+    `VALUES ('app_version', $v$${value}$v$::jsonb, now())`,
+    "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();",
+    "",
+  ].join("\n");
+}
+
 /** Local migration versions production hasn't recorded, oldest first. */
 export function pendingMigrations(localFiles, appliedVersions) {
   const applied = new Set(appliedVersions.map(String));
@@ -209,7 +227,13 @@ async function main() {
       const tag = git("tag --points-at HEAD~1").split("\n").concat(git("tag --points-at HEAD").split("\n")).find((t) => t.endsWith(`-build${code}`));
       if (tag) sh(`git push origin ${tag}`);
       else console.warn(`  ⚠ No tag found for build ${code}; push it by hand.`);
-      if (o.rollout) sh(`node scripts/play-upload.mjs --existing ${code} --rollout`);
+      if (o.rollout) {
+        sh(`node scripts/play-upload.mjs --existing ${code} --rollout`);
+        // Installed apps up to 4.38 read this record before anything else;
+        // left stale it hides the new release from them (it sat at 4.18).
+        console.log("  Updating the app_version record so older installs are asked to update");
+        runSqlFile(appVersionSql(readFileSync(join(root, "client", "public", "data", "app-version.json"), "utf8")), "app-version");
+      }
       else if (o.fraction !== null) sh(`node scripts/play-upload.mjs --existing ${code} --fraction ${o.fraction}`);
       else console.log(`  Uploaded as a production draft. Roll out: node scripts/play-upload.mjs --existing ${code} --rollout`);
     }

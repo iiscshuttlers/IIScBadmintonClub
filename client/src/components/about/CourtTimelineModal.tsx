@@ -105,8 +105,8 @@ export function CourtTimelineModal({
                 className={cn(
                   "px-2 py-0.5 rounded-full text-[10px] font-bold min-w-[20px] text-center inline-flex items-center justify-center leading-none",
                   timelineFilter === "all"
-                    ? "bg-background/25 text-foreground font-black"
-                    : "bg-muted text-muted-foreground border border-border-strong"
+                    ? "bg-current/15 text-current font-black"
+                    : "bg-muted text-current border border-border-strong"
                 )}
               >
                 {reservationsCount + holidaysCount}
@@ -134,8 +134,8 @@ export function CourtTimelineModal({
                 className={cn(
                   "px-2 py-0.5 rounded-full text-[10px] font-bold min-w-[20px] text-center inline-flex items-center justify-center leading-none",
                   timelineFilter === "tournaments"
-                    ? "bg-background/25 text-foreground font-black"
-                    : "bg-muted text-muted-foreground border border-border-strong"
+                    ? "bg-current/15 text-current font-black"
+                    : "bg-muted text-current border border-border-strong"
                 )}
               >
                 {reservationsCount}
@@ -163,8 +163,8 @@ export function CourtTimelineModal({
                 className={cn(
                   "px-2 py-0.5 rounded-full text-[10px] font-bold min-w-[20px] text-center inline-flex items-center justify-center leading-none",
                   timelineFilter === "holidays"
-                    ? "bg-background/25 text-foreground font-black"
-                    : "bg-muted text-muted-foreground border border-border-strong"
+                    ? "bg-current/15 text-current font-black"
+                    : "bg-muted text-current border border-border-strong"
                 )}
               >
                 {holidaysCount}

@@ -68,11 +68,11 @@
 .theme-floodlight {
   color-scheme: dark;
   --background: #0a1020;
-  --foreground: #f3f6fb;
+  --foreground: #e6ebf3;
   --card: #121a2c;
-  --card-foreground: #f3f6fb;
+  --card-foreground: #e6ebf3;
   --popover: #172036;
-  --popover-foreground: #f3f6fb;
+  --popover-foreground: #e6ebf3;
   --muted: #1a2438;
   --muted-strong: #24304a;
   --muted-foreground: #a7b1c4;
@@ -268,11 +268,11 @@
 .theme-smash {
   color-scheme: dark;
   --background: #0c0913;
-  --foreground: #f8f5ff;
+  --foreground: #ece7f7;
   --card: #16111f;
-  --card-foreground: #f8f5ff;
+  --card-foreground: #ece7f7;
   --popover: #1c1628;
-  --popover-foreground: #f8f5ff;
+  --popover-foreground: #ece7f7;
   --muted: #211a2e;
   --muted-strong: #2c2340;
   --muted-foreground: #bbb2cf;

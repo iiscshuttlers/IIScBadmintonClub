@@ -1,3 +1,4 @@
+import { medalText } from "@/lib/medals";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Trophy, Users, Loader2 } from "lucide-react";
@@ -135,7 +136,7 @@ export function TeamsTab({ searchQuery = "", tournamentFilter = "All" }: TeamsTa
 
               return (
                 <Link key={team.id} href={`/doubles/${team.player1_id}/${team.player2_id}`} className="flex items-center gap-2 sm:gap-4 bg-card rounded-2xl p-3 sm:p-5 border border-border shadow-sm hover:shadow-md hover:border-individual transition-all cursor-pointer group">
-                  <div className="flex-shrink-0 w-8 sm:w-10 h-8 sm:h-10 flex items-center justify-center font-black text-base sm:text-xl text-muted-foreground">
+                  <div className={`flex-shrink-0 w-8 sm:w-10 h-8 sm:h-10 flex items-center justify-center font-black text-base sm:text-xl ${medalText(index, "text-muted-foreground")}`}>
                     #{index + 1}
                   </div>
 

@@ -661,7 +661,7 @@ export default function HostTournamentWizard() {
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                     <button 
                       onClick={() => fileInputRef.current?.click()}
-                      className="bg-foreground text-background px-6 py-3 rounded-xl font-black shadow-md hover:scale-105 transition-transform"
+                      className="bg-primary text-primary-foreground px-6 py-3 rounded-xl font-black shadow-md hover:scale-105 transition-transform"
                     >
                       {file ? 'Change File' : 'Browse Files'}
                     </button>
