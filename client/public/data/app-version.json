@@ -1,6 +1,6 @@
 {
-  "versionCode": 438,
-  "versionName": "4.38",
+  "versionCode": 439,
+  "versionName": "4.39",
   "downloadUrl": "https://play.google.com/store/apps/details?id=shuttlers.iisc.com",
-  "changelog": "Organisers can now run their own tournament from the Tournament Manager.\nNew check-in QR code: scan it at the venue to check in at your match's court.\nOrganisers see the next match for each free court and can push a court's schedule back.\nMessage players in one category.\nResult notifications now tell you your next match or your second chance."
+  "changelog": "Organisers can link entries to app accounts; tap This is me on your entry\nUmpires get a Score a match shortcut from the venue QR\nYou are now asked to update when a new version is out\nNotification and readability fixes"
 }

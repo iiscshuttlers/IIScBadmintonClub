@@ -1,5 +1,16 @@
 [
   {
+    "versionCode": 439,
+    "versionName": "4.39",
+    "date": "2026-12-06T06:06:45.384Z",
+    "changes": [
+      "Organisers can link entries to app accounts; tap This is me on your entry",
+      "Umpires get a Score a match shortcut from the venue QR",
+      "You are now asked to update when a new version is out",
+      "Notification and readability fixes"
+    ]
+  },
+  {
     "versionCode": 438,
     "versionName": "4.38",
     "date": "2026-12-05T19:38:53.279Z",
