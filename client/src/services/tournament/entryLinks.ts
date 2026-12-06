@@ -42,14 +42,18 @@ export async function rejectClaim(claimId: string): Promise<void> {
 
 /** Pending claims of a tournament (managers), or the caller's own (players). Empty before the migration. */
 export async function fetchEntryClaims(tournamentId: string): Promise<EntryClaim[]> {
-  const { data, error } = await supabase
-    .from("tournament_entry_claims" as never)
-    .select("id, tournament_id, participant_id, player_id, role, status, created_at")
-    .eq("tournament_id", tournamentId)
-    .eq("status", "pending")
-    .order("created_at", { ascending: true });
-  if (error) return [];
-  return (data ?? []) as unknown as EntryClaim[];
+  try {
+    const { data, error } = await supabase
+      .from("tournament_entry_claims" as never)
+      .select("id, tournament_id, participant_id, player_id, role, status, created_at")
+      .eq("tournament_id", tournamentId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true });
+    if (error) return [];
+    return (data ?? []) as unknown as EntryClaim[];
+  } catch {
+    return [];
+  }
 }
 
 /** Members an entry can be linked to: real accounts, not guest records. */
