@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -31,6 +31,12 @@ function show(playerId: string | null = "me") {
 beforeEach(() => {
   svc.state = { available: true, token: null };
   svc.request.mockReset();
+  // CI runs the unit tests without a .env, so pin the project URL here.
+  vi.stubEnv("VITE_SUPABASE_URL", "https://example.supabase.co");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("CalendarFeedCard", () => {
