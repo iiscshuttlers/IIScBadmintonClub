@@ -63,12 +63,17 @@ import NotFound from "./pages/NotFound";
 // All pages lazy-loaded for optimal bundle splitting
 const Home = lazy(() => import("./pages/Home"));
 const Hub = lazy(() => import("./pages/Hub"));
+const ClubYearReview = lazy(() => import("./pages/ClubYearReview"));
 const Players = lazy(() => import("./pages/Players"));
 const TournamentDetail = lazy(() => import("./pages/TournamentDetail"));
 const TournamentsHub = lazy(() => import("./pages/TournamentsHub"));
 const TournamentPage = lazy(() => import("./pages/TournamentPage"));
 const VenueScoreboardPage = lazy(() => import("./pages/VenueScoreboardPage"));
 const TournamentMatchPage = lazy(() => import("./pages/TournamentMatchPage"));
+const TournamentRecapPage = lazy(() => import("./pages/TournamentRecapPage"));
+const ClubNightPage = lazy(() => import("./pages/ClubNightPage"));
+const TournamentPrintPage = lazy(() => import("./pages/TournamentPrintPage"));
+const PrizeCeremonyPage = lazy(() => import("./pages/PrizeCeremonyPage"));
 const MatchShortRedirect = lazy(() => import("./pages/TournamentMatchPage").then((m) => ({ default: m.MatchShortRedirect })));
 
 
@@ -170,6 +175,8 @@ function AppRoutes() {
 
           {/* Club gates its own tabs: About and Gallery are public, the rest members-only. */}
           <Route path="/club" component={Hub} />
+          {/* The club's year in review: public, any year by URL (default: this IST year). */}
+          <Route path="/club/review/:year?" component={ClubYearReview} />
           {/* Back-compat: old /hub links (push notifications, bookmarks) → /club, preserving tab/hash */}
           <Route path="/hub" component={() => { window.location.replace(`${import.meta.env.BASE_URL}club${window.location.search}${window.location.hash}`); return null; }} />
           <Route path="/hall-of-fame" component={() => { window.location.href=`${import.meta.env.BASE_URL}players?tab=champions`; return null; }} />
@@ -181,6 +188,11 @@ function AppRoutes() {
           <Route path="/tournaments/:id/court/:court?"><ProtectedRoute><CourtCheckinPage /></ProtectedRoute></Route>
           <Route path="/tournaments/:id/venue" component={VenueScoreboardPage} />
           <Route path="/tournaments/:id/scoreboard" component={VenueScoreboardPage} />
+          {/* Recap, before the :tab catch-all (it would read "recap" as a tab). */}
+          <Route path="/tournaments/:id/recap" component={TournamentRecapPage} />
+          <Route path="/tournaments/:id/club-night"><ProtectedRoute><ClubNightPage /></ProtectedRoute></Route>
+          <Route path="/tournaments/:id/print"><ProtectedRoute><TournamentPrintPage /></ProtectedRoute></Route>
+          <Route path="/tournaments/:id/ceremony" component={PrizeCeremonyPage} />
           <Route path="/tournaments/:id/:tab?" component={TournamentPage} />
           <Route path="/matches/:matchId" component={MatchShortRedirect} />
           <Route path="/team-hub/:id">

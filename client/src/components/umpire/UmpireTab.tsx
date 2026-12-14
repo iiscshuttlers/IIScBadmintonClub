@@ -22,17 +22,26 @@ import { loadResumeState, type ResumableRow } from "@/lib/umpire/resumeMatch";
 import { useMyOfficialTournamentIds } from "@/hooks/queries/useMyOfficialTournaments";
 import { fetchActiveTournamentIdAmong } from "@/services/tournament/tournaments";
 import { RecentMatchCard, type RecentMatchData } from "./RecentMatchCard";
+import { GraduationCap } from "lucide-react";
+import { MyRotaSlotsCard } from "@/components/officials/MyRotaSlotsCard";
+import { useMyRotaSlots, useNow } from "@/components/officials/useMyRotaSlots";
+import { runningSlot, upcomingSlotsFor } from "@/lib/umpireRota";
+import { courtKey } from "@/lib/matchView";
+import type { MyRotaSlot } from "@/services/tournament/rota";
 
 const SETUP_STORAGE_KEY = "umpire_setup_matches_v1";
 
-export function UmpireTab({ 
+export function UmpireTab({
   tournamentOnly = false,
   tournamentId,
-  tournament
-}: { 
+  tournament,
+  onOpenPractice,
+}: {
   tournamentOnly?: boolean;
   tournamentId?: string;
   tournament?: any;
+  /** Opens umpire practice (the umpire page only). */
+  onOpenPractice?: () => void;
 }) {
   const { session, isUmpire, profile } = useAuth();
   const hasGlobalElevatedRole = isUmpire && (
@@ -198,6 +207,27 @@ export function UmpireTab({
     };
   }, [session?.user?.id]);
 
+  // Rota: the official's own slots (this tournament's only, on its page). A
+  // running slot with a court starts the match list on that court; "Show
+  // Court N matches" applies it again (a new preset id).
+  const rotaQuery = useMyRotaSlots();
+  // Ticks only on the match list, not while a match is being scored.
+  const now = useNow(30_000, activeMatches.length === 0 || activeMatchIndex === -1);
+  const myRotaIds = [session?.user?.id, profile?.id].filter((x): x is string => !!x);
+  const mySlots = upcomingSlotsFor(rotaQuery.data?.slots ?? [], myRotaIds, now)
+    .filter((s) => !tournamentId || s.tournament_id === tournamentId);
+  const currentSlot = runningSlot(mySlots, now);
+  const [presetNonce, setPresetNonce] = useState(0);
+  const tournamentListRef = useRef<HTMLDivElement | null>(null);
+  const currentSlotCourt = currentSlot ? courtKey(currentSlot.court) : null;
+  const presetCourt = currentSlot && currentSlotCourt
+    ? { id: `${currentSlot.id}:${presetNonce}`, tournamentId: currentSlot.tournament_id, court: currentSlotCourt, showList: presetNonce > 0 }
+    : null;
+  const showSlotCourt = (_slot: MyRotaSlot) => {
+    setPresetNonce((n) => n + 1);
+    window.setTimeout(() => tournamentListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
+
   if (!session) return null;
 
   const removeMatch = (indexToRemove: number) => {
@@ -326,6 +356,14 @@ export function UmpireTab({
 
       {showNewMatch && (
         <div className="space-y-6">
+          {/* The official's rota slots: today's and upcoming */}
+          <MyRotaSlotsCard
+            slots={mySlots}
+            now={now}
+            onShowCourt={canRunTournament && hasActiveTournament ? showSlotCourt : undefined}
+            showTournament={!tournamentId}
+          />
+
           {/* Umpire Hub Compact Header & Actions */}
           <div className="relative overflow-hidden bg-gradient-to-br from-card/90 to-background/90 rounded-2xl p-4 sm:p-5 shadow-lg border border-border">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
@@ -342,22 +380,33 @@ export function UmpireTab({
                 <p className="text-xs text-muted-foreground">
                   {tournamentId
                     ? "Pick a match below to score it live."
-                    : "Pick a tournament match to score it live, or open a practice scoreboard (practice scores aren't saved)."}
+                    : "Pick a tournament match to score it live, or open a scoreboard for a friendly game (friendly scores aren't saved)."}
                 </p>
               </div>
 
-              {/* Practice scoreboard: a live board for casual games; nothing is recorded. */}
               {!tournamentId && (
-              <div className="shrink-0">
+              <div className="shrink-0 flex flex-col sm:flex-row gap-2">
+                {/* Umpire practice: sample match, tips and quiz; writes nothing. */}
+                {onOpenPractice && (
+                  <button
+                    type="button"
+                    onClick={onOpenPractice}
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl border border-primary/40 bg-primary/10 text-primary font-black text-xs hover:bg-primary/20 transition flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <GraduationCap className="w-3.5 h-3.5" aria-hidden />
+                    Practice
+                  </button>
+                )}
+                {/* Friendly scoreboard: a live board for casual games; nothing is recorded. */}
                 <button
                   onClick={() => startMatch({
                     id: crypto.randomUUID(),
                     is_edit_mode: false,
                   })}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-primary to-success text-primary-foreground font-black text-xs shadow-md shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-primary to-success text-primary-foreground font-black text-xs shadow-md shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Swords className="w-3.5 h-3.5" />
-                  Practice scoreboard
+                  Friendly scoreboard
                 </button>
               </div>
               )}
@@ -365,7 +414,7 @@ export function UmpireTab({
 
             {/* Tournament Matches Section */}
             {hasActiveTournament && canRunTournament && (
-              <div className="mt-4 pt-3.5 border-t border-border/80">
+              <div ref={tournamentListRef} className="mt-4 pt-3.5 border-t border-border/80 scroll-mt-4">
                 <div className="flex items-center gap-2 mb-2.5">
                   <Trophy className="w-3.5 h-3.5 text-gold" />
                   <h3 className="text-xs font-black text-soft uppercase tracking-wider">Tournament Matches</h3>
@@ -375,6 +424,7 @@ export function UmpireTab({
                   tournamentId={tournamentId ?? (officialOnly ? undefined : resolvedTournamentId)}
                   tournament={tournament}
                   allowedTournamentIds={!tournamentId && officialOnly ? officialIds : null}
+                  presetCourt={presetCourt}
                 />
               </div>
             )}

@@ -6,6 +6,8 @@ import { byeWalkoverSide } from "@/lib/slotLabel";
 import { toast } from "sonner";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { generateSingleElimBracket, planDraw, entryRoundLabel } from "@/lib/bracketGenerator";
+import { separateRoundOne, type DrawSide } from "@/lib/departmentSeparation";
+import { publishedSeedCount } from "@/lib/seeding";
 import { generateRepechageBracket, planRepechage, isRepechageDraw, REPECHAGE_MIN_ENTRIES, defaultRepechageStageRules, isByeEntry } from "@/lib/repechageBracket";
 import { exportToImage } from "@/utils/exportUtils";
 import { downloadCSV, readCSVFile } from "@/utils/csvUtils";
@@ -70,6 +72,8 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
   const [adding, setAdding] = useState<string | null>(null);
   const [thirdPlacePerCat, setThirdPlacePerCat] = useState<Record<string, boolean>>({});
   const [manualOrderPerCat, setManualOrderPerCat] = useState<Record<string, boolean>>({});
+  /** Knockout only: swap unseeded entries so round-1 opponents come from different departments. */
+  const [deptApartPerCat, setDeptApartPerCat] = useState<Record<string, boolean>>({});
   /**
    * Draw format per category. A category with a draw uses that draw's format;
    * before the draw, the last choice made on this device is remembered.
@@ -117,6 +121,21 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
   const [loading, setLoading] = useState(true);
   const [contactsView, setContactsView] = useState<string | null>(null);
   const [duplicateReport, setDuplicateReport] = useState<{ cat: string; groups: DuplicateGroupItem[][] } | null>(null);
+  /**
+   * "Suggest seeds" previews not saved yet: category → each entry's seed from
+   * before the suggestion. While a category is here its seeds live only on
+   * screen: Save Seeds writes them, Discard puts these back.
+   */
+  const [seedPreview, setSeedPreview] = useState<Record<string, Record<string, number | null>>>({});
+  const catOfEntry = (id: string) => Object.keys(participants).find((c) => (participants[c] ?? []).some((p) => p.id === id));
+  const bySeed = (a: Participant, b: Participant) => (a.seed ?? Number.MAX_SAFE_INTEGER) - (b.seed ?? Number.MAX_SAFE_INTEGER);
+  const dropSeedPreview = (cat: string) =>
+    setSeedPreview((prev) => {
+      if (!prev[cat]) return prev;
+      const next = { ...prev };
+      delete next[cat];
+      return next;
+    });
 
   const allPlayers = adminPlayers;
   const cardCls = "bg-card rounded-2xl border border-border shadow-sm p-4 sm:p-5";
@@ -142,6 +161,7 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
         grouped[p.category].push(p);
       }
       setParticipants(grouped);
+      setSeedPreview({}); // fresh rows from the database: no unsaved suggestion left
     } catch (err: any) {
       toast.error(err?.message || "Failed to load participants");
     } finally {
@@ -256,6 +276,12 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
   };
 
   const removeParticipant = async (id: string) => {
+    // Removing renumbers and saves the category's seeds, which would save the suggestion too.
+    const cat = catOfEntry(id);
+    if (cat && seedPreview[cat]) {
+      toast.error("Save or discard the suggested seeds first.");
+      return;
+    }
     try {
       await tournamentService.deleteTournamentParticipant(id);
       const updated = { ...participants };
@@ -277,7 +303,11 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
   };
 
   const updateSeed = async (id: string, seed: number) => {
-    await tournamentService.updateTournamentParticipant(id, { seed });
+    // During a "Suggest seeds" preview a change stays on screen until Save Seeds.
+    const cat = catOfEntry(id);
+    const previewing = !!(cat && seedPreview[cat]);
+    if (previewing && !Number.isFinite(seed)) return; // a cleared box: keep the number shown
+    if (!previewing) await tournamentService.updateTournamentParticipant(id, { seed });
     setParticipants((prev) => {
       const updated = { ...prev };
       for (const cat of Object.keys(updated)) {
@@ -382,10 +412,31 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
       await tournamentService.updateTournamentParticipants(
         parts.map((p, i) => ({ id: p.id, patch: { seed: p.seed ?? i + 1 } }))
       );
+      dropSeedPreview(cat);
       toast.success(`Seeds saved for ${cat}`);
     } catch (error: any) {
       toast.error(error?.message || "Failed to save seeds");
     }
+  };
+
+  /** Puts suggested seeds on screen without saving (first call keeps the seeds to go back to). */
+  const previewSeeds = (cat: string, seeds: Record<string, number>) => {
+    const before = Object.fromEntries((participants[cat] ?? []).map((p) => [p.id, p.seed]));
+    setSeedPreview((prev) => (prev[cat] ? prev : { ...prev, [cat]: before }));
+    setParticipants((prev) => ({
+      ...prev,
+      [cat]: (prev[cat] ?? []).map((p) => (p.id in seeds ? { ...p, seed: seeds[p.id] } : p)).sort(bySeed),
+    }));
+  };
+
+  const discardSeedPreview = (cat: string) => {
+    const before = seedPreview[cat];
+    if (!before) return;
+    setParticipants((prev) => ({
+      ...prev,
+      [cat]: (prev[cat] ?? []).map((p) => (p.id in before ? { ...p, seed: before[p.id] } : p)).sort(bySeed),
+    }));
+    dropSeedPreview(cat);
   };
 
   const bulkRemove = async () => {
@@ -515,13 +566,39 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
     originalIndex: index,
   }), [playerNameById]);
 
-  /** The draw for one category as it would be generated now (also the preview). */
-  const rowsFor = (cat: string) => {
+  const departmentById = useMemo(
+    () => new Map<string, string | null>((allPlayers ?? []).map((pl) => [pl.id, pl.department ?? null])),
+    [allPlayers]
+  );
+
+  /**
+   * "Keep departments apart" on a knockout draw: unseeded entries swap so
+   * round-1 opponents don't share a department (a pair counts both partners).
+   * Published seeds (publishedSeedCount) never move.
+   */
+  const separateDepartments = (cat: string, rows: ReturnType<typeof generateSingleElimBracket>) => {
+    const parts = participants[cat] ?? [];
+    const seedCount = publishedSeedCount(parts.length);
+    return separateRoundOne(rows, (side: DrawSide) => {
+      const p = parts.find((x) =>
+        side.playerId
+          ? x.player_id === side.playerId && (x.partner_id ?? null) === side.partnerId
+          : !x.player_id && (x.display_name ?? "") === side.label
+      );
+      if (!p) return null;
+      return {
+        departments: [p.player_id ? departmentById.get(p.player_id) : null, p.partner_id ? departmentById.get(p.partner_id) : null],
+        seeded: p.seed != null && p.seed <= seedCount,
+      };
+    });
+  };
+  const keepsDepartmentsApart = (cat: string) =>
+    !!deptApartPerCat[cat] && formatPerCat[cat] !== "repechage" && !manualOrderPerCat[cat];
+
+  /** The knockout draw before any department swaps. */
+  const knockoutRows = (cat: string) => {
     const rawParts = participants[cat] ?? [];
     if (rawParts.length < 2) return [];
-    if (formatPerCat[cat] === "repechage") {
-      return generateRepechageBracket(rawParts.map(toBracketParticipant), cat, tournament.id, thirdPlacePerCat[cat] ?? false);
-    }
     const parts = manualOrderPerCat[cat]
       ? [...rawParts].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""))
       : rawParts;
@@ -529,10 +606,28 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
       parts.map(toBracketParticipant), cat, tournament.id, thirdPlacePerCat[cat] ?? false, manualOrderPerCat[cat] ?? false
     );
   };
+
+  /** The draw for one category as it would be generated now (also the preview). */
+  const rowsFor = (cat: string) => {
+    const rawParts = participants[cat] ?? [];
+    if (rawParts.length < 2) return [];
+    if (formatPerCat[cat] === "repechage") {
+      return generateRepechageBracket(rawParts.map(toBracketParticipant), cat, tournament.id, thirdPlacePerCat[cat] ?? false);
+    }
+    const rows = knockoutRows(cat);
+    return keepsDepartmentsApart(cat) ? separateDepartments(cat, rows).rows : rows;
+  };
   const [previewCat, setPreviewCat] = useState<string | null>(null);
 
   const generateBracket = async (onlyCat?: string) => {
     const catsToGenerate = onlyCat ? [onlyCat] : Object.keys(participants);
+
+    // A draw made from unsaved suggested seeds would not match the saved seeds.
+    const unsaved = catsToGenerate.filter((c) => seedPreview[c]);
+    if (unsaved.length > 0) {
+      toast.error(`Save or discard the suggested seeds for ${unsaved.join(", ")} first.`);
+      return;
+    }
 
     for (const cat of catsToGenerate) {
       const parts = participants[cat] ?? [];
@@ -847,6 +942,9 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                 // everyone by seed, so the picker is hidden there.
                 drawPlan={formatPerCat[cat] === "repechage" ? undefined : drawPlan}
                 resolvedEntryRound={resolvedEntryRound}
+                onPreviewSeeds={(seeds) => previewSeeds(cat, seeds)}
+                onDiscardSeedPreview={() => discardSeedPreview(cat)}
+                seedPreviewActive={!!seedPreview[cat]}
               />
 
               {/* Import Modal */}
@@ -1013,6 +1111,37 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                 </button>
               </div>
               )}
+              {formatPerCat[cat] !== "repechage" && !manualOrderPerCat[cat] && (() => {
+                const on = !!deptApartPerCat[cat];
+                const result = on ? separateDepartments(cat, knockoutRows(cat)) : null;
+                const matches = (n: number) => `${n} same-department ${n === 1 ? "match" : "matches"}`;
+                return (
+                  <div data-testid={`dept-apart-${cat}`}>
+                    <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3">
+                      <span className="text-xs text-muted-foreground font-bold">Keep players from the same department apart in round 1</span>
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        checked={on}
+                        onChange={() => setDeptApartPerCat((p) => ({ ...p, [cat]: !p[cat] }))}
+                        className="peer sr-only"
+                      />
+                      <span aria-hidden className={`relative w-9 h-5 shrink-0 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary ${on ? "bg-primary" : "bg-faint"}`}>
+                        <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-foreground shadow transition-transform ${on ? "translate-x-4" : ""}`} />
+                      </span>
+                    </label>
+                    {result && (
+                      <p className="text-[11px] leading-relaxed text-muted-foreground" role="status">
+                        {result.clashesBefore === 0
+                          ? "Round 1 has no same-department matches. Departments come from players' profiles."
+                          : result.clashesAfter === 0
+                            ? `Swapped unseeded entries to split ${matches(result.clashesBefore)} in round 1. Seeds stay where they are.`
+                            : `Split ${result.clashesBefore - result.clashesAfter} of ${matches(result.clashesBefore)}; ${result.clashesAfter} can't be avoided with the unseeded entries there are. Seeds stay where they are.`}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
               {previewCat === cat && <DrawPreview rows={rowsFor(cat)} onClose={() => setPreviewCat(null)} />}
               <div className="flex flex-wrap justify-end gap-2 pt-2">
                 <button

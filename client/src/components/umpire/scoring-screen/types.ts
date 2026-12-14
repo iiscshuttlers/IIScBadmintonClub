@@ -66,6 +66,8 @@ export interface UmpireScoringScreenProps {
   takeOverNow?: () => void;
   approveHandover?: () => void;
   rejectHandover?: () => void;
+  /** Umpire practice: buttons that talk to the server themselves are hidden. */
+  practice?: boolean;
 }
 
 /** A pending "are you sure?" prompt shown through ConfirmActionModal. */

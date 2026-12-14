@@ -21,8 +21,9 @@ import {
 } from "@/services/tournamentService";
 import {
   Loader2, CalendarClock, MapPin, Clock, Check, Swords, LayoutGrid,
-  RefreshCw, AlertTriangle, Radio, ShieldAlert, Sparkles, X,
+  RefreshCw, AlertTriangle, Radio, ShieldAlert, Sparkles, X, Printer,
 } from "lucide-react";
+import { Link } from "wouter";
 import { friendlySlotLabel, matchReadiness } from "@/lib/slotLabel";
 import { isFillable, planCourtFill } from "@/lib/courtFill";
 
@@ -715,6 +716,13 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
           <button onClick={() => load(true)} className="p-2 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition shrink-0" title="Refresh">
             <RefreshCw className="w-4 h-4" />
           </button>
+          {/* Paper backup: the order of play per court and a score sheet per match. */}
+          <Link
+            href={`/tournaments/${encodeURIComponent(tournament.id)}/print`}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border-strong px-3 text-xs font-bold text-soft hover:text-primary transition shrink-0"
+          >
+            <Printer className="w-4 h-4" aria-hidden /> Print
+          </Link>
         </div>
       </div>
 

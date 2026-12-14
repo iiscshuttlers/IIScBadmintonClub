@@ -70,7 +70,16 @@ export interface UmpireStateProps {
   onClose: () => void;
   onMatchSaved?: (matchId: string, matchSource: "friendly" | "tournament") => void;
   onClearOfflineQueue?: (matchId: string) => Promise<void>;
+  /**
+   * Practice (umpire training): the engine scores as usual but nothing
+   * reaches the server: no live broadcast, no club alerts, no saves, no
+   * notifications, no scorer handover, no realtime listener.
+   */
+  practice?: boolean;
 }
+
+/** Shown whenever practice skips something a real match would send. */
+export const PRACTICE_NOTHING_SAVED = "Practice: nothing is saved";
 
 export function useUmpireState({
   userId,
@@ -83,6 +92,7 @@ export function useUmpireState({
   onClose,
   onMatchSaved,
   onClearOfflineQueue,
+  practice = false,
 }: UmpireStateProps) {
   const { isUmpire: isRoleUmpire, isAdmin: isRoleAdmin } = useAuth();
   const isAdmin = isAdminEmail(userEmail) || Boolean(isRoleAdmin);
@@ -158,11 +168,14 @@ export function useUmpireState({
   const scorerLockRef = useRef(scorerLock);
   scorerLockRef.current = scorerLock;
 
+  // Practice: no realtime listener (an empty id skips it) and no "leave
+  // page?" prompt (nothing unsaved can be lost).
+  const practiceGuardMatch = useMemo(() => ({ ...freshMatch, id: "", status: "finished" as const }), [freshMatch]);
   useLiveMatchGuards({
-    match,
+    match: practice ? practiceGuardMatch : match,
     userId,
     setMatch,
-    hasSaved,
+    hasSaved: practice || hasSaved,
     // Scorer handover: the server moved the single-scorer lock (transfer_match_scorer).
     onRemoteChange: (remoteMatch, local) => {
       const isTournament = !local.isFriendly && (local.isTournamentMatch || !!tournamentMatch);
@@ -225,11 +238,11 @@ export function useUmpireState({
     // directWinner now in Zustand
   
     // Buddy check for regular users: load own buddies list once
-    const { data: myBuddiesData } = usePlayerBuddies(userId, { enabled: !isAdmin && !isRoleUmpire && !isTournamentUmpire });
+    const { data: myBuddiesData } = usePlayerBuddies(userId, { enabled: !practice && !isAdmin && !isRoleUmpire && !isTournamentUmpire });
     const myBuddies = myBuddiesData || [];
-  
+
     const selectedPlayerIds = [match.t1.p1Id, match.t1.p2Id, match.t2.p1Id, match.t2.p2Id].filter(Boolean) as string[];
-    const buddyCheckPassed = isAdmin || isRoleUmpire || isTournamentUmpire
+    const buddyCheckPassed = practice || isAdmin || isRoleUmpire || isTournamentUmpire
       || selectedPlayerIds.length === 0
       || selectedPlayerIds.some(id => myBuddies.includes(id));
   
@@ -260,6 +273,7 @@ export function useUmpireState({
       const next = { ...match, ...updates };
       next.inferredCategory = getInferredCategory(next.category, next.t1, next.t2);
       setMatch(next);
+      if (practice) return; // practice: the score stays on this screen
       if (scorerLockRef.current) return; // read-only: someone else is scoring
       // The live snapshot is the only write: for tournament matches the server
       // also mirrors the running score onto the match row (upsert_live_match_by_id).
@@ -292,6 +306,10 @@ export function useUmpireState({
      * phone died.
      */
     const takeOverNow = async () => {
+      if (practice) {
+        toast.info(PRACTICE_NOTHING_SAVED, { id: "practice-skip" });
+        return;
+      }
       try {
         await transferMatchScorer(tournamentMatch?.id || match.dbId || match.id, userId);
         const live = await getLiveMatchesFromSiteData().catch(() => ({} as Record<string, unknown>));
@@ -312,6 +330,10 @@ export function useUmpireState({
 
     /** Ask the current scorer to hand the match over (they approve on their phone). */
     const requestHandover = async () => {
+      if (practice) {
+        toast.info(PRACTICE_NOTHING_SAVED, { id: "practice-skip" });
+        return;
+      }
       try {
         await requestLiveMatchTakeover(match.id);
         setHandoverRequested(true);
@@ -357,7 +379,7 @@ export function useUmpireState({
     // Tournament variant — names already set, player IDs may be null (external players)
     const startTournamentMatch = async () => {
       const cat = tournamentMatch ? (FORMAT_BY_CATEGORY[tournamentMatch.category] ?? "Singles") : match.category;
-      if (tournamentMatch) {
+      if (tournamentMatch && !practice) {
         try {
           const receipt = await startTournamentMatchChecked({
             p_match_id: tournamentMatch.id,
@@ -464,7 +486,7 @@ export function useUmpireState({
       else playPointEffect();
 
       // Club-wide alert at the half-time interval of any game and when a game is won.
-      const alertMessage = scoreAlertMessage(match, stateUpdates);
+      const alertMessage = practice ? null : scoreAlertMessage(match, stateUpdates);
       if (alertMessage) {
         supabase.from("site_data").upsert({
           key: "match_alert",
@@ -522,6 +544,10 @@ export function useUmpireState({
       const req = match.takeoverRequest;
       if (!req?.requesterId) return;
       const isTournament = !match.isFriendly && (match.isTournamentMatch || !!tournamentMatch);
+      if (practice) {
+        toast.info(PRACTICE_NOTHING_SAVED, { id: "practice-skip" });
+        return;
+      }
       if (!isTournament) {
         updateMatch({ takeoverRequest: { ...req, status: "approved" } });
         toast.success("Handover approved. You can close this match now.");
@@ -623,6 +649,17 @@ export function useUmpireState({
   
     // ── Save match ─────────────────────────────────────────────────────────────
     const saveMatchToProfile = async () => {
+      if (practice) {
+        // Practice: mark it done on this screen only.
+        if (match.status === "finished") {
+          setHasSaved(true);
+          toast.info(PRACTICE_NOTHING_SAVED, {
+            id: "practice-skip",
+            description: "In a real match the result would be saved now and the bracket updated.",
+          });
+        }
+        return;
+      }
       setIsSaving(true);
       try {
         if (match.status !== "finished") return;
@@ -732,6 +769,14 @@ export function useUmpireState({
      * mistaken for a request to end the broadcast.
      */
     const handleClose = (opts?: { endBroadcast?: boolean }) => {
+      if (practice) {
+        // Nothing was broadcast or queued: just clear this screen.
+        queueMicrotask(() => {
+          if (useUmpireStore.getState().matchKey === engineKey) useUmpireStore.getState().reset();
+        });
+        onClose();
+        return;
+      }
       const liveMatchId = tournamentMatch?.id || match.dbId || match.id || userId;
       const unrecorded =
         match.status === "playing" || (match.status === "finished" && !hasSaved);
@@ -886,5 +931,6 @@ export function useUmpireState({
     takeOverNow,
     approveHandover,
     rejectHandover,
+    practice,
   };
 }

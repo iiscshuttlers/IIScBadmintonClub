@@ -1,11 +1,22 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePageMeta } from "@/hooks/usePageMeta";
+import { useHistoryStep } from "@/hooks/useHistoryStep";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { UmpireTab } from "@/components/umpire/UmpireTab";
-import { Shield, Swords, AlertCircle, Loader2 } from "lucide-react";
+import { PracticeScreen } from "@/components/umpire/practice/PracticeScreen";
+import { Shield, Swords, AlertCircle, Loader2, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMyOfficialTournamentIds } from "@/hooks/queries/useMyOfficialTournaments";
+
+/** `/umpire?practice=1` (the tournament page's "Practise first" link) opens practice. */
+function practiceRequested(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get("practice") === "1";
+  } catch {
+    return false;
+  }
+}
 
 /**
  * /umpire (and /officiate): the one umpire surface. Umpires who aren't admins
@@ -15,6 +26,10 @@ import { useMyOfficialTournamentIds } from "@/hooks/queries/useMyOfficialTournam
  * direct score entry), live scoring that resumes a match in progress from its
  * live snapshot (or recovers it from the saved score), several matches at
  * once, and recent submissions with the edit window.
+ *
+ * Practice (a history step, so Back closes it) is open to every signed-in
+ * member: a sample match on the real engine that writes nothing, rule tips
+ * and a quiz.
  */
 export default function OfficiatePage() {
   const [location] = useLocation();
@@ -23,6 +38,8 @@ export default function OfficiatePage() {
     title: "Umpire",
     description: "Score tournament matches live and manage the matches you officiate.",
   });
+  const practiceStep = useHistoryStep<boolean>("umpire-practice", practiceRequested, (open) => (open ? false : undefined));
+  const openPractice = () => practiceStep.go(true);
 
   // Club umpires and admins, and anyone who created or officiates a tournament
   // (officials added on a tournament have no club role).
@@ -39,7 +56,7 @@ export default function OfficiatePage() {
     />
   );
 
-  if (isInitializing || (session && !hasClubRole && officialIds.isLoading)) {
+  if (isInitializing || (session && !hasClubRole && officialIds.isLoading && !practiceStep.value)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="w-8 h-8 animate-spin text-primary" aria-label="Loading" />
@@ -69,6 +86,23 @@ export default function OfficiatePage() {
     );
   }
 
+  if (practiceStep.value) {
+    return (
+      <div className="min-h-screen bg-background pb-20">
+        <PageHeader
+          badge="Officials & Umpires"
+          badgeIcon={<GraduationCap className="w-3.5 h-3.5 text-primary" />}
+          title="Umpire practice"
+          subtitle="A sample match on the real umpire screen, the rules that matter and a quick quiz."
+          onBack={() => practiceStep.back()}
+        />
+        <div className="container mx-auto max-w-5xl px-2 pt-4 sm:px-4">
+          <PracticeScreen />
+        </div>
+      </div>
+    );
+  }
+
   if (!hasAccess) {
     return (
       <div className="min-h-screen bg-background pb-20">
@@ -80,9 +114,12 @@ export default function OfficiatePage() {
             <p className="text-sm text-muted-foreground">
               You aren't an official of any tournament yet. Ask the tournament's organiser to add you as an Umpire or Referee, or ask the club for the umpire role.
             </p>
-            <div className="pt-2">
+            <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
+              <Button className="font-bold min-h-[44px]" onClick={openPractice}>
+                <GraduationCap className="w-4 h-4 mr-1.5" aria-hidden /> Practise umpiring
+              </Button>
               <Link href="/tournaments">
-                <Button variant="outline" className="font-bold min-h-[44px]">Browse Tournaments</Button>
+                <Button variant="outline" className="font-bold min-h-[44px] w-full">Browse Tournaments</Button>
               </Link>
             </div>
           </div>
@@ -95,7 +132,7 @@ export default function OfficiatePage() {
     <div className="min-h-screen bg-background pb-20">
       {header("The live tournament's matches, instant court scoring and your recent submissions.")}
       <div className="container mx-auto max-w-5xl px-2 pt-4 sm:px-4">
-        <UmpireTab />
+        <UmpireTab onOpenPractice={openPractice} />
       </div>
     </div>
   );

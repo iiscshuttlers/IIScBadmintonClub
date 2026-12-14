@@ -58,12 +58,15 @@ export function MatchActionDock({
   tournamentMatch,
   updateMatch,
   setConfirmAction,
-}: Pick<UmpireScoringScreenProps, "match" | "tournamentMatch" | "updateMatch"> & {
+  practice = false,
+}: Pick<UmpireScoringScreenProps, "match" | "tournamentMatch" | "updateMatch" | "practice"> & {
   setConfirmAction: React.Dispatch<React.SetStateAction<ConfirmActionState | null>>;
 }) {
   return (
     <div className="mt-5 mb-1 p-1.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] backdrop-blur-sm">
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className={`grid ${practice ? "grid-cols-1" : "grid-cols-2"} gap-1.5`}>
+        {/* Push Score sends to every member's phone: never in practice. */}
+        {!practice && (
         <button
           onClick={async () => {
             const t1Name = match.t1.p2Name ? `${match.t1.p1Name} & ${match.t1.p2Name}` : match.t1.p1Name;
@@ -101,6 +104,7 @@ export function MatchActionDock({
         >
           <Tv2 className="w-3.5 h-3.5" /> Push Score
         </button>
+        )}
         <button
           onClick={() => setConfirmAction({
             title: "Finish Match",

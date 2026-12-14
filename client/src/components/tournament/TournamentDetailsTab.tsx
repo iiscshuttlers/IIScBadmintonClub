@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { RepechageExplainer } from "./RepechageExplainer";
 import { formatDate } from "@/lib/dates";
 import { computeTournamentStatus } from "@/lib/tournaments";
+import { VolunteerOfficialCard } from "@/components/officials/VolunteerOfficialCard";
 
 interface TournamentDetailsTabProps {
   tournament: any;
@@ -218,6 +219,9 @@ export function TournamentDetailsTab({ tournament, playerName }: TournamentDetai
                 </div>
               )}
         </motion.div>
+
+        {/* Members who aren't officials can offer to umpire or referee. */}
+        {tournament?.id && <VolunteerOfficialCard tournament={tournament} />}
 
       </div>
     </div>

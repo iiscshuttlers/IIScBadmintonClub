@@ -3,13 +3,15 @@ import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import { BarChart3, Clock, Download, FileText, Flag, Loader2, Medal, RefreshCw, Sparkles, Star, Trophy, Users } from "lucide-react";
+import { BarChart3, Clock, Download, FileText, Flag, Loader2, Medal, PartyPopper, RefreshCw, Sparkles, Star, Trophy, Users } from "lucide-react";
 import { tournamentService } from "@/services/tournamentService";
 import { computeReport, matchesToCsv, type ReportMatch, type TournamentReport } from "@/lib/tournamentReport";
 import { summariseFeedback, type FeedbackSummary } from "@/lib/tournamentFeedback";
 import { friendlySlotLabel } from "@/lib/slotLabel";
 import { formatDateTime, generatedAtLabel } from "@/lib/dates";
 import { formatNumber } from "@/lib/utils";
+import { Link } from "wouter";
+import { PrintCertificatesButton } from "@/components/ceremony/PrintCertificatesButton";
 
 /**
  * Organizer wrap-up: headline numbers, results per category, highlights and
@@ -106,7 +108,13 @@ async function buildPdf(name: string, r: TournamentReport, umpireNames: Record<s
 export function TournamentReportPanel({
   tournament,
 }: {
-  tournament: { id: string; name: string; require_app_registration?: boolean | null };
+  tournament: {
+    id: string;
+    name: string;
+    require_app_registration?: boolean | null;
+    start_date?: string | null;
+    format_family?: string | null;
+  };
 }) {
   const [matches, setMatches] = useState<ReportMatch[]>([]);
   const [umpireNames, setUmpireNames] = useState<Record<string, string>>({});
@@ -253,9 +261,23 @@ export function TournamentReportPanel({
       </div>
 
       <div className={cardCls}>
-        <h4 className="flex items-center gap-2 text-sm font-black text-foreground mb-3">
-          <Trophy className="w-4 h-4 text-gold" /> Results
-        </h4>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h4 className="flex items-center gap-2 text-sm font-black text-foreground">
+            <Trophy className="w-4 h-4 text-gold" /> Results
+          </h4>
+          {/* Medals for individual events: the venue-screen ceremony and every certificate in one PDF. */}
+          {(tournament.format_family ?? "").toUpperCase() !== "TEAM" && report.categories.some((c) => c.winner || c.third.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/tournaments/${encodeURIComponent(tournament.id)}/ceremony`}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground"
+              >
+                <PartyPopper className="w-4 h-4" aria-hidden /> Prize ceremony
+              </Link>
+              <PrintCertificatesButton tournament={{ id: tournament.id, name: tournament.name, start_date: tournament.start_date ?? null }} />
+            </div>
+          )}
+        </div>
         {report.categories.length === 0 ? (
           <p className="text-sm text-muted-foreground">No matches yet.</p>
         ) : (

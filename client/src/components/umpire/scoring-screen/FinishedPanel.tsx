@@ -22,8 +22,10 @@ export function FinishedPanel({
   setDirectWinner,
   setIsDirectScoreOpen,
   setConfirmAction,
+  practice = false,
 }: Pick<
   UmpireScoringScreenProps,
+  | "practice"
   | "match"
   | "updateMatch"
   | "saveMatchToProfile"
@@ -80,6 +82,7 @@ export function FinishedPanel({
         >
           {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} {isSaving ? "Saving..." : hasSaved ? "Save Again" : "Save Result"}
         </button>
+        {!practice && (
         <button
           disabled={isSaving}
           onClick={() => {
@@ -91,6 +94,7 @@ export function FinishedPanel({
         >
           <RefreshCw className="w-3.5 h-3.5" /> Push Score
         </button>
+        )}
         <button
           disabled={isSaving}
           onClick={() => handleClose()}

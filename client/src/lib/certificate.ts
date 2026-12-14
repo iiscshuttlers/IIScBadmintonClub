@@ -364,6 +364,15 @@ function downloadBlob(blob:Blob,fileName:string) {
   a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+type PdfDoc = InstanceType<typeof import("jspdf").jsPDF>;
+/** Opens the PDF on a phone (native app) or downloads it in a browser. */
+async function deliverPdf(pdf:PdfDoc,fileName:string) {
+  if(Capacitor.isNativePlatform()) {
+    const base64=pdf.output("datauristring").split(",")[1];
+    const {uri}=await Filesystem.writeFile({path:fileName,data:base64,directory:Directory.Cache});
+    await FileOpener.open({filePath:uri,contentType:"application/pdf",openWithDefault:true});
+  } else downloadBlob(pdf.output("blob"),fileName);
+}
 export async function saveCertificatePdf(input:CertificateInput,canvas?:HTMLCanvasElement) {
   const c=canvas??await drawCertificate(input);
   // Loaded on demand: pages that only show certificate text shouldn't pull in jsPDF.
@@ -372,12 +381,39 @@ export async function saveCertificatePdf(input:CertificateInput,canvas?:HTMLCanv
   pdf.addImage(c.toDataURL("image/jpeg",.98),"JPEG",0,0,297,210);
   pdf.setProperties({title:`${certificateWording(input).heading} - ${input.recipient}`,
     subject:`${input.tournamentName} - ${expandCategory(input.category)}`,author:"IISc Badminton Club"});
-  const fileName=`${certificateFileBase(input)}-certificate.pdf`;
-  if(Capacitor.isNativePlatform()) {
-    const base64=pdf.output("datauristring").split(",")[1];
-    const {uri}=await Filesystem.writeFile({path:fileName,data:base64,directory:Directory.Cache});
-    await FileOpener.open({filePath:uri,contentType:"application/pdf",openWithDefault:true});
-  } else downloadBlob(pdf.output("blob"),fileName);
+  await deliverPdf(pdf,`${certificateFileBase(input)}-certificate.pdf`);
+}
+/** "staff-open-2026-certificates.pdf" */
+export function certificatesFileName(tournamentName:string):string {
+  return `${slug(tournamentName).slice(0,80)||"tournament"}-certificates.pdf`;
+}
+/**
+ * Every certificate in one PDF, one A4 landscape page each (the prize
+ * ceremony's "Print all certificates"). Pages are drawn one at a time and
+ * scaled to about 180 dpi so a long list stays a manageable file on a phone.
+ */
+export async function saveCertificatesPdf(
+  inputs:CertificateInput[],
+  opts:{fileName:string;title?:string;onProgress?:(done:number,total:number)=>void},
+) {
+  if(inputs.length===0) throw new Error("There are no certificates to print yet");
+  const {jsPDF}=await import("jspdf");
+  const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
+  const page=document.createElement("canvas");
+  page.width=Math.round(OUT_W*.6);page.height=Math.round(OUT_H*.6);
+  const pctx=page.getContext("2d",{alpha:false});
+  if(!pctx) throw new Error("Canvas 2D is unavailable");
+  pctx.imageSmoothingEnabled=true;pctx.imageSmoothingQuality="high";
+  for(let i=0;i<inputs.length;i++) {
+    const full=await drawCertificate(inputs[i]);
+    pctx.drawImage(full,0,0,page.width,page.height);
+    full.width=0;full.height=0; // free the full-size canvas before the next page
+    if(i>0) pdf.addPage("a4","landscape");
+    pdf.addImage(page.toDataURL("image/jpeg",.9),"JPEG",0,0,297,210);
+    opts.onProgress?.(i+1,inputs.length);
+  }
+  pdf.setProperties({title:opts.title??"Certificates",author:"IISc Badminton Club"});
+  await deliverPdf(pdf,opts.fileName);
 }
 /**
  * The square 1080×1080 image for WhatsApp / Instagram. Opens the share sheet

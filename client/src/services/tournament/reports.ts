@@ -103,7 +103,8 @@ export async function fetchTournamentReportData(tournamentId: string) {
 
 export async function fetchEloStakesContext(playerId: string, playerIds: string[]) {
   const [{ data: players, error: errPlayers }, { count, error: errCount }, { data: cfgRow, error: errCfg }] = await Promise.all([
-    supabase.from("players").select("id, tournament_elo, elo_rating").in("id", playerIds),
+    // Pool ratings and match counts: the same columns the match page's rating preview reads.
+    supabase.from("players").select("id, tournament_elo, elo_rating, singles_elo, doubles_elo, mixed_elo, singles_matches_played, doubles_matches_played, mixed_matches_played").in("id", playerIds),
     supabase
       .from("tournament_matches")
       .select("id", { count: "exact", head: true })

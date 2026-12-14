@@ -6,6 +6,7 @@ import { TournamentWinnersPanel } from "@/components/tournament/TournamentWinner
 import { TournamentStoryPanel } from "@/components/tournament/TournamentStoryPanel";
 import { FollowTournamentButton } from "@/components/tournament/FollowTournamentButton";
 import { ShareTournamentButton } from "@/components/tournament/ShareTournamentButton";
+import { ClubNightJoinCall } from "@/components/clubnight/ClubNightJoinCall";
 import { BackButton } from "@/components/ui/BackButton";
 import { useTournamentRoute } from "@/hooks/queries/useTournamentRoute";
 import { useArchivedTournaments } from "@/hooks/useArchivedTournaments";
@@ -149,6 +150,10 @@ export default function TournamentPage() {
           <ShareTournamentButton tournamentId={id} tournamentName={tournament.name} />
           <FollowTournamentButton tournamentId={id} tournamentName={tournament.name} />
         </div>
+      </div>
+      {/* Club Night: a "Join tonight" call for signed-in members (nothing otherwise). */}
+      <div className="container mx-auto px-4 max-w-3xl">
+        <ClubNightJoinCall tournament={tournament} />
       </div>
       <LiveTab
         route={{

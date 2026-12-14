@@ -6,6 +6,7 @@ import { type MyTournamentSummary } from "@/lib/homeRail";
 import { courtLabel, type MatchView } from "@/lib/matchView";
 import { MatchCodeChip } from "@/components/checkin/CheckinBits";
 import { formatDateTime } from "@/lib/dates";
+import { PlayEstimateNote } from "@/components/match/PlayEstimateNote";
 
 /** Check-in slot (components/checkin/PlayerCheckin `useMyTournamentCheckin`). */
 export interface MyTournamentCheckinSlot {
@@ -83,6 +84,7 @@ export function MyTournamentCard({
             <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" aria-hidden /> {scheduleLabel(primary)}</span>
             <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" aria-hidden /> {primary.court ? `Court ${primary.court}` : "Court not assigned"}</span>
           </div>
+          <PlayEstimateNote view={primary} mine tone="hero" />
         </div>
 
         {primaryStatus && <div className="space-y-2">{primaryStatus}</div>}

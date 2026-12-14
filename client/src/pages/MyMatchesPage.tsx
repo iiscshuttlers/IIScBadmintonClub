@@ -4,9 +4,10 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Swords } from "lucide-react";
 import { AlertsNudge } from "@/components/notifications/AlertsNudge";
 import { useAuth } from "@/contexts/AuthContext";
+import { CalendarFeedCard } from "@/components/calendar/CalendarFeedCard";
 
 export default function MyMatchesPage() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   usePageMeta({
     title: "My Matches",
     description: "Your recent and upcoming matches.",
@@ -25,6 +26,8 @@ export default function MyMatchesPage() {
         {/* Hidden once alerts are on, blocked, or dismissed (AlertsNudge). */}
         <AlertsNudge context="my_matches" signedIn={!!session} text="Get reminders before your matches and when you're called to court." />
         <MyMatchesTab />
+        {/* Live calendar link (hidden until the calendar feed is set up on the server). */}
+        <CalendarFeedCard playerId={profile?.id ?? null} />
       </div>
     </>
   );
