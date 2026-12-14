@@ -1,6 +1,7 @@
 import { winningSide } from "@/lib/matchResult";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { fetchFeedMatches } from "@/services/matchService";
+import { istParts } from "@/lib/dates";
 
 export function useFeedMatches(
   ownProfile: { following?: string[] | null; buddies?: string[] | null } | null | undefined,
@@ -101,8 +102,8 @@ export function useFeedMatches(
   const courtUtil = useMemo(() => {
     const hours = new Array(24).fill(0);
     displayMatches.forEach((m) => {
-      const h = new Date(m.created_at).getHours();
-      hours[h]++;
+      const h = istParts(m.created_at)?.hour;
+      if (h != null) hours[h]++;
     });
     const morning = hours.slice(5, 12).reduce((a, b) => a + b, 0);
     const afternoon = hours.slice(12, 17).reduce((a, b) => a + b, 0);

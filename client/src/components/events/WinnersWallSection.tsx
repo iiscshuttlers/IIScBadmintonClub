@@ -1,4 +1,5 @@
 import { medalFill } from "@/lib/medals";
+import { displayName } from "@/lib/displayName";
 import { tournamentLink } from "@/lib/tournamentRoutes";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Link } from "wouter";
@@ -17,6 +18,7 @@ import { playerService } from "@/services/playerService";
 
 import { motion, AnimatePresence } from "framer-motion";
 import { themeColor } from "@/lib/themeColors";
+import { formatDate } from "@/lib/dates";
 
 const cardVariant = {
   hidden: { opacity: 0, y: 28 },
@@ -146,10 +148,10 @@ export function WinnersWallSection() {
       <>
         {foundId ? (
           <Link href={`/player/${foundId}`}>
-            <span className="hover:underline cursor-pointer hover:text-primary transition-colors">{name}</span>
+            <span className="hover:underline cursor-pointer hover:text-primary transition-colors">{displayName(name)}</span>
           </Link>
         ) : (
-          name
+          displayName(name)
         )}
         {affiliation && (
           <span className="ml-1 text-[0.85em] font-medium text-muted-foreground">({affiliation})</span>
@@ -413,7 +415,7 @@ export function WinnersWallSection() {
                                 : "Special Event"}
                           </span>
                           <span className="text-xs sm:text-sm font-bold text-primary">
-                            {event.startDate}
+                            {/^\d{4}$/.test(event.startDate) ? event.startDate : formatDate(event.startDate) || event.startDate}
                           </span>
                         </div>
                         <h2 className="text-lg sm:text-2xl font-black text-foreground leading-tight">

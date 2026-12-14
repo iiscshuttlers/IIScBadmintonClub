@@ -1,5 +1,6 @@
 import { tournamentLink } from "@/lib/tournamentRoutes";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import { tournamentService } from "@/services/tournamentService";
 import { fetchPlayerList } from "@/services/playerService";
 import { adminService } from "@/services/adminService";
@@ -14,6 +15,7 @@ import {
 import { friendlySlotLabel } from "@/lib/slotLabel";
 import { DISCIPLINE_LABELS, disciplineOf } from "@/lib/matchView";
 import { categoryAudience, messageTemplates } from "@/lib/messageAudience";
+import { formatDateTime, formatTime, fromDateTimeInputValue, istDayKey, toDateTimeInputValue, todayIST } from "@/lib/dates";
 
 type Channel = "in_app" | "push";
 type Audience = "tournament" | "category" | "officials" | "matches" | "custom";
@@ -83,8 +85,7 @@ const CAT_LABELS_SHORT: Record<string, string> = {
 };
 
 function formatMatchTime(dt: string | null) {
-  if (!dt) return "";
-  return new Date(dt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  return formatTime(dt);
 }
 
 /** Quick-schedule presets (minutes from now); 0 = send immediately. */
@@ -95,9 +96,9 @@ const PRESETS: { label: string; mins: number }[] = [
   { label: "Custom", mins: -1 },
 ];
 
+/** datetime-local value in IST, the club's time, whatever the device's zone. */
 function toLocalInput(d: Date) {
-  const off = d.getTimezoneOffset();
-  return new Date(d.getTime() - off * 60000).toISOString().slice(0, 16);
+  return toDateTimeInputValue(d);
 }
 
 export function SendReminderSheet({
@@ -255,11 +256,9 @@ export function SendReminderSheet({
       if (matchCourtFilter.size > 0 && (!m.court_number || !matchCourtFilter.has(m.court_number))) return false;
       if (matchCatFilter.size > 0 && !matchCatFilter.has(m.category)) return false;
       if (matchTimeWindow === -1) {
-        // Today
+        // Today (IST)
         if (!m.scheduled_at) return false;
-        const d = new Date(m.scheduled_at);
-        const today = new Date();
-        return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
+        return istDayKey(m.scheduled_at) === todayIST();
       }
       if (matchTimeWindow > 0) {
         if (!m.scheduled_at) return false;
@@ -321,7 +320,8 @@ export function SendReminderSheet({
   };
 
   const scheduledAt = useMemo(() => {
-    if (presetMins === -1) return new Date(customAt);
+    // The custom time is typed as IST wall time.
+    if (presetMins === -1) return new Date(fromDateTimeInputValue(customAt) ?? Number.NaN);
     return new Date(Date.now() + presetMins * 60000);
   }, [presetMins, customAt]);
 
@@ -329,6 +329,42 @@ export function SendReminderSheet({
   const scheduleValid = presetMins !== -1 || !isNaN(scheduledAt.getTime());
   const ready =
     !!title.trim() && !!body.trim() && channels.length > 0 && recipients.length > 0 && scheduleValid;
+
+  // How many recipients actually have push on (count_push_reachable): most
+  // entrants have no app account or no device token, so organisers can see
+  // who to tell another way.
+  const [pushReachCount, setPushReachCount] = useState<number | null>(null);
+  const recipientsKey = useMemo(() => [...recipients].sort().join(","), [recipients]);
+  useEffect(() => {
+    let cancelled = false;
+    setPushReachCount(null);
+    if (!open || recipients.length === 0) return;
+    const timer = window.setTimeout(async () => {
+      try {
+        const { data, error } = await (supabase as unknown as {
+          rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+        }).rpc("count_push_reachable", { p_user_ids: recipients });
+        if (!cancelled && !error && typeof data === "number") setPushReachCount(data);
+      } catch {
+        /* reach is a hint: leave it out when it can't be read */
+      }
+    }, 300);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipientsKey, open]);
+  const pushReach = { data: pushReachCount };
+
+  /** The same message, ready to paste into the WhatsApp group. */
+  const copyForWhatsApp = async () => {
+    const text = [title.trim() ? `*${title.trim()}*` : "", body.trim()].filter(Boolean).join("\n");
+    if (!text) return toast.error("Write the message first");
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Copied", { description: "Paste it in the WhatsApp group for players without the app." });
+    } catch {
+      toast.error("Couldn't copy on this device");
+    }
+  };
 
   const send = async () => {
     if (!title.trim()) return toast.error("Add a title");
@@ -383,7 +419,7 @@ export function SendReminderSheet({
             : `Sending to ${who} · ${later || "within 2 min"}`,
         );
       } else {
-        toast.success(`Scheduled for ${scheduledAt.toLocaleString()}`);
+        toast.success(`Scheduled for ${formatDateTime(scheduledAt, { year: "auto" })}`);
       }
       onClose();
     } catch (e: any) {
@@ -719,13 +755,28 @@ export function SendReminderSheet({
 
         {/* Footer */}
         <div className="px-4 sm:px-5 py-3 border-t border-border flex items-center justify-between gap-2 shrink-0">
-          <span className={`text-xs min-w-0 truncate ${recipients.length === 0 && !loading ? "text-warning font-bold" : "text-muted-foreground"}`}>
-            {loading
-              ? "Loading recipients…"
-              : recipients.length === 0
-                ? "No recipients for this audience"
-                : `${recipients.length} ${recipients.length === 1 ? "recipient" : "recipients"} · ${channels.length} ${channels.length === 1 ? "channel" : "channels"}`}
+          <span className={`text-xs min-w-0 ${recipients.length === 0 && !loading ? "text-warning font-bold" : "text-muted-foreground"}`}>
+            <span className="block truncate">
+              {loading
+                ? "Loading recipients…"
+                : recipients.length === 0
+                  ? "No recipients for this audience"
+                  : `${recipients.length} ${recipients.length === 1 ? "recipient" : "recipients"} · ${channels.length} ${channels.length === 1 ? "channel" : "channels"}`}
+            </span>
+            {recipients.length > 0 && typeof pushReach.data === "number" && (
+              <span className="block truncate" data-testid="push-reach">
+                {pushReach.data} of {recipients.length} get a push · the rest see it in the app
+              </span>
+            )}
           </span>
+          <button
+            type="button"
+            onClick={copyForWhatsApp}
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-border-strong text-xs font-bold text-soft hover:bg-muted transition shrink-0"
+            title="Copy the message to paste in a WhatsApp group"
+          >
+            Copy for WhatsApp
+          </button>
           <button
             onClick={send}
             disabled={sending || loading || !ready}

@@ -41,7 +41,10 @@ Deno.serve(async (req) => {
   try {
     const url = new URL(ACE_API_URL);
     url.searchParams.set("email", email);
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${ACE_API_SECRET}` } });
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${ACE_API_SECRET}` },
+      signal: AbortSignal.timeout(10_000),
+    });
     const body = await res.text();
     return new Response(body, {
       status: res.status,

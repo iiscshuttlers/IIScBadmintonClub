@@ -8,6 +8,7 @@
  */
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.10.0";
+import { escapeHtml } from "../_shared/emailOutcome.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -109,7 +110,9 @@ serve(async (req) => {
       .limit(5);
 
     const rows = (data ?? [])
-      .map((p, i) => `<tr><td>${i + 1}</td><td>${p.full_name}</td><td>${p.elo_rating ?? 1200}</td></tr>`)
+      .map((p, i) =>
+        `<tr><td>${i + 1}</td><td>${escapeHtml(String(p.full_name ?? ""))}</td><td>${escapeHtml(String(p.elo_rating ?? 1200))}</td></tr>`
+      )
       .join("");
 
     return html(`<!DOCTYPE html>

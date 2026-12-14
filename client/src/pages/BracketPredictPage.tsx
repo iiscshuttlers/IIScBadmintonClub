@@ -338,7 +338,7 @@ export default function BracketPredictPage() {
                               {p1Pct > 0 && <div className="h-full rounded-full bg-primary/60" style={{ width: `${p1Pct}%` }} />}
                               {p2Pct > 0 && <div className="h-full rounded-full bg-info/60 ml-auto" style={{ width: `${p2Pct}%` }} />}
                             </div>
-                            <div className="flex justify-between text-[9px] font-bold text-muted-foreground">
+                            <div className="flex justify-between text-[10px] font-bold text-muted-foreground">
                               <span>{p1Pct}% picked</span>
                               <span>{p2Pct}% picked</span>
                             </div>

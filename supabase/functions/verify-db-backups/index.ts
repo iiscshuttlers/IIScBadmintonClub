@@ -1,5 +1,13 @@
+/**
+ * Database health check for the admin page (row counts, site_data keys and a
+ * canary write/read in admin_logs). Callers: a signed-in site admin, or the
+ * service role / cron secret (_shared/cronAuth.ts). Closed to everyone else
+ * even before CRON_SECRET is set: it never had a cron job.
+ */
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.10.0";
+import { authorizeScheduled, cronUnauthorized } from "../_shared/cronAuth.ts";
+import { formatIstStamp } from "../_shared/istTime.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,6 +18,10 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+
+  // Row counts and admin_logs writes are for admins and scheduled runs only.
+  const via = await authorizeScheduled(req, { name: "verify-db-backups", allowAdmin: true, allowUnconfigured: false });
+  if (!via) return cronUnauthorized(corsHeaders);
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
@@ -74,7 +86,8 @@ serve(async (req) => {
   const allOk = errors.length === 0;
   const payload = {
     ok: allOk,
-    checked_at: new Date().toISOString(),
+    // Shown as-is on the admin page: India time, not UTC.
+    checked_at: formatIstStamp(),
     results,
     errors: errors.length > 0 ? errors : undefined,
   };

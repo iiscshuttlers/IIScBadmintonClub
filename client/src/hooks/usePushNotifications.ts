@@ -1,10 +1,8 @@
 import { useEffect } from "react";
 import { PushNotifications, type Channel } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
-import * as Sentry from "@sentry/react";
+import { captureException, captureMessage } from "@/lib/monitoring";
 import { supabase } from "@/lib/supabase";
-import { getFirebaseMessaging } from "@/lib/firebase";
-import { getToken, onMessage } from "firebase/messaging";
 import {
   playSmashSound,
   playPointSound,
@@ -77,6 +75,11 @@ export async function enableWebPush(): Promise<boolean> {
       { scope: `${import.meta.env.BASE_URL}firebase-cloud-messaging-push-scope` }
     );
 
+    // Firebase is only needed here, so it loads on first use, not at startup.
+    const [{ getFirebaseMessaging }, { getToken, onMessage }] = await Promise.all([
+      import("@/lib/firebase"),
+      import("firebase/messaging"),
+    ]);
     const messaging = getFirebaseMessaging();
     if (!messaging) return false;
 
@@ -166,7 +169,11 @@ export function usePushNotifications(userId: string | undefined) {
         { id: "notify_smash",   name: "Match notifications",  description: "New matches logged against you",            importance: 4, visibility: 1, sound: "smash.wav" },
         { id: "notify_point",   name: "Match confirmations",  description: "When your match result is confirmed",        importance: 4, visibility: 1, sound: "point.wav" },
         { id: "notify_serve",   name: "Match requests",       description: "Pings and match requests from other players",importance: 4, visibility: 1, sound: "serve.wav" },
-        { id: "notify_whistle", name: "Announcements",        description: "Club announcements and live match alerts",   importance: 3, visibility: 1, sound: "whistle.wav" },
+        // High importance so call-to-court, schedule changes and match reminders pop up.
+        // A channel's importance can't be raised after it exists, hence a new id
+        // instead of changing notify_whistle (which stays for quieter news).
+        { id: "match_alerts",   name: "Match alerts",         description: "Called to court, schedule changes and match reminders", importance: 4, visibility: 1, sound: "whistle.wav" },
+        { id: "notify_whistle", name: "Announcements",        description: "Club announcements and news",   importance: 3, visibility: 1, sound: "whistle.wav" },
         { id: "notify_victory", name: "Achievements",         description: "ELO milestones, top-10, buddy requests",    importance: 3, visibility: 1, sound: "victory.wav" },
       ];
       for (const channel of channels) {
@@ -204,7 +211,7 @@ export function usePushNotifications(userId: string | undefined) {
                 const result = await res.json();
                 if (!res.ok) {
                   console.error("[Push] Edge function token save failed:", result);
-                  Sentry.captureMessage(`[Push] Edge function token save failed: ${JSON.stringify(result)}`, "error");
+                  captureMessage(`[Push] Edge function token save failed: ${JSON.stringify(result)}`, "error");
                 } else {
                   console.log("[Push] Token registered via edge function:", result);
                 }
@@ -213,17 +220,17 @@ export function usePushNotifications(userId: string | undefined) {
               }
             } catch (err) {
               console.error("[Push] Failed to register token:", err);
-              Sentry.captureException(err, { extra: { context: "EdgeFunction_RegisterPushToken" } });
+              captureException(err, { extra: { context: "EdgeFunction_RegisterPushToken" } });
             }
           } else {
             console.warn("[Push] Registration event fired but userId or token is missing. userId:", userId);
-            Sentry.captureMessage(`[Push] Registration event fired but userId or token is missing. userId: ${userId}`, "warning");
+            captureMessage(`[Push] Registration event fired but userId or token is missing. userId: ${userId}`, "warning");
           }
         }));
 
         listenerHandles.push(await PushNotifications.addListener("registrationError", (error) => {
           console.error("Error on registration: " + JSON.stringify(error));
-          Sentry.captureMessage(`Error on registration: ${JSON.stringify(error)}`, "error");
+          captureMessage(`Error on registration: ${JSON.stringify(error)}`, "error");
         }));
 
         listenerHandles.push(await PushNotifications.addListener(
@@ -263,7 +270,7 @@ export function usePushNotifications(userId: string | undefined) {
         await PushNotifications.register();
       } catch (err) {
         console.warn("Failed to register push notifications", err);
-        Sentry.captureException(err, { extra: { context: "PushNotifications.register" } });
+        captureException(err, { extra: { context: "PushNotifications.register" } });
       }
     };
 
@@ -282,21 +289,14 @@ export function usePushNotifications(userId: string | undefined) {
     };
   }, [userId]);
 
-  // ─── Web/PWA Browser Notification Permission ───
+  // ─── Web/PWA Browser Notifications ───
+  // Already allowed: refresh this browser's token. Not decided yet: ask only
+  // from a button at a helpful moment (AlertsNudge / lib/pushAlerts.ts). Browsers ignore or
+  // quietly block permission requests that don't come from a tap.
   useEffect(() => {
     if (Capacitor.isNativePlatform() || !userId) return;
     if (!("Notification" in window)) return;
-
-    // Request permission if not already decided
-    if (Notification.permission === "default") {
-      // Delay slightly so we don't annoy users on first page load
-      const timer = setTimeout(() => {
-        enableWebPush();
-      }, 5000);
-      return () => clearTimeout(timer);
-    } else if (Notification.permission === "granted") {
-      enableWebPush();
-    }
+    if (Notification.permission === "granted") void enableWebPush();
   }, [userId]);
 }
 
@@ -311,12 +311,7 @@ export function showWebNotification(
 ) {
   if (Capacitor.isNativePlatform()) return;
   if (!("Notification" in window)) return;
-  if (Notification.permission === "default") {
-    Notification.requestPermission().then((permission) => {
-      if (permission === "granted") showWebNotification(title, body, onClick);
-    });
-    return;
-  }
+  // Never ask here: a request without a tap is ignored by most browsers.
   if (Notification.permission !== "granted") return;
 
   try {

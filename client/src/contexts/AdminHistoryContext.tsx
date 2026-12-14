@@ -8,6 +8,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { formatDateTime } from "@/lib/dates";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { supabase } from "@/lib/supabase";
 
@@ -70,6 +71,9 @@ export function AdminHistoryProvider({
   const [recycleBinCount, setRecycleBinCount] = useState(0);
   const [reloadTrigger, setReloadTrigger] = useState(0);
   const busy = useRef(false);
+  // Changes made before this visit are listed (and revertable from the
+  // timeline) but never undone silently by Ctrl+Z or the Undo button.
+  const sessionStart = useRef(Date.now());
 
   /* ── load recent history on mount ─────────────────────────────── */
   useEffect(() => {
@@ -273,8 +277,19 @@ export function AdminHistoryProvider({
 
   const undo = useCallback(async () => {
     if (undoStack.length === 0 || busy.current) return;
-    await performUndo(undoStack[0], undoStack);
-  }, [undoStack, performUndo]);
+    const top = undoStack[0];
+    const made = top.created_at ? new Date(top.created_at).getTime() : Date.now();
+    if (made < sessionStart.current - 5_000) {
+      const ok = await confirm({
+        title: "Undo an older change?",
+        description: `"${top.label}" was made ${formatDateTime(top.created_at!)}, before you opened this page. Undoing it restores the whole record as it was then.`,
+        confirmLabel: "Undo it",
+        confirmVariant: "danger",
+      });
+      if (!ok) return;
+    }
+    await performUndo(top, undoStack);
+  }, [undoStack, performUndo, confirm]);
 
   const revertAction = useCallback(async (action: HistoryEntry) => {
     if (busy.current) return;
@@ -353,8 +368,10 @@ export function AdminHistoryProvider({
     const handler = (e: KeyboardEvent) => {
       const ctrl = e.ctrlKey || e.metaKey;
       if (!ctrl) return;
-      const tag = (e.target as HTMLElement).tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const el = e.target as HTMLElement;
+      const tag = el.tagName;
+      // Typing or picking anywhere keeps the browser's own undo.
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable) return;
       if (e.key === "z" && !e.shiftKey) {
         e.preventDefault();
         undo();

@@ -12,6 +12,7 @@ import {
 import { FlyerConfigBuilder } from './FlyerConfigBuilder';
 import { FileUploader } from './FileUploader';
 import { AutoPostsPanel } from './AutoPostsPanel';
+import { toDateInputValue, todayIST } from "@/lib/dates";
 
 export function AnnouncementEditor({
   data,
@@ -52,7 +53,7 @@ export function AnnouncementEditor({
     onChange([
       {
         title: "",
-        date: new Date().toISOString().slice(0, 10),
+        date: todayIST(),
         category: "general",
         priority: "medium",
         content: "",
@@ -121,7 +122,7 @@ export function AnnouncementEditor({
               <label className={labelCls}>Publish Date</label>
               <input
                 type="date"
-                value={a.date || ""}
+                value={toDateInputValue(a.date)}
                 onChange={(e) => update(i, "date", e.target.value)}
                 className={inputCls}
               />
@@ -165,7 +166,7 @@ export function AnnouncementEditor({
               <label className={labelCls}>Event Start Date</label>
               <input
                 type="date"
-                value={a.startDate || ""}
+                value={toDateInputValue(a.startDate)}
                 onChange={(e) => update(i, "startDate", e.target.value)}
                 className={inputCls}
               />
@@ -174,7 +175,7 @@ export function AnnouncementEditor({
               <label className={labelCls}>Event End Date</label>
               <input
                 type="date"
-                value={a.endDate || ""}
+                value={toDateInputValue(a.endDate)}
                 onChange={(e) => update(i, "endDate", e.target.value)}
                 className={inputCls}
               />

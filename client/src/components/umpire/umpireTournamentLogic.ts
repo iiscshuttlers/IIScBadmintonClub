@@ -6,6 +6,7 @@
 import type { TournamentMatchForUmpire } from "./UmpireTournamentTab";
 import { checkMatchScore, gamesToWin, type MatchRules } from "@/lib/badmintonScore";
 import { isByeLabel } from "@/lib/umpire/umpireStateLogic";
+import { courtKey } from "@/lib/matchView";
 
 /** Where the umpire is in the format → category → match drill-down. */
 export interface UmpireNav {
@@ -101,10 +102,22 @@ export function hasByeSide(m: LabelledMatch): boolean {
   return isByeLabel(m.team1_label) || isByeLabel(m.team2_label);
 }
 
-/** Courts used by real (non-bye) matches, in natural order (C2 before C10). */
+/**
+ * Courts used by real (non-bye) matches, as court keys ("1", not "C1" or
+ * "Court 1": the same court is stored all three ways), in natural order
+ * (2 before 10). Placeholders like "Court"/"TBD" are left out.
+ */
 export function queueCourts(matches: TournamentMatchForUmpire[]): string[] {
-  return [...new Set(matches.filter(m => m.court_number && !hasByeSide(m)).map(m => m.court_number!))]
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const keys = matches
+    .filter(m => !hasByeSide(m))
+    .map(m => courtKey(m.court_number))
+    .filter((k): k is string => !!k);
+  return [...new Set(keys)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+/** Short pill label for a court key: "C1" for numbered courts, else the name. */
+export function courtPillLabel(key: string): string {
+  return /^\d+$/.test(key) ? `C${key}` : key;
 }
 
 export type UpcomingStatusFilter = "ALL" | "upcoming" | "live" | "completed";
@@ -133,27 +146,33 @@ function inUpcomingList(m: TournamentMatchForUmpire, filters: UpcomingFilters): 
     if (!hit) return false;
   }
   if (filters.format !== "ALL" && m.category !== filters.format) return false;
-  if (filters.court !== "ALL" && m.court_number !== filters.court) return false;
+  if (filters.court !== "ALL" && courtKey(m.court_number) !== filters.court) return false;
   return true;
 }
 
 /**
  * The umpire's match list: byes dropped, status, search, format and court
  * filters applied, ordered still-to-play (scheduled and pending) → live →
- * done, by time when both have one, else round and match number.
+ * done, by time when both have one, else round and match number. Matches
+ * assigned to `mineFor` (umpired_by) come first among those not yet done.
  */
 export function filterUpcomingMatches(
   allMatches: TournamentMatchForUmpire[],
   filters: UpcomingFilters,
+  mineFor?: string | null,
 ): TournamentMatchForUmpire[] {
   const order = { upcoming: 0, live: 1, completed: 2 } as const;
   const priority = (s: string) => {
     const band = statusBand(s);
     return band ? order[band] : 3;
   };
+  const mine = (m: TournamentMatchForUmpire) =>
+    !!mineFor && m.umpired_by === mineFor && statusBand(m.status) !== "completed" ? 0 : 1;
   return allMatches
     .filter(m => inUpcomingList(m, filters))
     .sort((a, b) => {
+      const mDiff = mine(a) - mine(b);
+      if (mDiff !== 0) return mDiff;
       const pDiff = priority(a.status) - priority(b.status);
       if (pDiff !== 0) return pDiff;
       if (a.scheduled_at && b.scheduled_at) return new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime();

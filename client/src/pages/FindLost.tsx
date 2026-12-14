@@ -32,6 +32,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatDateTime } from "@/lib/dates";
 
 type PostType = "lost" | "found";
 
@@ -246,21 +247,20 @@ export default function FindLost() {
         image_urls: form.images.length > 0 ? form.images : null,
       };
 
+      let createdId: string | null = null;
       if (editingId) {
         await hubService.updateFindLostPost(editingId, { ...payload, updated_at: new Date().toISOString() });
       } else {
-        await hubService.createFindLostPost({ ...payload, author_id: profile.id });
+        const created = await hubService.createFindLostPost({ ...payload, author_id: profile.id });
+        createdId = created?.id ?? null;
       }
-      
+
       toast.success(editingId ? "Post updated!" : "Post published!");
 
-      if (!editingId) {
-        void hubService.notifyFindLost({
-          type: form.type,
-          title: form.title.trim(),
-          author_name: profile.full_name || "A user",
-          author_id: profile.id,
-        }).catch((err) => console.error("Failed to broadcast Find & Lost notification:", err));
+      if (createdId) {
+        // The server reads the title, type and author from the post itself.
+        void hubService.notifyFindLost(createdId)
+          .catch((err) => console.error("Failed to broadcast Find & Lost notification:", err));
       }
 
       clearDraft();
@@ -683,9 +683,9 @@ export default function FindLost() {
                         )}
                         <span className="flex items-center gap-1 whitespace-nowrap">
                           <Clock className="w-3.5 h-3.5" />
-                          {new Date(post.created_at).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                          {formatDateTime(post.created_at)}
                           {post.updated_at && (
-                            <span className="italic ml-1" title={new Date(post.updated_at).toLocaleString()}>
+                            <span className="italic ml-1" title={`Edited ${formatDateTime(post.updated_at)}`}>
                               (edited)
                             </span>
                           )}
@@ -713,7 +713,7 @@ export default function FindLost() {
                           {post.claimed_by_name && (
                             <div className="flex flex-col gap-1 items-end">
                               <span
-                                title={post.claimed_at ? `${post.type === 'lost' ? 'Found' : 'Claimed'} on ${new Date(post.claimed_at).toLocaleString()}` : `${post.type === 'lost' ? 'Found' : 'Claimed'} by ${post.claimed_by_name}`}
+                                title={post.claimed_at ? `${post.type === 'lost' ? 'Found' : 'Claimed'} on ${formatDateTime(post.claimed_at)}` : `${post.type === 'lost' ? 'Found' : 'Claimed'} by ${post.claimed_by_name}`}
                                 className="flex flex-col px-3 py-1.5 rounded-xl bg-info/15 text-info cursor-default max-w-[12rem] text-right"
                               >
                                 <span className="flex items-center justify-end gap-1.5 text-xs font-bold">
@@ -722,7 +722,7 @@ export default function FindLost() {
                                 </span>
                                 {post.claimed_at && (
                                   <span className="text-[10px] font-medium opacity-80 mt-0.5">
-                                    {new Date(post.claimed_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                                    {formatDateTime(post.claimed_at, { year: "auto" })}
                                   </span>
                                 )}
                                 {post.claim_message && (

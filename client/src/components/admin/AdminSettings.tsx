@@ -1,56 +1,68 @@
-import { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { adminService } from "@/services/adminService";
 import { toast } from "sonner";
-import { Save, Loader2, Settings, Zap, WrenchIcon, Bell, AlertTriangle, Power, Smartphone, Download, ExternalLink } from "lucide-react";
+import { Save, Loader2, Bell, AlertTriangle, Power, Smartphone, Download, ToggleRight, ArrowRight } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useLocation } from "wouter";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { InfoModal } from "@/components/InfoModal";
 import { AdminLoading } from "./AdminPanel";
 import { themeColorFor } from "@/lib/themeColors";
+import { fileDateStamp } from "@/lib/dates";
 
 const cardCls = "bg-card rounded-2xl border border-border p-5 shadow-sm";
 const inputCls = "w-full px-3 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm outline-none focus:ring-2 focus:ring-primary transition";
 const labelCls = "block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5";
 
+/**
+ * The club_settings keys Settings owns. Feature on/off switches
+ * (showTournamentStandings, showPlayerDirectory, matchAnnouncementPush) are in
+ * System → Feature flags; about/stats belong to Content → Club page.
+ */
 interface ClubSettings {
   maintenanceMode: boolean;
   maintenanceMessage: string;
-  matchAnnouncementPush: boolean;
-  challengeExpiryHours: number;
-  confirmationNudgeHours: number;
-  maxMatchesPerDay: number;
-  showTournamentStandings: boolean;
-  showPlayerDirectory: boolean;
 }
 
+// Challenge expiry, confirmation nudge and max matches a day were removed on
+// 14 Dec 2026: friendly matches were dropped on 18 Nov and nothing read them.
+// Stored values are left alone (saves only write keys that changed).
 const DEFAULTS: ClubSettings = {
   maintenanceMode: false,
   maintenanceMessage: "Site is under maintenance. Please check back shortly.",
-  matchAnnouncementPush: true,
-  challengeExpiryHours: 48,
-  confirmationNudgeHours: 12,
-  maxMatchesPerDay: 10,
-  showTournamentStandings: false,
-  showPlayerDirectory: false,
 };
+const OWNED_KEYS = Object.keys(DEFAULTS) as (keyof ClubSettings)[];
+
+/** Open another admin panel by hash (same page). */
+function openPanel(hash: string) {
+  window.history.pushState(null, "", `${window.location.pathname}#${hash}`);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
 
 export function AdminSettings() {
   const { session } = useAuth();
-  const [, setLocation] = useLocation();
   const { confirm } = useConfirm();
   const [settings, setSettings] = useState<ClubSettings>(DEFAULTS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  // A failed load shows defaults; saving them would overwrite the real
+  // settings (maintenance mode included), so Save is blocked until a retry works.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadedRef = React.useRef<ClubSettings>(DEFAULTS);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const val = await adminService.getClubSettings();
-      if (val) setSettings({ ...DEFAULTS, ...(val as Partial<ClubSettings>) });
+      const next = { ...DEFAULTS };
+      if (val) {
+        for (const k of OWNED_KEYS) if (k in val) (next as Record<string, unknown>)[k] = val[k];
+      }
+      loadedRef.current = next;
+      setSettings(next);
+      setLoadFailed(false);
     } catch {
-      /* intentional — fallback to DEFAULTS if settings not yet seeded */
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -112,7 +124,7 @@ export function AdminSettings() {
       const data = await adminService.exportTable(tableName);
       if (!data || data.length === 0) throw new Error(`No ${label.toLowerCase()} found`);
 
-      const timestamp = new Date().toISOString().split("T")[0];
+      const timestamp = fileDateStamp();
       const filename = `iisbc_${tableName}_backup_${timestamp}`;
 
       if (format === 'json') {
@@ -221,9 +233,22 @@ export function AdminSettings() {
   };
 
   const save = async () => {
+    if (loadFailed) {
+      toast.error("Settings didn't load, so nothing was saved. Retry loading first.");
+      return;
+    }
     setSaving(true);
     try {
-      await adminService.saveClubSettings(settings as any, session?.user?.email || "admin");
+      // Write only the keys changed here over what is stored now, so values
+      // changed in another panel (or by another admin) since this one loaded
+      // aren't reverted.
+      const changed: Partial<ClubSettings> = {};
+      for (const k of OWNED_KEYS) {
+        if (settings[k] !== loadedRef.current[k]) (changed as Record<string, unknown>)[k] = settings[k];
+      }
+      const fresh = (await adminService.getClubSettings()) ?? {};
+      await adminService.saveClubSettings({ ...fresh, ...changed }, session?.user?.email || "admin");
+      loadedRef.current = { ...loadedRef.current, ...changed };
       toast.success("Settings saved");
       setDirty(false);
     } catch (err: any) {
@@ -236,6 +261,17 @@ export function AdminSettings() {
 
 
   if (loading) return <AdminLoading label="Loading settings…" />;
+  if (loadFailed) {
+    return (
+      <div className="rounded-2xl border border-danger/30 bg-danger/10 p-4 text-sm">
+        <p className="font-black text-danger">Settings didn't load</p>
+        <p className="mt-1 text-muted-foreground">Nothing is shown (or saved) until they do, so the real values can't be overwritten.</p>
+        <button type="button" onClick={() => void load()} className="mt-3 min-h-[40px] rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -258,10 +294,16 @@ export function AdminSettings() {
             <p className="text-xs text-muted-foreground mt-0.5">Shows a maintenance banner and optionally blocks match logging</p>
           </div>
           <button
+            type="button"
+            role="switch"
+            aria-checked={settings.maintenanceMode}
+            aria-label="Maintenance mode"
             onClick={() => update("maintenanceMode", !settings.maintenanceMode)}
-            className={`relative w-12 h-6 shrink-0 rounded-full transition-colors ${settings.maintenanceMode ? "bg-danger" : "bg-muted"}`}
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <div className={`absolute top-0.5 w-5 h-5 bg-background rounded-full shadow transition-all ${settings.maintenanceMode ? "left-6" : "left-0.5"}`} />
+            <span className={`relative block w-12 h-6 rounded-full transition-colors ${settings.maintenanceMode ? "bg-danger" : "bg-muted-strong"}`}>
+              <span className={`absolute top-0.5 w-5 h-5 bg-background rounded-full shadow transition-all ${settings.maintenanceMode ? "left-6" : "left-0.5"}`} />
+            </span>
           </button>
         </div>
         {settings.maintenanceMode && (
@@ -285,102 +327,22 @@ export function AdminSettings() {
       </div>
 
 
-      {/* Public pages (club settings, not the feature-flag catalog under Features) */}
-      <div className={cardCls}>
-        <div className="flex items-center gap-2 mb-4">
-          <Zap className="w-5 h-5 text-warning" />
-          <h3 className="font-black text-foreground">Public pages</h3>
+      {/* Feature on/off switches moved to System → Feature flags */}
+      <div className={`${cardCls} flex flex-col gap-3 sm:flex-row sm:items-center`}>
+        <ToggleRight className="hidden h-5 w-5 shrink-0 text-primary sm:block" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-black text-foreground">Feature switches</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            The standings page, the player directory and other on/off switches are in System → Feature flags.
+          </p>
         </div>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 p-4 bg-muted/50 rounded-xl border border-border">
-            <div>
-              <p className="font-bold text-foreground text-sm">Show Tournament Standings</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Allow players to see the /standings page. (Admins can always see it)</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <button 
-                onClick={() => setLocation("/standings")}
-                className="text-xs font-bold text-info hover:text-info/80 transition flex items-center gap-1 shrink-0"
-              >
-                View <ExternalLink className="w-3 h-3" />
-              </button>
-              <button
-                onClick={() => update("showTournamentStandings", !settings.showTournamentStandings)}
-                className={`relative w-12 h-6 shrink-0 rounded-full transition-colors ${settings.showTournamentStandings ? "bg-success" : "bg-muted"}`}
-              >
-                <div className={`absolute top-0.5 w-5 h-5 bg-background rounded-full shadow transition-all ${settings.showTournamentStandings ? "left-6" : "left-0.5"}`} />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 p-4 bg-muted/50 rounded-xl border border-border">
-            <div>
-              <p className="font-bold text-foreground text-sm">Show Player Directory</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Show the searchable player directory on the Players page to all users. (Admins can always see it)</p>
-            </div>
-            <button
-              onClick={() => update("showPlayerDirectory", !settings.showPlayerDirectory)}
-              className={`relative w-12 h-6 shrink-0 rounded-full transition-colors ${settings.showPlayerDirectory ? "bg-success" : "bg-muted"}`}
-            >
-              <div className={`absolute top-0.5 w-5 h-5 bg-background rounded-full shadow transition-all ${settings.showPlayerDirectory ? "left-6" : "left-0.5"}`} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Notification Settings */}
-      <div className={cardCls}>
-        <div className="flex items-center gap-2 mb-4">
-          <Bell className="w-5 h-5 text-info" />
-          <h3 className="font-black text-foreground">Automation & Notifications</h3>
-        </div>
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 p-4 bg-muted/50 rounded-xl border border-border">
-            <div>
-              <p className="font-bold text-foreground text-sm">Push on Announcements</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Send a push notification when a new announcement is published</p>
-            </div>
-            <button
-              onClick={() => update("matchAnnouncementPush", !settings.matchAnnouncementPush)}
-              className={`relative w-12 h-6 shrink-0 rounded-full transition-colors ${settings.matchAnnouncementPush ? "bg-success" : "bg-muted"}`}
-            >
-              <div className={`absolute top-0.5 w-5 h-5 bg-background rounded-full shadow transition-all ${settings.matchAnnouncementPush ? "left-6" : "left-0.5"}`} />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className={labelCls}>Challenge Expiry (hours)</label>
-              <input
-                type="number" min={12} max={168} step={12}
-                value={settings.challengeExpiryHours}
-                onChange={(e) => update("challengeExpiryHours", Number(e.target.value))}
-                className={inputCls}
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">Auto-expire unanswered challenges after N hours</p>
-            </div>
-            <div>
-              <label className={labelCls}>Confirmation Nudge (hours)</label>
-              <input
-                type="number" min={6} max={72} step={6}
-                value={settings.confirmationNudgeHours}
-                onChange={(e) => update("confirmationNudgeHours", Number(e.target.value))}
-                className={inputCls}
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">Remind opponent to confirm match after N hours</p>
-            </div>
-            <div>
-              <label className={labelCls}>Max Matches per Day per Player</label>
-              <input
-                type="number" min={1} max={20} step={1}
-                value={settings.maxMatchesPerDay}
-                onChange={(e) => update("maxMatchesPerDay", Number(e.target.value))}
-                className={inputCls}
-              />
-              <p className="text-[10px] text-muted-foreground mt-1">Rate-limit: prevents ELO farming</p>
-            </div>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => openPanel("feature_flags")}
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border px-4 text-sm font-bold text-foreground transition hover:bg-muted"
+        >
+          Open Feature flags <ArrowRight className="h-4 w-4" aria-hidden />
+        </button>
       </div>
 
       {/* App Updates */}

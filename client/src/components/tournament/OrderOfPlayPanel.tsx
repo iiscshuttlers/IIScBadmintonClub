@@ -3,7 +3,7 @@ import { teamService } from "@/services/teamService";
 import { toast } from "sonner";
 import { ThemeScope } from "@/components/tournament/ThemeScope";
 import type { TournamentThemeInput } from "@/lib/tournamentTheme";
-import { toLocalDateTimeInput, localDateTimeInputToIso } from "@/lib/umpire/schedule";
+import { formatTime, fromDateTimeInputValue, toDateTimeInputValue } from "@/lib/dates";
 import { findRestConflicts, playerSideLabel } from "@/lib/restConflicts";
 import {
   findCourtConflicts,
@@ -94,8 +94,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
   // "Fill courts": drafted court/time per match, saved together.
   const [fillCourts, setFillCourts] = useState("");
   const [fillStart, setFillStart] = useState(() => {
-    const d = new Date(Math.ceil(Date.now() / (5 * 60_000)) * 5 * 60_000);
-    return toLocalDateTimeInput(d.toISOString());
+    return toDateTimeInputValue(Math.ceil(Date.now() / (5 * 60_000)) * 5 * 60_000);
   });
   const [draftIds, setDraftIds] = useState<string[]>([]);
   const [savingDrafts, setSavingDrafts] = useState(false);
@@ -180,7 +179,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
   };
 
   const editFor = (m: MatchRow) =>
-    edits[m.id] ?? { court: m.court_number ?? "", time: toLocalDateTimeInput(m.scheduled_at) };
+    edits[m.id] ?? { court: m.court_number ?? "", time: toDateTimeInputValue(m.scheduled_at) };
 
   const setEdit = (id: string, patch: Partial<{ court: string; time: string }>) =>
     setEdits((prev) => ({ ...prev, [id]: { ...editFor(matches.find((m) => m.id === id)!), ...prev[id], ...patch } }));
@@ -188,7 +187,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
   const dirty = (m: MatchRow) => {
     const e = edits[m.id];
     if (!e) return false;
-    const iso = localDateTimeInputToIso(e.time);
+    const iso = fromDateTimeInputValue(e.time);
     return (e.court.trim() || null) !== (m.court_number ?? null) || iso !== (m.scheduled_at ?? null);
   };
 
@@ -227,7 +226,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
 
   const save = async (m: MatchRow) => {
     const e = editFor(m);
-    const iso = localDateTimeInputToIso(e.time);
+    const iso = fromDateTimeInputValue(e.time);
     setSavingId(m.id);
 
     const proposedCourt = e.court.trim();
@@ -377,7 +376,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
   const courtsField = fillCourts || allCourts.join(", ");
 
   const draftFill = () => {
-    const start = localDateTimeInputToIso(fillStart);
+    const start = fromDateTimeInputValue(fillStart);
     if (!start) return toast.error("Pick a start time first");
     const courts = courtsField.split(/[,\s]+/).filter(Boolean);
     const plan = planCourtFill(
@@ -388,7 +387,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
     if (!plan.length) return toast.info("No ready matches to place");
     setEdits((prev) => {
       const next = { ...prev };
-      for (const d of plan) next[d.matchId] = { court: d.court, time: toLocalDateTimeInput(d.start.toISOString()) };
+      for (const d of plan) next[d.matchId] = { court: d.court, time: toDateTimeInputValue(d.start.toISOString()) };
       return next;
     });
     setDraftIds(plan.map((d) => d.matchId));
@@ -405,7 +404,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
       if (!m || !e) continue;
       const res = await updateTournamentMatchResult(id, {
         court_number: e.court.trim() || null,
-        scheduled_at: localDateTimeInputToIso(e.time),
+        scheduled_at: fromDateTimeInputValue(e.time),
         status: "scheduled",
         reminder_sent: false,
       } as any);
@@ -427,7 +426,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
       .filter((m) => !m.is_tie)
       .map((m) => {
         const e = edits[m.id];
-        return e ? { ...m, scheduled_at: localDateTimeInputToIso(e.time) } : m;
+        return e ? { ...m, scheduled_at: fromDateTimeInputValue(e.time) } : m;
       });
     return findRestConflicts(effective, {
       minRestMinutes: tournamentPolicy.min_rest_minutes,
@@ -444,7 +443,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
         return e ? {
           ...m,
           court_number: e.court.trim() || null,
-          scheduled_at: localDateTimeInputToIso(e.time),
+          scheduled_at: fromDateTimeInputValue(e.time),
         } : m;
       });
     return findCourtConflicts(effective, {
@@ -581,7 +580,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
             return ed ? {
               ...item,
               court_number: ed.court.trim() || null,
-              scheduled_at: localDateTimeInputToIso(ed.time),
+              scheduled_at: fromDateTimeInputValue(ed.time),
             } : item;
           });
 
@@ -589,7 +588,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
             {
               id: m.id,
               court_number: e.court.trim() || m.court_number,
-              scheduled_at: localDateTimeInputToIso(e.time) || m.scheduled_at,
+              scheduled_at: fromDateTimeInputValue(e.time) || m.scheduled_at,
               status: m.status,
             },
             usableMatches,
@@ -612,7 +611,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
                   onClick={() => {
                     setEdit(m.id, {
                       court: s.court,
-                      time: toLocalDateTimeInput(s.scheduledAt || s.scheduled_at),
+                      time: toDateTimeInputValue(s.scheduledAt || s.scheduled_at),
                     });
                     toast.info(`Selected suggested slot: ${s.label}`);
                   }}
@@ -664,7 +663,7 @@ export function OrderOfPlayPanel({ tournament }: { tournament: OrderOfPlayProps 
         ) : (
           <div className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" /> Court {m.court_number}</span>
-            <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" /> {new Date(m.scheduled_at!).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
+            <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" /> {formatTime(m.scheduled_at)}</span>
           </div>
         )}
       </div>

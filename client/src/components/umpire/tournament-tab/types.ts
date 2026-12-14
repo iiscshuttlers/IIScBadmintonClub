@@ -1,0 +1,30 @@
+export interface TournamentMatchForUmpire {
+  id: string;
+  tournament_id: string;
+  tournament_name: string;
+  category: string;
+  match_code: string;
+  round_name: string;
+  round?: number;
+  match_number?: number;
+  player1_id: string | null;
+  player3_id: string | null;
+  team1_label: string | null;
+  player2_id: string | null;
+  player4_id: string | null;
+  team2_label: string | null;
+  court_number: string | null;
+  scheduled_at: string | null;
+  status: string;
+  locked: boolean;
+  points_to_win: number;
+  best_of_sets: number;
+  golden_point: number;
+  tie_id?: string | null;
+  reminder_sent?: boolean | null;
+  winner_side?: number | null;
+  score?: string | null;
+  umpired_by?: string | null;
+  result_revision?: number;
+  result_operation_id?: string | null;
+}

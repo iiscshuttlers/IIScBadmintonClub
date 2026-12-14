@@ -33,6 +33,7 @@ import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { ScheduleView } from "@/pages/ScheduleView";
 import { friendlySlotLabel } from "@/lib/slotLabel";
+import { addDays, currentYearIST, formatDate, formatDateRange, formatMonth, formatTime, formatWeekday, istDayKey, istParts, todayIST, toTimestamp } from "@/lib/dates";
 
 interface CalendarEvent {
   date: string;
@@ -119,6 +120,28 @@ function getHolidayColor(title: string) {
   return HOLIDAY_COLORS[getHolidayColorIndex(title)];
 }
 
+/**
+ * react-day-picker lays its grid out in device-local days, so an IST day is
+ * handed to it as that calendar date at local midnight and read back with the
+ * local getters. The calendar then shows IST days whatever the device's zone.
+ */
+function pickerDate(day: string | null | undefined): Date | undefined {
+  const key = istDayKey(day);
+  if (!key) return undefined;
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function pickerDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+const pickerDates = (days: (string | null | undefined)[]): Date[] =>
+  days.map(pickerDate).filter((d): d is Date => !!d);
+
+/** Calendar entries carry IST "YYYY-MM-DD" days so plain string comparisons work. */
+const dayOf = (value: string | undefined): string | undefined => (value ? istDayKey(value) ?? value : undefined);
+
 function dateFilterHasMatches(tData: any, date: string) {
   if (!tData || !tData.matches) return false;
   const allM = Object.entries(tData.matches).flatMap(
@@ -131,11 +154,12 @@ function dateFilterHasMatches(tData: any, date: string) {
     try {
       // If it's already YYYY-MM-DD and matches exactly
       if (m.Date === date) return true;
-      // Otherwise try parsing it
+      // ISO dates and timestamps: their IST day.
+      if (/^\d{4}-\d{2}-\d{2}/.test(m.Date)) return istDayKey(m.Date) === date;
+      // Legacy free-text dates ("12/05/2026") parse as a local wall date; read them back the same way.
       const d = new Date(m.Date);
       if (isNaN(d.getTime())) return false;
-      const normalized = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      return normalized === date;
+      return pickerDay(d) === date;
     } catch {
       return false;
     }
@@ -144,8 +168,8 @@ function dateFilterHasMatches(tData: any, date: string) {
 
 export default function ScheduleCalendar() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
-    new Date(),
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(() =>
+    pickerDate(todayIST()),
   );
   const [loading, setLoading] = useState(true);
   const [tournamentData, setTournamentData] = useState<Record<string, unknown> | null>(null);
@@ -164,11 +188,16 @@ export default function ScheduleCalendar() {
           fetchTournamentConfig().catch(() => null),
         ]);
 
-        const merged: CalendarEvent[] = [...(eventsData || [])];
+        const merged: CalendarEvent[] = (eventsData || []).map((e) => ({
+          ...e,
+          date: dayOf(e.date) ?? e.date,
+          endDate: dayOf(e.endDate),
+          registrationDeadline: dayOf(e.registrationDeadline),
+        }));
         if (holidaysData) {
           holidaysData.forEach((h) => {
             merged.push({
-              date: h.date,
+              date: dayOf(h.date) ?? h.date,
               title: h.name,
               type: "holiday",
               location: "Gymkhana",
@@ -180,8 +209,8 @@ export default function ScheduleCalendar() {
           dbTournaments.forEach((t: any) => {
             if (t.startDate && t.status !== "draft") {
               merged.push({
-                date: t.startDate,
-                endDate: t.endDate || t.startDate,
+                date: dayOf(t.startDate) ?? t.startDate,
+                endDate: dayOf(t.endDate || t.startDate),
                 title: t.name,
                 type: "event",
                 location: t.venue || "Gymkhana",
@@ -194,9 +223,9 @@ export default function ScheduleCalendar() {
         if (scheduledMatches && scheduledMatches.length > 0) {
           scheduledMatches.forEach((m: any) => {
             if (!m.scheduled_at) return;
-            const localDate = new Date(m.scheduled_at);
-            const matchDate = `${localDate.getFullYear()}-${String(localDate.getMonth() + 1).padStart(2, "0")}-${String(localDate.getDate()).padStart(2, "0")}`;
-            const timeStr = localDate.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+            const matchDate = istDayKey(m.scheduled_at);
+            if (!matchDate) return;
+            const timeStr = formatTime(m.scheduled_at);
             const title = `${m.category} • ${m.match_code} (${friendlySlotLabel(m.team1_label || 'TBD')} vs ${friendlySlotLabel(m.team2_label || 'TBD')})`;
             
             merged.push({
@@ -220,10 +249,9 @@ export default function ScheduleCalendar() {
     loadEvents();
   }, []);
 
-  // Normalise selected date to YYYY-MM-DD for comparison (using local time to avoid UTC shift bugs)
-  const selectedDateStr = selectedDate
-    ? `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`
-    : undefined;
+  // The picked calendar cell as an IST YYYY-MM-DD day.
+  const selectedDateStr = selectedDate ? pickerDay(selectedDate) : undefined;
+  const today = todayIST();
 
   const selectedEvents = events.filter((e) => {
     if (!selectedDateStr) return false;
@@ -233,36 +261,32 @@ export default function ScheduleCalendar() {
     if (e.registrationDeadline === selectedDateStr) return true;
     return false;
   });
+  // Upcoming until the end of its last IST day.
+  const byDate = (a: CalendarEvent, b: CalendarEvent) => (toTimestamp(a.date) || 0) - (toTimestamp(b.date) || 0);
   const upcomingEvents = events
-    .filter((e) => {
-      const end = e.endDate ? new Date(e.endDate) : new Date(e.date);
-      end.setHours(23, 59, 59, 999);
-      return end >= new Date();
-    })
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    .filter((e) => (e.endDate || e.date) >= today)
+    .sort(byDate);
 
   const eventStartDates: Date[] = [];
   const eventOngoingDates: Date[] = [];
   events.forEach((e) => {
     if (e.type === "holiday") return;
-    const start = new Date(e.date);
+    const start = pickerDate(e.date);
+    if (!start) return;
     eventStartDates.push(start);
     if (e.endDate) {
-      const end = new Date(e.endDate);
-      let curr = new Date(start);
-      curr.setDate(curr.getDate() + 1);
-      while (curr <= end) {
-        eventOngoingDates.push(new Date(curr));
-        curr.setDate(curr.getDate() + 1);
+      // Every IST day after the start up to the end (capped against bad data).
+      let day = addDays(e.date, 1);
+      for (let i = 0; day && day <= e.endDate && i < 400; i++, day = addDays(day, 1)) {
+        const cell = pickerDate(day);
+        if (cell) eventOngoingDates.push(cell);
       }
     }
   });
 
-  const deadlineDates = events
-    .filter((e) => e.registrationDeadline)
-    .map((e) => new Date(e.registrationDeadline as string));
+  const deadlineDates = pickerDates(events.map((e) => e.registrationDeadline));
 
-  const holidayEvents = events.filter(e => e.type === "holiday").sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  const holidayEvents = events.filter(e => e.type === "holiday").sort(byDate);
 
   return (
     <section className="font-sans pb-32 lg:pb-12">
@@ -275,7 +299,7 @@ export default function ScheduleCalendar() {
         </div>
         <div className="flex flex-col gap-6">
           {/* Top Row: Calendar & Holidays */}
-          <div className="grid lg:grid-cols-[1fr_1.5fr] gap-6 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.5fr] gap-6 items-stretch">
             {/* Left: Interactive Calendar */}
             <motion.div
               initial={{ opacity: 0, x: -20 }}
@@ -288,6 +312,7 @@ export default function ScheduleCalendar() {
                 mode="single"
                 selected={selectedDate}
                 onSelect={setSelectedDate}
+                today={pickerDate(today)}
                 className="w-full max-w-sm mx-auto flex justify-center p-1 [&_.rdp-day]:!aspect-auto [&_.rdp-day]:h-8 sm:[&_.rdp-day]:h-9 [&_.rdp-week]:mt-0 [&_.rdp-month]:gap-1"
                 modifiers={{
                   hasEventStart: eventStartDates,
@@ -298,41 +323,45 @@ export default function ScheduleCalendar() {
                         e.type === "holiday" &&
                         getHolidayColorIndex(e.title) === 0,
                     )
-                    .map((e) => new Date(e.date)),
+                    .map((e) => pickerDate(e.date))
+                    .filter((d): d is Date => !!d),
                   hasHoliday_1: events
                     .filter(
                       (e) =>
                         e.type === "holiday" &&
                         getHolidayColorIndex(e.title) === 1,
                     )
-                    .map((e) => new Date(e.date)),
+                    .map((e) => pickerDate(e.date))
+                    .filter((d): d is Date => !!d),
                   hasHoliday_2: events
                     .filter(
                       (e) =>
                         e.type === "holiday" &&
                         getHolidayColorIndex(e.title) === 2,
                     )
-                    .map((e) => new Date(e.date)),
+                    .map((e) => pickerDate(e.date))
+                    .filter((d): d is Date => !!d),
                   hasHoliday_3: events
                     .filter(
                       (e) =>
                         e.type === "holiday" &&
                         getHolidayColorIndex(e.title) === 3,
                     )
-                    .map((e) => new Date(e.date)),
+                    .map((e) => pickerDate(e.date))
+                    .filter((d): d is Date => !!d),
                   hasHoliday_4: events
                     .filter(
                       (e) =>
                         e.type === "holiday" &&
                         getHolidayColorIndex(e.title) === 4,
                     )
-                    .map((e) => new Date(e.date)),
+                    .map((e) => pickerDate(e.date))
+                    .filter((d): d is Date => !!d),
                   hasDeadline: deadlineDates,
                 }}
                 components={{
                   DayButton: (props) => {
-                    const d = props.day.date;
-                    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                    const dateStr = pickerDay(props.day.date);
                     const dayEvents = events.filter((e) => {
                       if (e.date === dateStr) return true;
                       if (
@@ -471,20 +500,20 @@ export default function ScheduleCalendar() {
                   className="w-full py-2 px-4 border-b border-border flex items-center justify-between bg-danger/10 shrink-0 cursor-pointer hover:bg-danger/15 transition-colors"
                 >
                   <h3 className="font-bold text-xs text-danger flex items-center gap-1.5">
-                    <CalendarDays className="w-3.5 h-3.5" /> Gymkhana Holidays {new Date().getFullYear()}
+                    <CalendarDays className="w-3.5 h-3.5" /> Gymkhana Holidays {currentYearIST()}
                   </h3>
                   {showHolidays ? <ChevronUp className="w-4 h-4 text-danger" /> : <ChevronDown className="w-4 h-4 text-danger" />}
                 </button>
                 {showHolidays && (
                   <div className="p-2 flex flex-wrap gap-1.5 overflow-y-auto">
                   {holidayEvents.slice(0, 12).map((h, idx) => {
-                    const d = new Date(h.date);
-                    const isPast = d.getTime() < new Date().getTime() - 86400000;
+                    // Past once its whole IST day is over.
+                    const isPast = h.date < today;
                     const hc = getHolidayColor(h.title);
                     return (
                       <div key={idx} className={`flex-auto min-w-[200px] flex items-center justify-between py-1 px-2.5 rounded-md border ${isPast ? 'opacity-60 grayscale' : ''} ${hc.bg} ${hc.border}`}>
                         <span className={`font-bold text-[11px] truncate mr-2 ${hc.textDark}`}>{h.title}</span>
-                        <span className={`text-[10px] font-semibold whitespace-nowrap ${hc.text}`}>{d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+                        <span className={`text-[10px] font-semibold whitespace-nowrap ${hc.text}`}>{formatDate(h.date, { weekday: "short", year: "never" })}</span>
                       </div>
                     );
                   })}
@@ -525,7 +554,6 @@ export default function ScheduleCalendar() {
                   </div>
                 ) : (
                   upcomingEvents.slice(0, 4).map((e, idx) => {
-                    const d = new Date(e.date);
                     const isHoliday = e.type === "holiday";
                     const holidayColor = isHoliday
                       ? getHolidayColor(e.title)
@@ -543,19 +571,19 @@ export default function ScheduleCalendar() {
                           }`}
                         >
                           <span
-                            className={`text-[7px] font-black uppercase leading-[1] ${isHoliday ? holidayColor?.text : isMultiDayStart ? "text-info" : "text-primary"}`}
+                            className={`text-[10px] font-black uppercase leading-[1] ${isHoliday ? holidayColor?.text : isMultiDayStart ? "text-info" : "text-primary"}`}
                           >
-                            {d.toLocaleString("default", { weekday: "short" })}
+                            {formatWeekday(e.date)}
                           </span>
                           <span
                             className={`text-[13px] font-black leading-none my-[1px] ${isHoliday ? holidayColor?.textDark : isMultiDayStart ? "text-info" : "text-primary"}`}
                           >
-                            {d.getDate()}
+                            {istParts(e.date)?.day}
                           </span>
                           <span
-                            className={`text-[7px] font-bold uppercase leading-[1] ${isHoliday ? holidayColor?.text : isMultiDayStart ? "text-info" : "text-primary"}`}
+                            className={`text-[10px] font-bold uppercase leading-[1] ${isHoliday ? holidayColor?.text : isMultiDayStart ? "text-info" : "text-primary"}`}
                           >
-                            {d.toLocaleString("default", { month: "short" })}
+                            {formatMonth(e.date)}
                           </span>
                         </div>
                         <div className="flex flex-col justify-center overflow-hidden">
@@ -563,17 +591,17 @@ export default function ScheduleCalendar() {
                             {e.title}
                           </h4>
                           {e.time ? (
-                            <div className="text-[9px] text-muted-foreground flex items-center gap-0.5 mt-0.5 truncate">
+                            <div className="text-[10px] text-muted-foreground flex items-center gap-0.5 mt-0.5 truncate">
                               <Clock className="w-2.5 h-2.5 shrink-0" /> {e.time}
                             </div>
                           ) : isHoliday ? (
                             <div
-                              className={`text-[9px] ${holidayColor?.text} flex items-center gap-0.5 mt-0.5 font-bold truncate`}
+                              className={`text-[10px] ${holidayColor?.text} flex items-center gap-0.5 mt-0.5 font-bold truncate`}
                             >
                               Holiday
                             </div>
                           ) : isMultiDayStart ? (
-                            <div className="text-[9px] text-info flex items-center gap-0.5 mt-0.5 font-bold truncate">
+                            <div className="text-[10px] text-info flex items-center gap-0.5 mt-0.5 font-bold truncate">
                               Starts
                             </div>
                           ) : null}
@@ -607,13 +635,8 @@ export default function ScheduleCalendar() {
               >
                 <div>
                   <h2 className="text-sm font-bold text-foreground leading-tight">
-                    {selectedDate
-                      ? selectedDate.toLocaleDateString("en-US", {
-                          weekday: "long",
-                          year: "numeric",
-                          month: "long",
-                          day: "numeric",
-                        })
+                    {selectedDateStr
+                      ? formatDate(selectedDateStr, { weekday: "long", month: "long" })
                       : "Select a date"}
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -671,24 +694,9 @@ export default function ScheduleCalendar() {
                           {/* Date range */}
                           <div className="flex items-center gap-1.5 text-xs font-semibold text-soft mb-2">
                             <CalendarDays className="w-3.5 h-3.5 text-info" />
-                            {new Date(event.date).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "numeric",
-                            })}
-                            {event.endDate && event.endDate !== event.date && (
-                              <span>
-                                {" "}
-                                —{" "}
-                                {new Date(event.endDate).toLocaleDateString(
-                                  "en-US",
-                                  {
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric",
-                                  },
-                                )}
-                              </span>
-                            )}
+                            {event.endDate && event.endDate !== event.date
+                              ? formatDateRange(event.date, event.endDate)
+                              : formatDate(event.date, { year: "auto" }) || event.date}
                           </div>
 
                           <div className="flex flex-wrap gap-3 mb-3">
@@ -709,7 +717,7 @@ export default function ScheduleCalendar() {
                           {event.registrationDeadline && (
                             <div className="mb-4 inline-block px-3 py-1 bg-warning/10 border border-warning/40 rounded-md text-warning text-xs font-bold">
                               Registration Deadline:{" "}
-                              {event.registrationDeadline}
+                              {formatDate(event.registrationDeadline) || event.registrationDeadline}
                             </div>
                           )}
 

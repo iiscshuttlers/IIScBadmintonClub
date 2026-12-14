@@ -1,7 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SignJWT, importPKCS8 } from "https://esm.sh/jose@5.2.2";
 import { getNotificationTargets } from "../_shared/notifications.ts";
-import { isDeadToken, isFatalSendError } from "../_shared/fcm.ts";
+import { buildPushMessage, fcmConfigured, sendToTokens } from "../_shared/fcm.ts";
+import { ANDROID_CHANNELS, MATCH_REMINDER_PREF } from "../_shared/channels.ts";
+import { authorizeScheduled, cronUnauthorized } from "../_shared/cronAuth.ts";
 import { computeQueueAlerts, queueAlertText, LIVE_STATUSES, type QueueMatch } from "../_shared/courtQueue.ts";
 import { friendlySlotLabel } from "../_shared/slotLabel.ts";
 
@@ -12,54 +13,19 @@ import { friendlySlotLabel } from "../_shared/slotLabel.ts";
  * Each (match, player, position) is alerted at most once — court_queue_alerts.
  * Exits after one cheap query when no tournament match is live. First it runs
  * process_tournament_checkins() (check-in breaks, expiry, "match ready").
+ * Scheduled callers only (_shared/cronAuth.ts).
  */
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const FIREBASE_SERVICE_ACCOUNT = Deno.env.get("FIREBASE_SERVICE_ACCOUNT") ?? "";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-
-interface ServiceAccount {
-  project_id: string;
-  client_email: string;
-  private_key: string;
-}
-
-async function getFirebaseAccessToken(sa: ServiceAccount): Promise<string> {
-  try {
-    const privateKey = await importPKCS8(sa.private_key, "RS256");
-    const jwt = await new SignJWT({
-      iss: sa.client_email,
-      sub: sa.client_email,
-      aud: "https://oauth2.googleapis.com/token",
-      scope: "https://www.googleapis.com/auth/firebase.messaging",
-    })
-      .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-      .setIssuedAt()
-      .setExpirationTime("1h")
-      .sign(privateKey);
-    const res = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      console.error("Firebase auth error", data);
-      return "";
-    }
-    return data.access_token;
-  } catch (e) {
-    console.error("Firebase auth failed", e);
-    return "";
-  }
-}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  if (!(await authorizeScheduled(req, { name: "notify-up-next" }))) return cronUnauthorized();
   try {
     // 0. Player check-ins (migration 20261120160000): end timed breaks
     //    ("Your break is over"), warn 10 min before expiry ("Still at the
@@ -117,14 +83,7 @@ Deno.serve(async () => {
       closest.set(k, Math.min(closest.get(k) ?? Infinity, r.position));
     }
 
-    let sa: ServiceAccount | null = null;
-    try {
-      sa = FIREBASE_SERVICE_ACCOUNT ? JSON.parse(FIREBASE_SERVICE_ACCOUNT) : null;
-    } catch {
-      sa = null;
-    }
-    const accessToken = sa ? await getFirebaseAccessToken(sa) : "";
-    let pushDisabled = !accessToken;
+    let pushDisabled = !fcmConfigured();
 
     let sent = 0;
     for (const alert of alerts) {
@@ -151,41 +110,31 @@ Deno.serve(async () => {
       const { title, body } = queueAlertText(alert);
       const link = `/tournaments/${alert.match.tournament_id}/matches/${alert.match.id}`;
 
-      await supabase.from("notifications").insert(
+      const { error: inAppErr } = await supabase.from("notifications").insert(
         claimedIds.map((user_id) => ({ user_id, title, message: body, type: "court_queue", link })),
       );
-      sent += claimedIds.length;
+      if (inAppErr) console.error("court_queue in-app insert failed", inAppErr);
+      else sent += claimedIds.length;
 
       if (pushDisabled) continue;
-      const { pushTokens } = await getNotificationTargets(supabase, claimedIds, "pref_notify_smash");
-      for (const { token } of pushTokens) {
-        const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa!.project_id}/messages:send`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: {
+      try {
+        const { pushTokens } = await getNotificationTargets(supabase, claimedIds, MATCH_REMINDER_PREF);
+        const summary = await sendToTokens(
+          pushTokens.map((t) => t.token),
+          (token) =>
+            buildPushMessage({
               token,
-              notification: { title, body },
+              title,
+              body,
+              channel: ANDROID_CHANNELS.matchAlerts,
               data: { type: "court_queue", action: "view_match", link, match_id: alert.match.id },
-              android: { priority: "high", notification: { channel_id: "notify_point" } },
-              webpush: { headers: { Urgency: "high" }, notification: { icon: "icon-192.png", badge: "icon-192.png" } },
-              apns: { headers: { "apns-priority": "10" } },
-            },
-          }),
-        });
-        if (!res.ok) {
-          const text = await res.text();
-          if (isFatalSendError(res.status)) {
-            console.error("FCM auth/config failure; stopping push for this run", res.status, text);
-            pushDisabled = true;
-            break;
-          }
-          if (isDeadToken(res.status, text)) {
-            await supabase.from("user_push_tokens").delete().eq("token", token);
-          } else {
-            console.error("FCM send failed", res.status, text);
-          }
-        }
+            }),
+          { store: supabase },
+        );
+        if (summary.fatal) pushDisabled = true;
+        else if (summary.failed) console.error("FCM send failed", summary.errors[0]);
+      } catch (e) {
+        console.error("court_queue push targets failed", e);
       }
     }
 

@@ -78,9 +78,10 @@ interface OnboardingTourProps {
 }
 
 /**
- * The tour introduces the whole app, so it opens only when a visit starts on
- * Home. Someone opening a shared match or tournament link goes straight to
- * that page; they get the tour on a later visit that starts on Home.
+ * The tour introduces the whole app, so it is offered only when a visit
+ * starts on Home. Someone opening a shared match or tournament link goes
+ * straight to that page. It is offered as a small banner (not a modal over
+ * Home): the full tour opens only when the visitor taps "Take the tour".
  */
 export function isTourEntryPath(path: string): boolean {
   return path === "/" || path === "";
@@ -88,7 +89,9 @@ export function isTourEntryPath(path: string): boolean {
 
 export function OnboardingTour({ onComplete }: OnboardingTourProps) {
   const [step, setStep] = useState(0);
-  const [visible, setVisible] = useState(false);
+  /** "offer": the small banner; "tour": the full step-by-step dialog. */
+  const [mode, setMode] = useState<"hidden" | "offer" | "tour">("hidden");
+  const visible = mode !== "hidden";
   const [location] = useLocation();
 
   useEffect(() => {
@@ -101,7 +104,7 @@ export function OnboardingTour({ onComplete }: OnboardingTourProps) {
       // Storage blocked: treat as seen rather than showing the tour every visit.
       done = "1";
     }
-    if (!done) setVisible(true);
+    if (!done) setMode("offer");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -111,7 +114,7 @@ export function OnboardingTour({ onComplete }: OnboardingTourProps) {
     } catch {
       // Storage blocked: closing still works for this visit.
     }
-    setVisible(false);
+    setMode("hidden");
     onComplete?.();
   };
 
@@ -127,6 +130,36 @@ export function OnboardingTour({ onComplete }: OnboardingTourProps) {
   };
 
   if (!visible) return null;
+
+  if (mode === "offer") {
+    return (
+      <div
+        role="region"
+        aria-label="Welcome"
+        className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6 lg:left-auto lg:right-6 lg:w-[380px] z-[300] rounded-2xl border border-border bg-card shadow-2xl p-4 flex items-center gap-3"
+      >
+        <p className="flex-1 min-w-0 text-sm text-soft">
+          <span className="block font-black text-foreground">Welcome to IISc Badminton Club!</span>
+          New here? A one-minute tour shows you around.
+        </p>
+        <button
+          type="button"
+          onClick={() => setMode("tour")}
+          className="shrink-0 min-h-[44px] px-4 rounded-full bg-primary text-primary-foreground text-sm font-bold"
+        >
+          Take the tour
+        </button>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Dismiss tour"
+          className="shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+        >
+          <X className="w-4 h-4" aria-hidden />
+        </button>
+      </div>
+    );
+  }
 
   const s = steps[step];
 

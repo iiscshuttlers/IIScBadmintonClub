@@ -93,7 +93,8 @@ export function formatIST(iso: string | Date | null | undefined, opts: { withYea
   }).formatToParts(d);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
   const minute = get("minute");
-  const time = `${get("hour")}${minute && minute !== "00" ? `:${minute}` : ""} ${get("dayPeriod").toUpperCase()}`;
+  // Lower-case "pm", like every other time in the app (client lib/dates.ts).
+  const time = `${get("hour")}${minute && minute !== "00" ? `:${minute}` : ""} ${get("dayPeriod").toLowerCase()}`;
   const year = opts.withYear ? ` ${get("year")}` : "";
   return `${get("weekday")} ${get("day")} ${get("month")}${year}, ${time}`;
 }
@@ -183,7 +184,7 @@ export function buildRegistrationNotice(p: RegistrationPayload): Notice {
 export function registrationEmail(p: RegistrationPayload, link: string | null | undefined): { subject: string; text: string } {
   const n = buildRegistrationNotice(p);
   const url = link ? `\n\nOpen: ${link}` : "";
-  return { subject: `[${name(p.tournament_name, "IISc Shuttlers")}] ${n.title}`, text: `${n.body}${url}\n\nIISc Shuttlers` };
+  return { subject: `[${name(p.tournament_name, "IISc Badminton Club")}] ${n.title}`, text: `${n.body}${url}\n\nIISc Badminton Club` };
 }
 
 // ------------------------------------------------------------- share kit --

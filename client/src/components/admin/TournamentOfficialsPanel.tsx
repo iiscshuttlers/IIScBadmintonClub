@@ -30,7 +30,7 @@ interface OfficialRow {
 }
 
 export function TournamentOfficialsPanel({ tournament }: { tournament: { id: string; created_by?: string | null; status?: string | null } }) {
-  const { profile, isAdmin } = useAuth();
+  const { profile, isAdmin, session } = useAuth();
   const { confirm } = useConfirm();
 
   const [officials, setOfficials] = useState<OfficialRow[]>([]);
@@ -44,7 +44,13 @@ export function TournamentOfficialsPanel({ tournament }: { tournament: { id: str
   const [contactsLoading, setContactsLoading] = useState(true);
   const contactsClosed = isTournamentFinished(tournament.status);
 
-  const canManage = isAdmin || tournament.created_by === profile?.id;
+  // Same people the database lets manage officials: admins, the creator and
+  // ORGANIZER officials (created_by holds the auth id, profile.id the player id).
+  const myIds = [session?.user?.id, profile?.id].filter(Boolean) as string[];
+  const canManage =
+    isAdmin ||
+    (!!tournament.created_by && myIds.includes(tournament.created_by)) ||
+    officials.some((o) => o.role === "ORGANIZER" && myIds.includes(o.user_id));
 
   const load = useCallback(async () => {
     setLoading(true);

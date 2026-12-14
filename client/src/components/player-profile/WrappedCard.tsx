@@ -4,6 +4,7 @@ import { Share2, Download, Trophy, Flame, Target, TrendingUp, Zap } from "lucide
 import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
 import { toast } from "sonner";
+import { currentYearIST, istParts, monthName } from "@/lib/dates";
 
 interface Match {
   id: string;
@@ -24,13 +25,13 @@ interface Props {
   year?: number;
 }
 
-export function WrappedCard({ playerName, avatarUrl, elo, matches, playerId, year = new Date().getFullYear() }: Props) {
+export function WrappedCard({ playerName, avatarUrl, elo, matches, playerId, year = currentYearIST() }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [sharing, setSharing] = useState(false);
 
   const yearMatches = matches.filter((m) => {
     if (!m.created_at) return false;
-    return new Date(m.created_at).getFullYear() === year && m.status === "confirmed";
+    return istParts(m.created_at)?.year === year && m.status === "confirmed";
   });
 
   const wins = yearMatches.filter((m) => playerWon(m, playerId) === true).length;
@@ -47,12 +48,11 @@ export function WrappedCard({ playerName, avatarUrl, elo, matches, playerId, yea
   // Most active month
   const monthCounts: Record<number, number> = {};
   for (const m of yearMatches) {
-    const month = new Date(m.created_at!).getMonth();
+    const month = (istParts(m.created_at)?.month ?? 1) - 1;
     monthCounts[month] = (monthCounts[month] ?? 0) + 1;
   }
   const busyMonth = Object.entries(monthCounts).sort((a, b) => b[1] - a[1])[0];
-  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  const busyMonthName = busyMonth ? MONTHS[Number(busyMonth[0])] : "—";
+  const busyMonthName = busyMonth ? monthName(Number(busyMonth[0]) + 1) : "—";
 
   const share = async () => {
     setSharing(true);

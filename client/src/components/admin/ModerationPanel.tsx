@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { AdminPanel, AdminLoading, AdminEmptyState } from "./AdminPanel";
 import { useAuth } from "@/contexts/AuthContext";
+import { formatDateTime } from "@/lib/dates";
 
 // user_reports is new; generated types regenerate after the migration is
 // applied (npx supabase db push). Cast until then.
@@ -104,7 +105,7 @@ export function ModerationPanel() {
                   </div>
                   {r.details && <p className="text-sm text-muted-foreground mt-1.5 whitespace-pre-wrap">{r.details}</p>}
                   <p className="text-[11px] text-muted-foreground mt-1.5">
-                    Reported by {r.reporter?.full_name || "someone"} · {new Date(r.created_at).toLocaleString()}
+                    Reported by {r.reporter?.full_name || "someone"} · {formatDateTime(r.created_at)}
                   </p>
                 </div>
                 {r.status === "open" && (

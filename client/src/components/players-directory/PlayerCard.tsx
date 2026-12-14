@@ -267,7 +267,7 @@ export function PlayerCard({
                 )}
               </div>
               {/* Dept Badge */}
-              <div className="absolute -bottom-1 -right-2 flex items-center justify-center min-w-8 h-8 px-1 rounded-full bg-muted text-[9px] font-black text-soft border-2 border-border shadow-sm" title={player.department || "Indian Institute of Science"}>
+              <div className="absolute -bottom-1 -right-2 flex items-center justify-center min-w-8 h-8 px-1 rounded-full bg-muted text-[10px] font-black text-soft border-2 border-border shadow-sm" title={player.department || "Indian Institute of Science"}>
                 {getDepartmentAcronym(player.department)}
               </div>
               
@@ -286,12 +286,12 @@ export function PlayerCard({
           <div className="flex-1 flex flex-col items-start min-w-0 text-left">
             <div className={emphasizeFirst 
               ? "text-[16px] sm:text-[18px] font-black text-foreground leading-tight uppercase tracking-tight w-full truncate" 
-              : "text-[8px] sm:text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] w-full truncate"
+              : "text-[10px] sm:text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] w-full truncate"
             }>
               {displayFirst || "\u00A0"}
             </div>
             <div className={emphasizeFirst 
-              ? "text-[8px] sm:text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] w-full truncate"
+              ? "text-[10px] sm:text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] w-full truncate"
               : "text-[16px] sm:text-[18px] font-black text-foreground leading-tight uppercase tracking-tight w-full truncate"
             }>
               {lastName}
@@ -299,22 +299,22 @@ export function PlayerCard({
             
             <div className="mt-0.5 flex flex-col items-start gap-1 flex-wrap">
               {isAvailableNow && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-success/15 text-success text-[9px] font-black uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-success/15 text-success text-[10px] font-black uppercase tracking-wider">
                   <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" /> Available now
                 </span>
               )}
               {player.is_retired && (
-                <div className="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-danger text-on-accent shadow-sm">
+                <div className="text-[10px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-danger text-on-accent shadow-sm">
                   Retired
                 </div>
               )}
               {isHot && (
-                <span className="text-[8px] flex items-center justify-center font-bold text-secondary bg-secondary/10 px-1.5 py-0.5 rounded" title={`${streakLen} Match Win Streak!`}>
+                <span className="text-[10px] flex items-center justify-center font-bold text-secondary bg-secondary/10 px-1.5 py-0.5 rounded" title={`${streakLen} Match Win Streak!`}>
                   🔥 HOT
                 </span>
               )}
               {isCold && (
-                <span className="text-[8px] flex items-center justify-center font-bold text-info bg-info/10 px-1.5 py-0.5 rounded" title={`${streakLen} Match Losing Streak`}>
+                <span className="text-[10px] flex items-center justify-center font-bold text-info bg-info/10 px-1.5 py-0.5 rounded" title={`${streakLen} Match Losing Streak`}>
                   🧊 COLD
                 </span>
               )}
@@ -351,7 +351,7 @@ export function PlayerCard({
         {/* Admin Detailed Stats */}
         {/* Detailed Stats */}
         <div className="w-full mt-0 mb-2">
-          <div className="flex items-center gap-1 text-[8px] sm:text-[9px] uppercase font-bold text-muted-foreground mb-1 tracking-wider border-b border-border pb-1">
+          <div className="flex items-center gap-1 text-[10px] sm:text-[10px] uppercase font-bold text-muted-foreground mb-1 tracking-wider border-b border-border pb-1">
             <span>Player Stats</span>
             <TooltipProvider delayDuration={100}>
               <Tooltip>
@@ -365,20 +365,20 @@ export function PlayerCard({
                   <div className="flex flex-col gap-2.5 min-w-[140px]">
                     <div className="font-bold border-b border-border-strong/50 pb-2 mb-0.5 text-xs tracking-wide text-foreground">Stats Format</div>
                     <div className="flex items-center gap-2.5">
-                      <div className="w-4 h-4 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-[9px] font-black">1</div>
+                      <div className="w-4 h-4 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-[10px] font-black">1</div>
                       <span className="text-[11px] font-medium text-soft">Ranking</span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <div className="w-4 h-4 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-[9px] font-black">2</div>
+                      <div className="w-4 h-4 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-[10px] font-black">2</div>
                       <span className="text-[11px] font-medium text-soft">Win-Loss Record</span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <div className="w-4 h-4 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-[9px] font-black">3</div>
+                      <div className="w-4 h-4 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center text-[10px] font-black">3</div>
                       <span className="text-[11px] font-medium text-soft">Win Percentage</span>
                     </div>
                     {isAdmin && (
                       <div className="flex items-center gap-2.5 mt-0.5">
-                        <div className="w-4 h-4 rounded-full bg-warning/20 text-warning border border-warning/30 flex items-center justify-center text-[9px] font-black">4</div>
+                        <div className="w-4 h-4 rounded-full bg-warning/20 text-warning border border-warning/30 flex items-center justify-center text-[10px] font-black">4</div>
                         <span className="text-[11px] font-medium text-warning">ELO (Admin Only)</span>
                       </div>
                     )}
@@ -387,40 +387,40 @@ export function PlayerCard({
               </Tooltip>
             </TooltipProvider>
           </div>
-          <div className="grid grid-cols-4 gap-1 text-[8.5px] sm:text-[9px] text-center font-medium">
+          <div className="grid grid-cols-4 gap-1 text-[8.5px] sm:text-[10px] text-center font-medium">
             <div className="bg-muted rounded p-1 flex flex-col justify-between">
-              <div className="text-[7.5px] sm:text-[8px] text-muted-foreground uppercase mb-0.5 font-bold">Overall</div>
+              <div className="text-[7.5px] sm:text-[10px] text-muted-foreground uppercase mb-0.5 font-bold">Overall</div>
               <div className="font-black text-[10px] sm:text-[11px] mb-0.5 text-individual">{allRanks?.overall ? `#${allRanks.overall}` : "UR"}</div>
               <div className="leading-tight">{formatWinLossRecord(player.win_loss_record)}</div>
               <div className="font-bold text-primary">{parseWinPct(player.win_loss_record) ?? 0}%</div>
-              {isAdmin && <div className="font-black text-[9px] sm:text-[10px] mt-0.5 text-warning" title="ELO Rating">{player.elo_rating ?? "—"}</div>}
+              {isAdmin && <div className="font-black text-[10px] sm:text-[10px] mt-0.5 text-warning" title="ELO Rating">{player.elo_rating ?? "—"}</div>}
             </div>
             <div className="bg-info/10 rounded p-1 text-info flex flex-col justify-between">
-              <div className="text-[7.5px] sm:text-[8px] uppercase mb-0.5 font-bold">Singles</div>
+              <div className="text-[7.5px] sm:text-[10px] uppercase mb-0.5 font-bold">Singles</div>
               <div className="font-black text-[10px] sm:text-[11px] mb-0.5">{allRanks?.singles ? `#${allRanks.singles}` : "UR"}</div>
               <div className="leading-tight">{formatWinLossRecord(player.singles_record)}</div>
               <div className="font-bold">{parseWinPct(player.singles_record) ?? 0}%</div>
-              {isAdmin && <div className="font-black text-[9px] sm:text-[10px] mt-0.5 text-warning" title="Singles ELO">{player.singles_elo ?? "—"}</div>}
+              {isAdmin && <div className="font-black text-[10px] sm:text-[10px] mt-0.5 text-warning" title="Singles ELO">{player.singles_elo ?? "—"}</div>}
             </div>
             <div className="bg-success/10 rounded p-1 text-success flex flex-col justify-between">
-              <div className="text-[7.5px] sm:text-[8px] uppercase mb-0.5 font-bold">Doubles</div>
+              <div className="text-[7.5px] sm:text-[10px] uppercase mb-0.5 font-bold">Doubles</div>
               <div className="font-black text-[10px] sm:text-[11px] mb-0.5">{allRanks?.doubles ? `#${allRanks.doubles}` : "UR"}</div>
               <div className="leading-tight">{formatWinLossRecord(player.doubles_record)}</div>
               <div className="font-bold">{parseWinPct(player.doubles_record) ?? 0}%</div>
-              {isAdmin && <div className="font-black text-[9px] sm:text-[10px] mt-0.5 text-warning" title="Doubles ELO">{player.doubles_elo ?? "—"}</div>}
+              {isAdmin && <div className="font-black text-[10px] sm:text-[10px] mt-0.5 text-warning" title="Doubles ELO">{player.doubles_elo ?? "—"}</div>}
             </div>
             <div className="bg-individual/10 rounded p-1 text-individual flex flex-col justify-between">
-              <div className="text-[7.5px] sm:text-[8px] uppercase mb-0.5 font-bold">Mixed</div>
+              <div className="text-[7.5px] sm:text-[10px] uppercase mb-0.5 font-bold">Mixed</div>
               <div className="font-black text-[10px] sm:text-[11px] mb-0.5">{allRanks?.mixed ? `#${allRanks.mixed}` : "UR"}</div>
               <div className="leading-tight">{formatWinLossRecord(player.mixed_record)}</div>
               <div className="font-bold">{parseWinPct(player.mixed_record) ?? 0}%</div>
-              {isAdmin && <div className="font-black text-[9px] sm:text-[10px] mt-0.5 text-warning" title="Mixed ELO">{player.mixed_elo ?? "—"}</div>}
+              {isAdmin && <div className="font-black text-[10px] sm:text-[10px] mt-0.5 text-warning" title="Mixed ELO">{player.mixed_elo ?? "—"}</div>}
             </div>
           </div>
         </div>
         
         {/* ACTION BUTTONS */}
-        {isPersonalView && !isOwn && onToggleFollow && (
+        {!isOwn && onToggleFollow && (
           <div className="mt-auto w-full border-t border-border pt-3 space-y-2">
             {/* Row 1: Follow action — full-width pill */}
             <div className="flex gap-2">
@@ -449,7 +449,7 @@ export function PlayerCard({
         
         {/* 'You' badge */}
         {isOwn && (
-          <span className="absolute top-4 left-4 bg-primary text-primary-foreground px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest shadow-sm">
+          <span className="absolute top-4 left-4 bg-primary text-primary-foreground px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest shadow-sm">
             You
           </span>
         )}

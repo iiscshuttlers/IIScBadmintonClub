@@ -13,6 +13,10 @@ describe("movementLabel", () => {
     expect(movementLabel({ ...base, status: "new", delta: null })).toMatchObject({ text: "NEW" });
     expect(movementLabel({ ...base, status: "re", delta: null })).toMatchObject({ text: "RE" });
   });
+  it("names the tournament the movement is measured from", () => {
+    expect(movementLabel({ ...base, sinceTournament: "Staff Tournament" })!.long).toBe("Up 3 places since Staff Tournament (was 8)");
+    expect(movementLabel({ ...base, delta: 0, sinceTournament: "Staff Tournament" })!.long).toBe("No change since Staff Tournament");
+  });
   it("shows nothing before the first comparison snapshot", () => {
     expect(movementLabel({ ...base, status: "none" })).toBeNull();
     expect(movementLabel(undefined)).toBeNull();
@@ -26,7 +30,12 @@ describe("toMovementMap", () => {
       { player_id: "q", rank: 2, previous_rank: null, delta: null, status: "weird", since: null, peak_rank: 2 },
     ]);
     expect(m.p.delta).toBe(1);
+    expect(m.p.sinceTournament).toBeNull();
     expect(m.q.status).toBe("none");
+    const named = toMovementMap([
+      { player_id: "r", rank: 3, previous_rank: 6, delta: 3, status: "moved", since: "2026-12-01", peak_rank: 3, since_tournament: "Staff Tournament" },
+    ]);
+    expect(named.r.sinceTournament).toBe("Staff Tournament");
   });
 });
 

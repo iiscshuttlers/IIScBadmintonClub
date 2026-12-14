@@ -30,6 +30,7 @@ import { MatchCard } from "@/components/feed/MatchCard";
 import { InfoModal } from "@/components/InfoModal";
 import { TeaserOverlay } from "@/components/TeaserOverlay";
 import { eligibilityOf, relation, winnerOf, type ComparisonRow } from "@/lib/comparison";
+import { currentYearIST, formatDate } from "@/lib/dates";
 
 export default function ComparePlayers() {
   const [match, rawParams] = useRoute("/compare/:p1/:p2");
@@ -128,7 +129,7 @@ export default function ComparePlayers() {
     currentP2Elo += (p1Team === 2 ? m.elo_change_p1 || 0 : m.elo_change_p2 || 0);
 
     eloHistory.push({
-      date: new Date(m.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      date: formatDate(m.created_at, { year: "never" }),
       [player1.full_name]: currentP1Elo,
       [player2.full_name]: currentP2Elo
     });
@@ -326,7 +327,7 @@ export default function ComparePlayers() {
             { label: "Playing Style", icon: Activity, p1Val: player1.playing_style || "Balanced", p2Val: player2.playing_style || "Balanced", color: "text-warning", chip: "bg-warning/15" },
             { label: "Dominant Hand", icon: User, p1Val: player1.dominant_hand || "Right-handed", p2Val: player2.dominant_hand || "Right-handed", color: "text-individual", chip: "bg-individual/15" },
             { label: "Medals", icon: Trophy, p1Val: getMedalCount(player1.full_name), p2Val: getMedalCount(player2.full_name), color: "text-warning", chip: "bg-warning/15" },
-            { label: "Experience", icon: Flame, p1Val: player1.started_playing_year ? `${new Date().getFullYear() - player1.started_playing_year} yrs` : "N/A", p2Val: player2.started_playing_year ? `${new Date().getFullYear() - player2.started_playing_year} yrs` : "N/A", color: "text-secondary", chip: "bg-secondary/15" },
+            { label: "Experience", icon: Flame, p1Val: player1.started_playing_year ? `${currentYearIST() - player1.started_playing_year} yrs` : "N/A", p2Val: player2.started_playing_year ? `${currentYearIST() - player2.started_playing_year} yrs` : "N/A", color: "text-secondary", chip: "bg-secondary/15" },
             { label: "Fav Format", icon: Activity, p1Val: player1.favorite_format || "N/A", p2Val: player2.favorite_format || "N/A", color: "text-success", chip: "bg-success/15" }
           ].map((stat, idx) => (
             <div key={idx} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">

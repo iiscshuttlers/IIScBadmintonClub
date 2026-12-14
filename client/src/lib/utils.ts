@@ -6,6 +6,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const NUMBER_FORMAT = new Intl.NumberFormat("en-IN");
+
+/** A count with Indian digit grouping, the same on every device: 1234567 → "12,34,567". */
+export function formatNumber(n: number | string | null | undefined): string {
+  const v = Number(n ?? 0);
+  return Number.isFinite(v) ? NUMBER_FORMAT.format(v) : "0";
+}
+
 export function getBaseShareUrl() {
   return "https://iiscshuttlers.github.io/IIScBadmintonClub";
 }

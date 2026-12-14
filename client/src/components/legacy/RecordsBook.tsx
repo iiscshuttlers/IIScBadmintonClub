@@ -10,6 +10,7 @@ import { DISCIPLINES, matchPath, parseDiscipline } from "@/lib/tournamentRoutes"
 import { ChipStrip } from "@/components/match/ChipStrip";
 import { SidesVs } from "@/components/match/MatchPrimitives";
 import { usePlayerNames } from "@/hooks/queries/usePlayerNames";
+import { formatNumber } from "@/lib/utils";
 
 /**
  * All-time records book (cricinfo Statsguru style) for the Legacy page.
@@ -184,7 +185,7 @@ export function RecordsBook() {
       ) : (
         <>
           <p className="text-xs text-muted-foreground">
-            From {records.matchCount.toLocaleString("en-IN")} decided matches in {records.tournamentCount} tournaments recorded on this site
+            From {formatNumber(records.matchCount)} decided matches in {records.tournamentCount} tournaments recorded on this site
             {rankedOnly ? " that counted for ratings" : ""}. Friendly and cancelled matches aren't included.
           </p>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

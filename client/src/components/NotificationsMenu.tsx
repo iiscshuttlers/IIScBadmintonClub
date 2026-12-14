@@ -16,6 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { formatDateTime } from "@/lib/dates";
 
 export function NotificationsMenu({ currentUser }: { currentUser: any }) {
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -205,12 +206,7 @@ export function NotificationsMenu({ currentUser }: { currentUser: any }) {
                     </h4>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[10px] font-medium text-muted-foreground whitespace-nowrap">
-                        {new Date(n.created_at).toLocaleString([], {
-                          day: "numeric",
-                          month: "short",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
+                        {formatDateTime(n.created_at, { year: "auto" })}
                       </span>
                       <button
                         onClick={(e) => deleteNotification(e, n)}

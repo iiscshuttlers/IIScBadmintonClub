@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { displaySide } from "@/lib/displayName";
 import { Link } from "wouter";
 import { ChevronRight, ClipboardList, Trophy, Clock } from "lucide-react";
 import { StatusChip } from "@/components/tournament/StatusChip";
@@ -7,7 +8,8 @@ import { EventKindLabel } from "@/components/tournament/EventKindLabel";
 import { TournamentRoleChips } from "@/components/tournament/TournamentRoleChips";
 import { getEventFamily } from "@/lib/tournamentTheme";
 import { categoryTextClass } from "@/lib/categoryColors";
-import { formatDateRange, formatScoreLine, isPastStatus, startsInLabel } from "@/lib/tournamentHub";
+import { formatScoreLine, isPastStatus, startsInLabel } from "@/lib/tournamentHub";
+import { formatDateRange } from "@/lib/dates";
 import { cardIn } from "@/lib/motion";
 import type { MyRole } from "@/hooks/useMyTournamentRoles";
 import type { LiveScorePeek } from "@/hooks/useLiveScoresFor";
@@ -173,7 +175,7 @@ export function TournamentCard({ t, href, myRole, liveScore, disambiguate = fals
             <ul className="space-y-1 text-xs">
               {champions.slice(0, MAX_CHAMPION_ROWS).map((w: any, i: number) => {
                 const category = typeof w === "string" ? null : w.category;
-                const name = typeof w === "string" ? w : w.winner;
+                const name = displaySide(typeof w === "string" ? w : w.winner);
                 return (
                   <li key={`${category ?? ""}-${i}`} className="flex items-baseline gap-2">
                     {category && (

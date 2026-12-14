@@ -92,7 +92,7 @@ export function StatusChip({
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full font-black uppercase tracking-wider shrink-0 select-none ${
-        compact ? "px-2 py-0.5 text-[9px]" : "px-2.5 py-0.5 text-[10px]"
+        compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-0.5 text-[10px]"
       } ${cfg.classes} ${className}`}
     >
       <Icon className={compact ? "w-2.5 h-2.5 shrink-0" : "w-3 h-3 shrink-0"} />

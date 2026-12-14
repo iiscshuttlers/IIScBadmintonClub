@@ -2,6 +2,9 @@ import { ArrowRight, BarChart3, ClipboardList, Loader2, Megaphone, MessageSquare
 import { useLocation } from "wouter";
 import { AdminActionCards } from "@/components/admin/AdminActionCards";
 import { useRecentAdminActivity } from "@/hooks/queries/useAdminHome";
+import { formatDateTime } from "@/lib/dates";
+import { EndedTournamentCard } from "./EndedTournamentCard";
+import { useEndedLiveTournaments } from "./endedTournaments";
 
 /**
  * Admin landing page (#overview, shown as "Home"): what needs attention first,
@@ -16,7 +19,8 @@ interface QuickAction {
 }
 
 const QUICK_ACTIONS: QuickAction[] = [
-  { label: "New tournament", hint: "Open the tournament manager", href: "/tournament-admin", icon: Trophy },
+  // Same wizard as the tournament manager's "New" button.
+  { label: "New tournament", hint: "Start the setup wizard", href: "/host-tournament/new", icon: Trophy },
   { label: "Post an announcement", hint: "News, notices and polls", href: "/admin?tab=posts#content", icon: Megaphone },
   { label: "Send a push", hint: "Notify members' phones", href: "/admin?tab=posts#content", icon: Send },
   { label: "Review inbox", hint: "Feedback and reports", href: "#inbox", icon: MessageSquare },
@@ -25,27 +29,47 @@ const QUICK_ACTIONS: QuickAction[] = [
 ];
 
 function formatWhen(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  return formatDateTime(iso);
+}
+
+/**
+ * The full-screen manager's links (/tournament-admin?id=…&tab=…) open the same
+ * manager embedded in the console (#tournament), keeping the id and tab.
+ */
+export function inConsoleHref(href: string): string {
+  if (!href.startsWith("/tournament-admin")) return href;
+  const query = href.split("?")[1]?.split("#")[0] ?? "";
+  return `/admin${query ? `?${query}` : ""}#tournament`;
 }
 
 export function AdminHome({ onOpenTab }: { onOpenTab: (hashOrTab: string) => void }) {
   const [, setLocation] = useLocation();
   const activity = useRecentAdminActivity(true, 5);
+  const ended = useEndedLiveTournaments(true);
 
-  const open = (href: string) => {
+  const open = (rawHref: string) => {
+    const href = inConsoleHref(rawHref);
     if (href.startsWith("#")) onOpenTab(href.slice(1));
     else if (href.startsWith("/admin")) {
-      // Same page, different panel + sub-tab (ContentHub reads ?tab= when it mounts).
+      // Same page, different panel + sub-tab (ContentHub reads ?tab=, the
+      // tournament manager ?id= and ?tab=, when they mount).
       window.history.pushState(null, "", href);
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     } else setLocation(href);
   };
+  const extra = (ended.data ?? []).map((t) => ({
+    key: `ended-${t.id}`,
+    node: (
+      <EndedTournamentCard
+        tournament={t}
+        onOpenSettings={(id) => open(`/tournament-admin?id=${encodeURIComponent(id)}&tab=setup`)}
+      />
+    ),
+  }));
 
   return (
     <div className="space-y-8">
-      <AdminActionCards onOpenTab={onOpenTab} />
+      <AdminActionCards onOpenTab={onOpenTab} onOpenHref={open} extra={extra} />
 
       <section aria-labelledby="admin-quick-heading">
         <h2 id="admin-quick-heading" className="mb-2 text-sm font-black uppercase tracking-wider text-muted-foreground">
@@ -82,7 +106,7 @@ export function AdminHome({ onOpenTab }: { onOpenTab: (hashOrTab: string) => voi
           </h2>
           <button
             type="button"
-            onClick={() => onOpenTab("activity_log")}
+            onClick={() => onOpenTab("timeline")}
             className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3 text-xs font-bold text-primary hover:bg-muted"
           >
             See all <ArrowRight className="h-3 w-3" aria-hidden />

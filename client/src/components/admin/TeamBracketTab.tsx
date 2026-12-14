@@ -17,6 +17,7 @@ import type { GeneratedTie } from '@/lib/teamBracketGenerator';
 import type { Tables, TablesInsert, TablesUpdate } from '@/lib/supabase-types-auto';
 import type { Tournament } from '@/types/tournament';
 import type { TieFormatConfig, TieFormatConfigObject, TieFormatRubber, TieWithTeamsAndMatches } from '@/types/teamTie';
+import { formatDate, formatTime, fromDateTimeInputValue, toDateTimeInputValue } from "@/lib/dates";
 
 type BracketTeam = Awaited<ReturnType<typeof teamService.getTournamentTeams>>[number];
 
@@ -75,11 +76,8 @@ export function TeamBracketTab({ tournament, isMasterAdmin }: { tournament: Tour
   const saveTieSchedule = async () => {
     if (!editingScheduleTie) return;
     setSavingSchedule(true);
-    let isoAt: string | null = null;
-    if (editingScheduleTie.at) {
-      const d = new Date(editingScheduleTie.at);
-      if (!isNaN(d.getTime())) isoAt = d.toISOString();
-    }
+    // The datetime-local value is IST wall time, whatever the device's zone.
+    const isoAt = fromDateTimeInputValue(editingScheduleTie.at);
 
     try {
       await teamService.updateTieSchedule(
@@ -868,11 +866,11 @@ export function TeamBracketTab({ tournament, isMasterAdmin }: { tournament: Tour
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-soft bg-muted/90 px-3 py-1 rounded-xl border border-border-strong/60 shadow-2xs">
                         <Clock className="w-3.5 h-3.5 text-primary" />
                         <span>
-                          {new Date(tie.scheduled_at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+                          {formatDate(tie.scheduled_at, { weekday: 'short', year: 'auto' })}
                         </span>
                         <span className="text-muted-foreground font-normal">•</span>
                         <span>
-                          {new Date(tie.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {formatTime(tie.scheduled_at)}
                         </span>
                       </span>
                     ) : (
@@ -898,12 +896,7 @@ export function TeamBracketTab({ tournament, isMasterAdmin }: { tournament: Tour
                     <button
                       type="button"
                       onClick={() => {
-                        let localAt = "";
-                        if (tie.scheduled_at) {
-                          const d = new Date(tie.scheduled_at);
-                          const pad = (n: number) => n.toString().padStart(2, '0');
-                          localAt = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-                        }
+                        const localAt = toDateTimeInputValue(tie.scheduled_at);
                         setEditingScheduleTie(editingScheduleTie?.tieId === tie.id ? null : { tieId: tie.id, court: courtNumber || "", at: localAt });
                       }}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-border-strong hover:bg-muted text-soft transition-colors"

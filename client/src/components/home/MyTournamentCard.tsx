@@ -5,6 +5,7 @@ import { matchPath, tournamentPath } from "@/lib/tournamentRoutes";
 import { type MyTournamentSummary } from "@/lib/homeRail";
 import { courtLabel, type MatchView } from "@/lib/matchView";
 import { MatchCodeChip } from "@/components/checkin/CheckinBits";
+import { formatDateTime } from "@/lib/dates";
 
 /** Check-in slot (components/checkin/PlayerCheckin `useMyTournamentCheckin`). */
 export interface MyTournamentCheckinSlot {
@@ -17,12 +18,7 @@ export interface MyTournamentCheckinSlot {
 function scheduleLabel(view: MatchView): string {
   if (view.state === "live") return "Playing now";
   if (!view.scheduledAt) return "Time not assigned";
-  return `Scheduled ${new Date(view.scheduledAt).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  })}`;
+  return `Scheduled ${formatDateTime(view.scheduledAt, { year: "never" })}`;
 }
 
 function sideContext(view: MatchView, myPlayerId: string) {

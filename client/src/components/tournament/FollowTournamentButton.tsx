@@ -4,6 +4,7 @@ import { subscriptionService } from "@/services/subscriptionService";
 import { Bell, BellOff, Check, Loader2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { offerAlertsAfterFollow } from "@/components/notifications/AlertsNudge";
 
 export interface FollowTournamentButtonProps {
   tournamentId: string;
@@ -68,7 +69,7 @@ export function FollowTournamentButton({
       } else {
         await subscriptionService.followTournament(userId, tournamentId);
         setIsFollowing(true);
-        toast.success(`Following ${tournamentName || "tournament"}! You'll receive match and schedule alerts.`);
+        void offerAlertsAfterFollow(`Following ${tournamentName || "tournament"}! You'll receive match and schedule alerts.`);
       }
     } catch (err: any) {
       toast.error(err.message || "Could not update tournament subscription");

@@ -24,3 +24,9 @@ entrypoint = "./functions/notify-find-lost/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/notify-find-lost/*.html" ]
+
+# Checks its callers in code (manual reminders: organisers/officials; the
+# automatic sweep: x-cron-secret or service role). Deploy with --no-verify-jwt.
+[functions.match-notifier]
+enabled = true
+verify_jwt = false

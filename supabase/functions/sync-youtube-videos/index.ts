@@ -8,6 +8,7 @@ import {
   type SiteVideo,
   type SyncStatus,
 } from "../_shared/youtubeFeed.ts";
+import { authorizeScheduled, cronUnauthorized } from "../_shared/cronAuth.ts";
 
 /**
  * Adds new uploads from youtube.com/@iiscbadmintonclub to site_data "videos"
@@ -20,12 +21,15 @@ import {
  * skipped. The result of each run is saved to site_data "youtube_sync".
  * Safe to call any number of times: it only ever adds missing videos, and calls
  * within 30 s of the previous run return that run's status.
+ * Callers: pg_cron (x-cron-secret) or a signed-in site admin (_shared/cronAuth.ts).
  */
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const STATUS_KEY = "youtube_sync";
 const MIN_INTERVAL_MS = 30_000;
 const UA = { "User-Agent": "Mozilla/5.0 (compatible; club-video-sync)" };
+/** Every YouTube request gives up after this long. */
+const FETCH_TIMEOUT_MS = 10_000;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -41,6 +45,7 @@ async function isShort(videoId: string): Promise<boolean> {
       method: "HEAD",
       redirect: "manual",
       headers: UA,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     await res.body?.cancel();
     return res.status === 200;
@@ -59,6 +64,7 @@ async function readVideos(): Promise<SiteVideo[]> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (!(await authorizeScheduled(req, { name: "sync-youtube-videos", allowAdmin: true }))) return cronUnauthorized(cors);
 
   const { data: statusRow } = await admin.from("site_data").select("value").eq("key", STATUS_KEY).maybeSingle();
   const prev = (statusRow?.value ?? {}) as Partial<SyncStatus>;
@@ -72,7 +78,7 @@ Deno.serve(async (req) => {
   let status: SyncStatus;
 
   try {
-    const res = await fetch(FEED_URL, { headers: UA });
+    const res = await fetch(FEED_URL, { headers: UA, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`YouTube feed returned HTTP ${res.status}`);
     const entries = parseFeed(await res.text());
     if (entries.length === 0) throw new Error("YouTube feed had no videos (format change or consent page?)");

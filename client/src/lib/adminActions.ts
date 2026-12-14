@@ -16,7 +16,14 @@ export type AdminActionKind =
   | "delayed_matches"
   | "unresolved_identities"
   | "unsynced_scores"
-  | "sync_visibility";
+  | "sync_visibility"
+  | "pending_registrations"
+  | "pending_claims"
+  | "unapproved_players"
+  | "new_feedback"
+  | "open_reports"
+  | "failed_deliveries"
+  | "draft_starting_soon";
 
 export interface AdminActionCard {
   id: string;
@@ -40,9 +47,26 @@ export interface TournamentActionInput {
   delayedMatches: number;
 }
 
+/**
+ * The queues admins work through. Each is optional: null/undefined means the
+ * count could not be read, and the card is left out rather than shown as 0.
+ */
+export interface AdminQueues {
+  pendingRegistrations?: number | null;
+  pendingClaims?: number | null;
+  unapprovedPlayers?: number | null;
+  newFeedback?: number | null;
+  openReports?: number | null;
+  failedDeliveries?: number | null;
+  /** Drafts that start within a week. */
+  draftsStartingSoon?: { id: string; name: string; days: number }[] | null;
+}
+
 export interface AdminActionInput {
   tournaments: TournamentActionInput[];
+  /** Guests added recently (not every guest: outside entrants stay guests for good). */
   guestIdentities: number;
+  queues?: AdminQueues;
   /** null means the device queue could not be inspected; it must not be presented as zero. */
   unsyncedOnThisDevice: number | null;
 }
@@ -101,13 +125,68 @@ export function buildAdminActionCards(input: AdminActionInput): AdminActionCard[
       });
     }
   }
+  const q = input.queues ?? {};
+  for (const d of q.draftsStartingSoon ?? []) {
+    cards.push({
+      id: `draft-soon:${d.id}`,
+      kind: "draft_starting_soon",
+      severity: d.days <= 2 ? "high" : "medium",
+      title: `${d.name} starts ${d.days <= 0 ? "today" : d.days === 1 ? "tomorrow" : `in ${d.days} days`} but is still a draft`,
+      detail: "Players can't see it yet. Check what's left before going live.",
+      count: 1,
+      href: `/tournament-admin?id=${encodeURIComponent(d.id)}&tab=setup`,
+      actionLabel: "Open set-up",
+    });
+  }
+  const queue = (
+    n: number | null | undefined,
+    card: Omit<AdminActionCard, "count" | "title"> & { title: (n: number) => string },
+  ) => {
+    if (n && n > 0) cards.push({ ...card, title: card.title(n), count: n });
+  };
+  queue(q.pendingRegistrations, {
+    id: "pending-registrations", kind: "pending_registrations", severity: "high",
+    title: (n) => `${plural(n, "registration")} waiting for approval`,
+    detail: "Players who signed up through a form or the app and need a yes or no.",
+    href: "/tournament-admin?tab=entries", actionLabel: "Review registrations",
+  });
+  queue(q.pendingClaims, {
+    id: "pending-claims", kind: "pending_claims", severity: "medium",
+    title: (n) => `${plural(n, "profile claim")} to review`,
+    detail: "Members asking to take over a guest profile and its match history.",
+    href: "#guests", actionLabel: "Review claims",
+  });
+  queue(q.unapprovedPlayers, {
+    id: "unapproved-players", kind: "unapproved_players", severity: "medium",
+    title: (n) => `${plural(n, "new member")} waiting for approval`,
+    detail: "Sign-ups that can't use member features until approved.",
+    href: "#players", actionLabel: "Approve players",
+  });
+  queue(q.openReports, {
+    id: "open-reports", kind: "open_reports", severity: "high",
+    title: (n) => `${plural(n, "report")} about a player to look at`,
+    detail: "Reports from members that nobody has reviewed yet.",
+    href: "#inbox", actionLabel: "Open inbox",
+  });
+  queue(q.newFeedback, {
+    id: "new-feedback", kind: "new_feedback", severity: "medium",
+    title: (n) => `${plural(n, "new piece", "new pieces")} of feedback`,
+    detail: "Unread messages from members.",
+    href: "#inbox", actionLabel: "Open inbox",
+  });
+  queue(q.failedDeliveries, {
+    id: "failed-deliveries", kind: "failed_deliveries", severity: "medium",
+    title: (n) => `${plural(n, "message")} failed to send in the last 3 days`,
+    detail: "Scheduled pushes or emails that errored. Delivery & jobs shows why.",
+    href: "#delivery", actionLabel: "Open delivery",
+  });
   if (input.guestIdentities > 0) {
     cards.push({
       id: "guests",
       kind: "unresolved_identities",
       severity: "medium",
-      title: `${plural(input.guestIdentities, "guest identity", "guest identities")} to resolve`,
-      detail: "Guest players are not linked to a member profile, so their matches don't count towards a player's history.",
+      title: `${plural(input.guestIdentities, "new guest", "new guests")} in the last 2 weeks`,
+      detail: "Check for duplicates of members, and link or merge them. Guests who are genuine outside entrants can stay guests.",
       count: input.guestIdentities,
       href: "#guests",
       actionLabel: "Resolve guests",
@@ -121,7 +200,7 @@ export function buildAdminActionCards(input: AdminActionInput): AdminActionCard[
       title: "Score-sync status is unknown on this device",
       detail: "The local umpire queue could not be inspected. This is not an all-clear and says nothing about offline queues on other devices.",
       count: 0,
-      href: "#umpire",
+      href: "/umpire",
       actionLabel: "Check umpire mode",
     });
   } else if (input.unsyncedOnThisDevice > 0) {
@@ -132,7 +211,7 @@ export function buildAdminActionCards(input: AdminActionInput): AdminActionCard[
       title: `${plural(input.unsyncedOnThisDevice, "score update")} on this device not confirmed by the server`,
       detail: "Saved on this device only. Open umpire mode while online to retry. Other devices' queues are not visible here.",
       count: input.unsyncedOnThisDevice,
-      href: "#umpire",
+      href: "/umpire",
       actionLabel: "Open umpire mode",
     });
   }

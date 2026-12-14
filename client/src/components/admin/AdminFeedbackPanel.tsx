@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import { adminService } from "@/services/adminService";
 import { MessageSquare, Bug, Lightbulb } from "lucide-react";
-import { format } from "date-fns";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { AdminPanel, AdminLoading, AdminEmptyState } from "./AdminPanel";
+import { formatDateTime } from "@/lib/dates";
 
 export function AdminFeedbackPanel() {
   const [feedback, setFeedback] = useState<any[]>([]);
@@ -68,7 +68,7 @@ export function AdminFeedbackPanel() {
                   {item.players?.full_name || "Unknown User"}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  {item.players?.email} • {format(new Date(item.created_at), "MMM d, yyyy h:mm a")}
+                  {item.players?.email} • {formatDateTime(item.created_at)}
                 </p>
               </div>
             </div>

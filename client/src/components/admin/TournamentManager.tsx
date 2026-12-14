@@ -3,7 +3,11 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdminHistory } from "@/contexts/AdminHistoryContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
-import { Loader2, Trophy, Users, Swords, Settings2, CalendarDays, FileText, CalendarClock } from "lucide-react";
+import { Loader2, Trophy, Users, Swords, Settings2, CalendarDays, FileText, CalendarClock, Radio, ExternalLink } from "lucide-react";
+import { Link } from "wouter";
+import { OrganizerDashboard } from "@/components/events/OrganizerDashboard";
+import { tournamentLink } from "@/lib/tournamentRoutes";
+import { ManagerNextStep, defaultTabFor, phaseOf, type ManagerPhase } from "./ManagerNextStep";
 import { cloneTournament } from "@/lib/cloneTournament";
 import { OverflowTabs } from "@/components/tournament/OverflowTabs";
 import { ThemeScope } from "@/components/tournament/ThemeScope";
@@ -36,8 +40,16 @@ import type { Tournament } from "@/types/tournament";
 
 const cardCls = "bg-card rounded-2xl border border-border p-5 shadow-sm";
 
-/** Five tabs, in the order an organiser works through them. */
-const SUB_TABS = ["setup", "entries", "draw", "schedule", "wrapup"] as const;
+/**
+ * Six tabs, in the order an organiser works through them, grouped into
+ * phases: Before (setup, players, draw, schedule), Today (the live console
+ * that also sits on the tournament page) and After (wrap-up).
+ */
+const SUB_TABS = ["setup", "entries", "draw", "schedule", "today", "wrapup"] as const;
+const PHASE_OF_TAB: Record<string, ManagerPhase> = {
+  setup: "before", entries: "before", draw: "before", schedule: "before", today: "today", wrapup: "after",
+};
+const FIRST_TAB_OF_PHASE: Record<ManagerPhase, string> = { before: "setup", today: "today", after: "wrapup" };
 type SubTab = typeof SUB_TABS[number];
 export type SetupSection = "team" | "rules" | "officials" | "more";
 
@@ -57,6 +69,9 @@ const LEGACY_TABS: Record<string, { tab: SubTab; section?: SetupSection }> = {
   officials: { tab: "setup", section: "officials" },
   report: { tab: "wrapup" },
   archive: { tab: "wrapup" },
+  now: { tab: "today" },
+  live: { tab: "today" },
+  organizer: { tab: "today" },
 };
 
 function resolveTab(raw: string | null | undefined): { tab: SubTab; section?: SetupSection } | null {
@@ -88,6 +103,15 @@ export function TournamentManager({
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [selected, setSelected] = useState<Tournament | null>(null);
   const [activeTab, setActiveTab] = useState<SubTab>(() => readLocationTab().tab);
+  // No tab in the link: open each tournament on the tab its phase needs.
+  const [explicitTab] = useState(() => {
+    try {
+      return !!new URLSearchParams(window.location.search).get("tab") || !!window.location.hash.replace("#", "").split("/")[1];
+    } catch {
+      return false;
+    }
+  });
+  const phaseDefaulted = React.useRef(false);
   const [focusSection, setFocusSection] = useState<SetupSection | undefined>(() => readLocationTab().section);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -259,6 +283,12 @@ export function TournamentManager({
 
   const isTeam = selected?.format_family === "TEAM";
 
+  useEffect(() => {
+    if (!selected || explicitTab || phaseDefaulted.current) return;
+    phaseDefaulted.current = true;
+    setActiveTab(defaultTabFor(selected.status));
+  }, [selected, explicitTab]);
+
   if (loading) {
     return (
       <div className="flex justify-center py-12">
@@ -278,7 +308,7 @@ export function TournamentManager({
         filteredTournaments={filteredTournaments}
         onSelectTournament={(t) => {
           setSelected(t);
-          setTab("setup");
+          setTab(defaultTabFor(t.status));
           const url = new URL(window.location.href);
           url.searchParams.set("id", t.id);
           window.history.replaceState({}, "", url.toString());
@@ -292,6 +322,36 @@ export function TournamentManager({
 
       {selected && (
         <>
+          {/* Before · Today · After, plus a way back to the public page. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5" role="group" aria-label="Tournament phase">
+              {(["before", "today", "after"] as ManagerPhase[]).map((p) => {
+                const current = PHASE_OF_TAB[activeTab] === p;
+                const isNow = phaseOf(selected.status) === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setTab(FIRST_TAB_OF_PHASE[p])}
+                    aria-pressed={current}
+                    className={`min-h-[36px] rounded-lg px-3 text-xs font-black capitalize transition ${current ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {p}
+                    {isNow && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle" aria-label="(now)" />}
+                  </button>
+                );
+              })}
+            </div>
+            <Link
+              href={tournamentLink(selected)}
+              className="ml-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-border-strong px-3 text-xs font-bold text-soft hover:bg-muted"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Public page
+            </Link>
+          </div>
+
+          <ManagerNextStep tournament={selected} activeTab={activeTab} onGo={setTab} />
+
           <OverflowTabs
             activeId={activeTab}
             onChange={setTab}
@@ -301,6 +361,7 @@ export function TournamentManager({
               { id: "entries", label: isTeam ? "Teams" : "Players", icon: Users },
               { id: "draw", label: "Draw", icon: Swords },
               { id: "schedule", label: "Schedule", icon: CalendarClock },
+              { id: "today", label: "Today", icon: Radio },
               { id: "wrapup", label: "Wrap-up", icon: FileText },
             ].map((tab) => {
               const IconComp = tab.icon;
@@ -351,6 +412,11 @@ export function TournamentManager({
             )}
 
             {activeTab === "schedule" && <TournamentOrderOfPlayTab tournament={selected} />}
+
+            {/* The same live console as the tournament page's Organiser panel. */}
+            {activeTab === "today" && (
+              <OrganizerDashboard tournamentId={selected.id} tournament={selected} />
+            )}
 
             {activeTab === "wrapup" && (
               <>

@@ -4,6 +4,7 @@ import { Flag, Trophy, Flame, MapPinned, Medal, Lock } from "lucide-react";
 import { fetchUmpiredMatches } from "@/services/matchService";
 import { computeUmpireRecord, type UmpiredMatch } from "@/lib/umpireRecord";
 import { friendlySlotLabel } from "@/lib/slotLabel";
+import { formatDate } from "@/lib/dates";
 
 const BADGE_ICON: Record<string, typeof Flag> = {
   ump_first_whistle: Flag,
@@ -15,8 +16,7 @@ const BADGE_ICON: Record<string, typeof Flag> = {
   ump_circuit: MapPinned,
 };
 
-const fmtDate = (iso?: string) =>
-  iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+const fmtDate = (iso?: string) => formatDate(iso);
 
 /**
  * Umpire track record on a player profile. Renders nothing for players who

@@ -1,18 +1,24 @@
 /**
- * Admin Features Panel
- * Central dashboard for live scores, notification queue, public API and
- * DB health. (The predictions and weekly-challenge sections were removed on
+ * Live Ops (System → Live Ops, #features): the notification queue (its
+ * Send now / Clear sent actions exist nowhere else), the public API tester and
+ * the DB health check. (Predictions and weekly challenges were removed on
  * 18 Nov 2026: their tables don't exist in production.)
+ *
+ * The "Live Matches" card with its end/delete buttons was removed in Dec 2026:
+ * it read a `live_matches` table that production doesn't have, so it never
+ * listed a match. A stuck live match is ended from the umpire page (resume or
+ * take over, walkover, enter the score) and corrected under Tournaments →
+ * Matches, which keeps the audit trail.
  */
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { adminService } from "@/services/adminService";
-import { MatchService } from "@/services/matchService";
 import {
-  Circle, Zap, Bell, Globe, ShieldCheck,
-  RefreshCw, Trash2, Play, CheckCircle, Loader2,
+  Zap, Bell, Globe, ShieldCheck,
+  RefreshCw, Trash2, Play, Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useConfirm } from "@/contexts/ConfirmContext";
 import { safeReplaceState, safeGetSearchParams, isCapacitor } from "@/lib/navUtils";
 
 
@@ -28,6 +34,7 @@ const sectionTitle = (icon: React.ReactNode, label: string) => (
 
 /* ── Notification Queue Stats ─────────────────────────────────────── */
 function NotifQueuePanel() {
+  const { confirm } = useConfirm();
   const [stats, setStats] = useState({ unsent: 0, sent: 0 });
   const [loading, setLoading] = useState(true);
   const [flushing, setFlushing] = useState(false);
@@ -58,6 +65,14 @@ function NotifQueuePanel() {
   };
 
   const clearSent = async () => {
+    // The sent rows are the only record of which result pushes went out.
+    const ok = await confirm({
+      title: "Clear sent notifications?",
+      description: `Deletes ${stats.sent} sent notification${stats.sent === 1 ? "" : "s"} from the queue. They are the only record of which pushes went out, and this can't be undone.`,
+      confirmLabel: "Clear sent",
+      confirmVariant: "danger",
+    });
+    if (!ok) return;
     try {
       await adminService.clearSentNotifications();
       toast.success("Cleared sent notifications");
@@ -86,91 +101,17 @@ function NotifQueuePanel() {
           </div>
           <div className="flex gap-2">
             <button onClick={flushNow} disabled={flushing || stats.unsent === 0}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-primary hover:bg-primary disabled:opacity-50 text-primary-foreground text-sm font-black transition">
+              className="flex-1 flex min-h-[44px] items-center justify-center gap-1.5 py-2 rounded-xl bg-primary hover:bg-primary disabled:opacity-50 text-primary-foreground text-sm font-black transition">
               {flushing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
               Send Now
             </button>
             <button onClick={clearSent} disabled={stats.sent === 0}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-muted hover:bg-muted-strong disabled:opacity-50 text-soft text-sm font-black transition">
+              className="flex min-h-[44px] items-center gap-1.5 px-3 py-2 rounded-xl bg-muted hover:bg-muted-strong disabled:opacity-50 text-soft text-sm font-black transition">
               <Trash2 className="w-4 h-4" /> Clear sent
             </button>
           </div>
           <p className="text-xs text-muted-foreground mt-2">Auto-runs every 15 min via cron.</p>
         </>
-      )}
-    </div>
-  );
-}
-
-/* ── Live Matches Admin ────────────────────────────────────────────── */
-function LiveMatchesPanel() {
-  const [matches, setMatches] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const load = async () => {
-    try {
-      const data = await MatchService.getLiveMatchesAdminList(10);
-      setMatches(data);
-    } catch {
-      /* intentional */
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const endMatch = async (id: string) => {
-    try {
-      await MatchService.updateLiveMatchStatus(id, "finished");
-      toast.success("Match ended");
-      load();
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to end match");
-    }
-  };
-
-  const deleteMatch = async (id: string) => {
-    try {
-      await MatchService.deleteLiveMatch(id);
-      toast.success("Match deleted");
-      load();
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to delete match");
-    }
-  };
-
-  useEffect(() => { load(); }, []);
-
-  return (
-    <div className={cardCls}>
-      {sectionTitle(<Circle className="w-4 h-4 fill-danger text-danger" />, "Live Matches")}
-      {loading ? <Loader2 className="w-5 h-5 animate-spin text-primary" /> : matches.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No live or recent matches.</p>
-      ) : (
-        <div className="space-y-2">
-          {matches.map((m) => (
-            <div key={m.id} className="flex items-center justify-between bg-muted rounded-xl px-3 py-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className={`w-2 h-2 rounded-full shrink-0 ${m.status === "live" ? "bg-live animate-pulse" : "bg-muted-foreground"}`} />
-                <p className="text-sm font-bold text-soft truncate">
-                  {m.player1?.full_name ?? "?"} vs {m.player2?.full_name ?? "?"}
-                </p>
-                <span className="text-xs font-black text-primary">{m.sets_p1}-{m.sets_p2}</span>
-              </div>
-              <div className="flex gap-1.5 shrink-0">
-                {m.status === "live" && (
-                  <button onClick={() => endMatch(m.id)}
-                    className="p-1.5 rounded-lg bg-warning/15 text-warning hover:bg-warning/15 transition">
-                    <CheckCircle className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                <button onClick={() => deleteMatch(m.id)}
-                  className="p-1.5 rounded-lg bg-danger/15 text-danger hover:bg-danger/15 transition">
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );
@@ -213,8 +154,8 @@ function PublicApiPanel() {
               <p className="text-xs font-mono font-black text-primary">{ep.path}</p>
               <p className="text-xs text-muted-foreground">{ep.desc}</p>
             </div>
-            <button onClick={() => test(ep.path)} disabled={testing === ep.path}
-              className="px-3 py-1 rounded-lg bg-primary/40 text-primary text-xs font-black hover:bg-primary/20 transition">
+            <button onClick={() => test(ep.path)} disabled={testing === ep.path} aria-label={`Test ${ep.path}`}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-3 py-1 rounded-lg bg-primary/40 text-primary text-xs font-black hover:bg-primary/20 transition">
               {testing === ep.path ? <Loader2 className="w-3 h-3 animate-spin" /> : "Test"}
             </button>
           </div>
@@ -248,7 +189,7 @@ function DbHealthPanel() {
     <div className={cardCls}>
       {sectionTitle(<ShieldCheck className="w-4 h-4" />, "Database Health Check")}
       <button onClick={run} disabled={loading}
-        className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary disabled:opacity-50 text-primary-foreground text-sm font-black transition mb-4">
+        className="flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary disabled:opacity-50 text-primary-foreground text-sm font-black transition mb-4">
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
         Run Health Check
       </button>
@@ -334,11 +275,11 @@ function CronJobsLink() {
 }
 
 export function AdminFeaturesPanel() {
-  // Old ?tab=predictions / ?tab=challenges links fall back to "live".
-  const [section, setSection] = useState<"live" | "notifications" | "api" | "health">(() => {
+  // Old ?tab=live / ?tab=predictions / ?tab=challenges links fall back to "notifications".
+  const [section, setSection] = useState<"notifications" | "api" | "health">(() => {
     const params = safeGetSearchParams();
     const tab = params.get("tab") as any;
-    return ["live", "notifications", "api", "health"].includes(tab) ? tab : "live";
+    return ["notifications", "api", "health"].includes(tab) ? tab : "notifications";
   });
 
   useEffect(() => {
@@ -350,7 +291,6 @@ export function AdminFeaturesPanel() {
   }, [section]);
 
   const sections = [
-    { id: "live", label: "Live Scores", icon: <Circle className="w-3.5 h-3.5 fill-live text-live" /> },
     { id: "notifications", label: "Notifications", icon: <Bell className="w-3.5 h-3.5" /> },
     { id: "api", label: "Public API", icon: <Globe className="w-3.5 h-3.5" /> },
     { id: "health", label: "DB Health", icon: <ShieldCheck className="w-3.5 h-3.5" /> },
@@ -359,14 +299,15 @@ export function AdminFeaturesPanel() {
   return (
     <div className="space-y-6">
       {/* Sub-nav */}
-      <div className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Live Ops sections" className="flex flex-wrap gap-2">
         {sections.map((s) => (
           <Button
             key={s.id}
             size="pill"
             variant="tab"
+            aria-pressed={section === s.id}
             onClick={() => setSection(s.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+            className={`flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
               section === s.id
                 ? "bg-primary text-primary-foreground shadow-md"
                 : "bg-card border border-border-strong text-soft hover:border-primary"
@@ -376,16 +317,6 @@ export function AdminFeaturesPanel() {
           </Button>
         ))}
       </div>
-
-      {section === "live" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <LiveMatchesPanel />
-          <div className={cardCls}>
-            {sectionTitle(<Circle className="w-4 h-4 fill-danger text-danger" />, "Live Feed")}
-            <p className="text-sm text-muted-foreground">Live matches are broadcast via the Umpire tab.</p>
-          </div>
-        </div>
-      )}
 
       {section === "notifications" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

@@ -1,5 +1,6 @@
 import React from "react";
 import { Trash2 } from "lucide-react";
+import { formatDate } from "@/lib/dates";
 
 interface DeleteBookingConfirmModalProps {
   booking: {
@@ -42,11 +43,7 @@ export function DeleteBookingConfirmModal({
             Are you sure you want to delete the booking for{" "}
             <strong className="text-foreground font-black">{booking.title}</strong> on{" "}
             <span className="text-success font-bold">
-              {new Date(booking.date + "T12:00:00").toLocaleDateString("en-IN", {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-              })}
+              {formatDate(booking.date, { weekday: "short", year: "never" })}
             </span>{" "}
             ({booking.courts.map((c) => `Court C${c}`).join(", ")})?
           </p>

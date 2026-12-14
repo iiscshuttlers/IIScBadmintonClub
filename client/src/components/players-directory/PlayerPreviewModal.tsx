@@ -177,7 +177,7 @@ export function PlayerPreviewModal({ isOpen, onClose, player }: PlayerPreviewMod
                     {displayName}
                   </h3>
                   {playerData?.is_guest && (
-                    <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-warning/10 text-warning border border-warning/20">
+                    <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-warning/10 text-warning border border-warning/20">
                       Guest
                     </span>
                   )}
@@ -225,19 +225,19 @@ export function PlayerPreviewModal({ isOpen, onClose, player }: PlayerPreviewMod
               {(playerData?.singles_elo || playerData?.doubles_elo || playerData?.mixed_elo) && (
                 <div className="p-3 rounded-2xl bg-muted/40 border border-border mb-3.5 flex items-center justify-between text-center divide-x divide-border shadow-2xs">
                   <div className="flex-1 px-1">
-                    <span className="text-[9px] uppercase font-bold tracking-wider text-muted-foreground block mb-0.5">Singles</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block mb-0.5">Singles</span>
                     <span className="text-xs font-black text-foreground">
                       {playerData.singles_elo || "—"}
                     </span>
                   </div>
                   <div className="flex-1 px-1">
-                    <span className="text-[9px] uppercase font-bold tracking-wider text-muted-foreground block mb-0.5">Doubles</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block mb-0.5">Doubles</span>
                     <span className="text-xs font-black text-foreground">
                       {playerData.doubles_elo || "—"}
                     </span>
                   </div>
                   <div className="flex-1 px-1">
-                    <span className="text-[9px] uppercase font-bold tracking-wider text-muted-foreground block mb-0.5">Mixed</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block mb-0.5">Mixed</span>
                     <span className="text-xs font-black text-foreground">
                       {playerData.mixed_elo || "—"}
                     </span>

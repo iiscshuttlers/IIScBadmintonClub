@@ -24,6 +24,18 @@ function chunks<T>(items: T[]): T[][] {
   return out;
 }
 
+/**
+ * The players or push-token lookup failed. Thrown (instead of returning empty
+ * lists) so a queued row is not marked "sent" to nobody: the caller fails or
+ * requeues it.
+ */
+export class NotificationTargetsError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NotificationTargetsError";
+  }
+}
+
 export interface NotificationTargets {
   pushTokens: { user_id: string; token: string }[];
   emails: { user_id: string; email: string; iisc_email: string | null }[];
@@ -37,6 +49,7 @@ export interface NotificationTargets {
  * @param supabase The admin Supabase client (service_role)
  * @param userIds The recipients to check
  * @param prefColumn The specific category preference to check (e.g. pref_notify_smash)
+ * @throws NotificationTargetsError when either lookup fails
  */
 export async function getNotificationTargets(
   supabase: SupabaseClient,
@@ -59,7 +72,7 @@ export async function getNotificationTargets(
 
     if (playersErr || !data) {
       console.error("[getNotificationTargets] Failed to fetch players:", playersErr);
-      return { pushTokens: [], emails: [] };
+      throw new NotificationTargetsError(`players lookup failed: ${playersErr?.message ?? "no data"}`);
     }
     players.push(...data);
   }
@@ -79,9 +92,9 @@ export async function getNotificationTargets(
 
     if (tokensErr) {
       console.error("[getNotificationTargets] Failed to fetch tokens:", tokensErr);
-    } else if (tokensRows) {
-      pushTokens.push(...tokensRows);
+      throw new NotificationTargetsError(`push token lookup failed: ${tokensErr.message ?? tokensErr}`);
     }
+    if (tokensRows) pushTokens.push(...tokensRows);
   }
 
   return { pushTokens, emails: emailEnabledUsers };

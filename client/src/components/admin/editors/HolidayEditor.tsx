@@ -9,6 +9,7 @@ import {
   Holiday, Announcement, EventItem, Chapter, VideoItem, Player, FlyerItem, DynamicFlyer, AuthUser,
   inputCls, labelCls, cardCls, colorSwatchCls, toHex, parseTime, fmtTime
 } from "./shared";
+import { toDateInputValue } from "@/lib/dates";
 
 export function HolidayEditor({
   data,
@@ -35,7 +36,7 @@ export function HolidayEditor({
             <label className={labelCls}>Date</label>
             <input
               type="date"
-              value={h.date}
+              value={toDateInputValue(h.date)}
               onChange={(e) => update(i, "date", e.target.value)}
               className={inputCls}
             />

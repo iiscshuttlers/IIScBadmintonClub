@@ -1,6 +1,7 @@
 import React from "react";
 import { Building2, X, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/dates";
 
 interface CourtBookingModalProps {
   isOpen: boolean;
@@ -227,10 +228,7 @@ export function CourtBookingModal({
                   key={d}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-success/25 border border-success/50 text-[11px] font-bold text-success"
                 >
-                  {new Date(d + "T12:00:00").toLocaleDateString("en-IN", {
-                    month: "short",
-                    day: "numeric",
-                  })}
+                  {formatDate(d, { year: "never" })}
                   {bookingDates.length > 1 && (
                     <button
                       type="button"

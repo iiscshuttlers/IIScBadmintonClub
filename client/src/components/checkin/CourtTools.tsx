@@ -9,6 +9,7 @@ import { getBaseShareUrl } from "@/lib/utils";
 import { shiftSchedule, type TournamentReadiness } from "@/hooks/queries/useCheckins";
 import { MatchCodeChip, SmallButton } from "./CheckinBits";
 import { sidesLabel, useOfficialActions } from "./OfficialBoard";
+import { istDayStart } from "@/lib/dates";
 
 /**
  * Organiser court tools for match day:
@@ -79,10 +80,8 @@ const PRESETS = [10, 15, 30];
 
 /** Waiting matches the shift would move (mirrors shift_tournament_schedule). */
 export function matchesToShift(matches: ReadinessMatch[], court: string | null, now: number = Date.now()): ReadinessMatch[] {
-  const today = new Date(now);
   // Midnight in India: the database counts "today" in Asia/Kolkata.
-  const ist = new Date(today.getTime() + 330 * 60_000);
-  const from = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60_000;
+  const from = istDayStart(now)!.getTime();
   const key = court ? courtKey(court)?.toLowerCase() : null;
   return matches.filter(
     (m) =>
@@ -111,9 +110,24 @@ export function RunningLate({ data, tournamentId }: { data: TournamentReadiness;
     if (!valid || affected.length === 0) return;
     setBusy(true);
     try {
-      const res = await shiftSchedule(tournamentId, earlier ? -n : n, court || null);
+      const step = earlier ? -n : n;
+      const res = await shiftSchedule(tournamentId, step, court || null);
       toast.success(`Moved ${res.moved} match${res.moved === 1 ? "" : "es"} on ${where} ${n} min ${earlier ? "earlier" : "later"}`, {
         description: "Players on the app will get their new time.",
+        duration: 10000,
+        // Moves the same (still unstarted) matches back by the same amount.
+        action: res.moved > 0 ? {
+          label: "Undo",
+          onClick: async () => {
+            try {
+              const back = await shiftSchedule(tournamentId, -step, court || null);
+              toast.success(`Moved ${back.moved} match${back.moved === 1 ? "" : "es"} back`);
+              void qc.invalidateQueries({ queryKey: ["tournament_matches"] });
+            } catch (err: any) {
+              toast.error(err?.message || "Couldn't undo the move");
+            }
+          },
+        } : undefined,
       });
       void qc.invalidateQueries({ queryKey: ["tournament_matches"] });
     } catch (e: any) {

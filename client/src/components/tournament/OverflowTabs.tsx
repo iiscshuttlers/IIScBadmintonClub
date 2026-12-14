@@ -49,7 +49,7 @@ export function OverflowTabs({
               role="tab"
               aria-selected={isActive}
               onClick={() => onChange(tab.id)}
-              className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-black transition-all sm:text-sm ${
+              className={`inline-flex shrink-0 items-center justify-center gap-2 min-h-[44px] whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-black transition-all sm:text-sm ${
                 isActive
                   ? activeClassName
                   : "border border-border bg-card text-soft hover:border-border-strong hover:text-foreground"

@@ -2,6 +2,7 @@ import { Eye, EyeOff, Loader2, Sparkles } from "lucide-react";
 import { useAutoFeedTournaments } from "@/hooks/queries/useAutoFeedTournaments";
 import { buildAutoAnnouncements, type AutoPostStage } from "@/lib/autoAnnouncements";
 import { cardCls } from "./shared";
+import { formatDate } from "@/lib/dates";
 
 const STAGE_LABEL: Record<AutoPostStage, string> = {
   registration: "Before play",
@@ -63,7 +64,7 @@ export function AutoPostsPanel({
                   <p className="text-sm font-bold text-foreground truncate">{p.title}</p>
                   <p className="text-[11px] font-semibold text-muted-foreground">
                     {STAGE_LABEL[p.stage]}
-                    {p.date ? ` · ${p.date}` : ""}
+                    {p.date ? ` · ${formatDate(p.date) || p.date}` : ""}
                   </p>
                 </div>
                 <button

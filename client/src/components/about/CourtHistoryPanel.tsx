@@ -3,6 +3,7 @@ import { History, ChevronUp, ChevronDown, Search, Plus, Edit2, Trash2, Calendar,
 import { cn } from "@/lib/utils";
 import { formatTime12h } from "./courtSchedule.utils";
 import type { CourtReservation, BookingDisplayItem } from "./courtSchedule.types";
+import { formatDate } from "@/lib/dates";
 
 interface CourtHistoryPanelProps {
   showHistory: boolean;
@@ -190,13 +191,7 @@ export function CourtHistoryPanel({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {filteredHistoryBookings.map((item) => {
                   const isPast = item.date < todayStr;
-                  const dateObj = new Date(item.date + "T12:00:00");
-                  const dateFormatted = dateObj.toLocaleDateString("en-IN", {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  });
+                  const dateFormatted = formatDate(item.date, { weekday: "short" });
 
                   return (
                     <div
@@ -213,7 +208,7 @@ export function CourtHistoryPanel({
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span
                               className={cn(
-                                "text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                                "text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border",
                                 isPast
                                   ? "bg-muted text-muted-foreground border-border-strong"
                                   : "bg-success/20 text-success border-success/40"

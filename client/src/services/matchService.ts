@@ -98,7 +98,8 @@ export async function fetchFeedMatches(
   if (timeFilter !== "all") {
     const now = new Date();
     if (timeFilter === "today") {
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+      // Day and month boundaries are IST, the club's calendar.
+      const today = istDayStart(now)!.toISOString();
       tourneyCompletedQuery = tourneyCompletedQuery.gte("created_at", today);
       tourneyUpcomingQuery = tourneyUpcomingQuery.gte("scheduled_at", today);
     } else if (timeFilter === "week") {
@@ -107,7 +108,8 @@ export async function fetchFeedMatches(
       tourneyCompletedQuery = tourneyCompletedQuery.gte("created_at", weekAgo.toISOString());
       tourneyUpcomingQuery = tourneyUpcomingQuery.gte("scheduled_at", weekAgo.toISOString());
     } else if (timeFilter === "month") {
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const { year, month } = istParts(now)!;
+      const monthStart = istWallTime(year, month, 1).toISOString();
       tourneyCompletedQuery = tourneyCompletedQuery.gte("created_at", monthStart);
       tourneyUpcomingQuery = tourneyUpcomingQuery.gte("scheduled_at", monthStart);
     }
@@ -148,6 +150,7 @@ export async function fetchFeedMatches(
   }
 
 import type { BwfMatchState } from "@/types/umpire";
+import { istDayEnd, istDayStart, istParts, istWallTime } from "@/lib/dates";
 
 export class MatchService {
   private static liveMatchDebounceTimers: Record<string, ReturnType<typeof setTimeout>> = {};
@@ -272,7 +275,7 @@ export async function fetchTournamentMatchesForAdmin(tournamentId: string, categ
     .from("tournament_matches")
     .select(`
       *,
-      tournaments(name),
+      tournaments(name, counts_for_elo),
       player1:players!tournament_matches_player1_id_fkey(id, full_name, avatar_url),
       player2:players!tournament_matches_player2_id_fkey(id, full_name, avatar_url),
       player3:players!tournament_matches_player3_id_fkey(id, full_name, avatar_url),
@@ -289,9 +292,9 @@ export async function fetchTournamentMatchesForAdmin(tournamentId: string, categ
 }
 
 export async function fetchTodayTournamentMatches(): Promise<any[]> {
-  const today = new Date();
-  const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString();
-  const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59, 999).toISOString();
+  // "Today" is the IST day, whatever the device's zone.
+  const startOfDay = istDayStart(new Date())!.toISOString();
+  const endOfDay = istDayEnd(new Date())!.toISOString();
   
   const { data, error } = await supabase
     .from("tournament_matches")
@@ -349,18 +352,36 @@ export async function fetchLiveMatchesRow() {
   return data;
 }
 
-export async function requestTakeoverLiveMatch(matchId: string, requester: { id: string; name: string }): Promise<void> {
-  const { data } = await supabase.from("site_data").select("value").eq("key", "live_matches").maybeSingle();
-  if (!data?.value) return;
-  const lm = data.value as Record<string, any>;
-  if (!lm[matchId]) return;
-  lm[matchId].takeoverRequest = {
-    requesterId: requester.id,
-    requesterName: requester.name,
-    status: "pending",
-  };
-  const { error } = await supabase.from("site_data").upsert({ key: "live_matches", value: lm });
-  if (error) throw error;
+// The scorer-handover RPCs (20261214180000) are newer than the generated types.
+const untypedRpc = supabase as unknown as {
+  rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+};
+
+/**
+ * Ask the current scorer of a live tournament match to hand it over. Written
+ * by the server into the live snapshot in one statement (this used to rewrite
+ * the whole live-match registry from the client, racing live score writes).
+ */
+export async function requestLiveMatchTakeover(matchId: string): Promise<void> {
+  const { error } = await untypedRpc.rpc("request_live_match_takeover", { p_match_id: matchId });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Move a match's single-scorer lock to another official (or release it with
+ * null). Allowed for the current scorer, the referee, organisers and admins.
+ */
+export async function transferMatchScorer(matchId: string, toUserId: string | null): Promise<{ scorer_name?: string | null }> {
+  const { data, error } = await untypedRpc.rpc("transfer_match_scorer", { p_match_id: matchId, p_to: toUserId });
+  if (error) throw new Error(error.message);
+  return (data ?? {}) as { scorer_name?: string | null };
+}
+
+/** "retired" / "disqualified" next to a saved score, or null to clear it. */
+export async function setTournamentMatchResultNote(matchId: string, note: "retired" | "disqualified" | null): Promise<void> {
+  if (!note) return;
+  const { error } = await untypedRpc.rpc("set_tournament_match_result_note", { p_match_id: matchId, p_note: note });
+  if (error) throw new Error(error.message);
 }
 
 export async function setMatchAlert(message: string): Promise<void> {

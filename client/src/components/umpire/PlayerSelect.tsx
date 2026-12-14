@@ -167,7 +167,7 @@ export function PlayerSelect({
                         </span>
                       )}
                       {p._isSuggested && !isAlreadyAdded && (
-                        <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border ${
+                        <span className={`text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border ${
                           activeIndex === idx
                             ? "text-warning bg-warning/15 border-warning"
                             : "text-warning bg-warning/10 border-warning/30"

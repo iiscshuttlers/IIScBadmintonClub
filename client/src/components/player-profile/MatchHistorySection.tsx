@@ -8,6 +8,7 @@ import { shareMatch } from "@/lib/shareMatch";
 import { compareSides } from "@/lib/comparison";
 import { fetchComparisonRows } from "@/services/comparisonService";
 import { BeautifulScoreDisplay } from "@/components/feed/BeautifulScoreDisplay";
+import { formatDate, formatTime } from "@/lib/dates";
 
 function getRoundLabel(m: any): string | null {
   if (m.is_friendly !== false) return null; // friendly matches don't have rounds usually, or we hide them
@@ -309,7 +310,7 @@ export function MatchHistorySection({
                               <div className="sm:col-span-2 flex flex-col justify-center items-start gap-1.5 flex-1">
                                 <div className="flex items-center gap-2">
                                   <span
-                                    className={`text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md shadow-sm ${
+                                    className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md shadow-sm ${
                                       isFriendly
                                         ? "bg-gradient-to-r from-info to-info text-on-accent shadow-info/20 border border-info/20"
                                         : "bg-gradient-to-r from-warning to-secondary text-on-accent shadow-warning/20 border border-warning/20"
@@ -336,18 +337,10 @@ export function MatchHistorySection({
                             {/* Mobile Date */}
                             <div className="sm:hidden flex flex-col items-end">
                               <div className="text-[10px] font-bold text-muted-foreground">
-                                {matchDate.toLocaleDateString("en-IN", {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "2-digit",
-                                })}
+                                {formatDate(matchDate, { year: "auto" })}
                               </div>
-                              <div className="text-[9px] font-medium text-muted-foreground">
-                                {matchDate.toLocaleTimeString("en-IN", {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                  hour12: true,
-                                })}
+                              <div className="text-[10px] font-medium text-muted-foreground">
+                                {formatTime(matchDate)}
                               </div>
                             </div>
                           </div>
@@ -357,7 +350,7 @@ export function MatchHistorySection({
                             <div className="flex flex-col gap-1.5">
                               {partner && (
                                 <div className="flex items-center gap-2 mb-0.5 leading-none">
-                                  <span className="text-[9px] font-black text-muted-foreground uppercase w-6 text-right">with</span>
+                                  <span className="text-[10px] font-black text-muted-foreground uppercase w-6 text-right">with</span>
                                   <button 
                                     onClick={(e) => { e.stopPropagation(); partner.id && setLocation(`/player/${partner.id}`); }} 
                                     className={`text-sm font-bold transition-colors text-left truncate ${getGenderColor(partner.gender)}`}
@@ -369,9 +362,9 @@ export function MatchHistorySection({
                               {opponents.map((opp, i) => (
                                 <div key={i} className="flex items-center gap-2 leading-none">
                                   {i === 0 ? (
-                                    <span className="text-[9px] font-black text-muted-foreground uppercase w-6 text-right">vs</span>
+                                    <span className="text-[10px] font-black text-muted-foreground uppercase w-6 text-right">vs</span>
                                   ) : (
-                                    <span className="text-[9px] font-black text-muted-foreground uppercase w-6 text-right">&</span>
+                                    <span className="text-[10px] font-black text-muted-foreground uppercase w-6 text-right">&</span>
                                   )}
                                   <button
                                     onClick={(e) => { e.stopPropagation(); opp?.id && setLocation(`/player/${opp.id}`); }}
@@ -406,18 +399,10 @@ export function MatchHistorySection({
                           <div className="hidden sm:col-span-3 sm:flex items-center justify-end gap-3 text-right">
                             <div>
                               <div className="text-xs font-bold text-soft">
-                                {matchDate.toLocaleDateString("en-IN", {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                })}
+                                {formatDate(matchDate)}
                               </div>
                               <div className="text-[10px] text-muted-foreground font-medium">
-                                {matchDate.toLocaleTimeString("en-IN", {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                  hour12: true,
-                                })}
+                                {formatTime(matchDate)}
                               </div>
                             </div>
                             <button

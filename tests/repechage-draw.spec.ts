@@ -1,6 +1,9 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { generateRepechageBracket } from "../client/src/lib/repechageBracket";
 
+// IST date-only string for today (IST is UTC+5:30, no daylight saving).
+const TODAY_IST = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10); // date-ok: test fixture
+
 /**
  * Seeded + repechage draw on the public tournament page, against a fixture
  * API (no real database): the early stages show as lists, slots read
@@ -58,8 +61,10 @@ const tournament = {
   name: "Staff Repechage Fixture",
   description: "Fixture",
   status: "active",
-  start_date: "2026-12-10",
-  end_date: "2026-12-10",
+  // Today (IST), so the draw stays "live" whatever day the suite runs: a fixed
+  // date in the past makes the page open on Results instead of Overview.
+  start_date: TODAY_IST,
+  end_date: TODAY_IST,
   venue: "Gymkhana Courts",
   location: "Gymkhana Courts",
   categories: ["XD"],
@@ -126,7 +131,8 @@ test.describe("seeded + repechage draw", () => {
   });
 
   test("overview explains the format", async ({ page }) => {
-    await page.goto(`/tournaments/${TOURNAMENT_ID}`, { waitUntil: "domcontentloaded" });
+    // Open Overview itself: the default tab depends on the day (Match Centre while live).
+    await page.goto(`/tournaments/${TOURNAMENT_ID}/overview`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "How this draw works" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/Mixed Doubles uses a seeded draw with a second chance/)).toBeVisible();
   });

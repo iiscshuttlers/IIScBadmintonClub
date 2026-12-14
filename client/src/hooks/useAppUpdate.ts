@@ -10,7 +10,7 @@ import {
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { fetchSiteData } from "@/lib/siteData";
-import { LIVE_APP_VERSION_URL, newerVersion, type AppVersionRecord } from "@/lib/appVersion";
+import { LIVE_APP_VERSION_URL, minimumVersionCode, newerVersion, type AppVersionRecord } from "@/lib/appVersion";
 
 export type AppUpdateInfo = {
   versionName: string;
@@ -18,6 +18,8 @@ export type AppUpdateInfo = {
   downloadUrl: string;
   /** Unique token for this specific prompt to track dismissals. */
   promptToken: string;
+  /** This build is below the minimum the server supports: the dialog can't be dismissed. */
+  required: boolean;
 };
 
 type AppUpdateContextValue = {
@@ -73,6 +75,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
         const installed = Number.parseInt(info.build, 10);
         const required = Number(latest?.versionCode);
         if (!Number.isFinite(installed) || !Number.isFinite(required)) return;
+        const mustUpdate = installed < minimumVersionCode(record, website);
 
         if (installed < required) {
           setUpdateInfo({
@@ -82,7 +85,14 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
               latest.downloadUrl ??
               "https://play.google.com/store/apps/details?id=shuttlers.iisc.com",
             promptToken: `${required}:${latest?.forcedAt ?? ""}`,
+            required: mustUpdate,
           });
+
+          // Below the supported minimum: always show it, it can't be skipped.
+          if (mustUpdate) {
+            setIsDialogOpen(true);
+            return;
+          }
 
           // Re-prompt when the admin forces again, even at the same version:
           // `forcedAt` changes on every force, so a user who dismissed once is
@@ -117,7 +127,10 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openUpdateDialog = useCallback(() => setIsDialogOpen(true), []);
-  const dismissUpdate = useCallback(() => setIsDialogOpen(false), []);
+  // A required update stays on screen (the Play Store opens from its button).
+  const dismissUpdate = useCallback(() => {
+    if (!updateInfo?.required) setIsDialogOpen(false);
+  }, [updateInfo]);
   const skipUpdate = useCallback((promptToken: string) => {
     localStorage.setItem(DONT_REMIND_KEY, promptToken);
     setIsDialogOpen(false);

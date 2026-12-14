@@ -2,6 +2,7 @@ import React from "react";
 import { X, CheckCircle2, AlertCircle, Plus, Edit2, Trash2 } from "lucide-react";
 import { formatTime12h } from "./courtSchedule.utils";
 import type { BookingDisplayItem } from "./courtSchedule.types";
+import { formatDate } from "@/lib/dates";
 
 export interface CourtStatusInfo {
   isHoliday: boolean;
@@ -57,11 +58,7 @@ export function CourtDetailsModal({
                 Court C{selectedCourtDetails} Details
               </h3>
               <p className="text-[11px] sm:text-xs text-muted-foreground">
-                {new Date(selectedDate + "T12:00:00").toLocaleDateString("en-IN", {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                })}
+                {formatDate(selectedDate, { weekday: "short", year: "never" })}
               </p>
             </div>
           </div>

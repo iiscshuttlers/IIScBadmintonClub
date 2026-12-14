@@ -49,14 +49,19 @@ describe("groupByEventRound", () => {
 });
 
 describe("dayChipLabel", () => {
-  const now = new Date(2026, 10, 14, 9, 0);
+  const now = new Date("2026-11-14T03:30:00Z"); // 9:00 am IST
   it("names nearby days", () => {
     expect(dayChipLabel("2026-11-14", now)).toBe("Today");
     expect(dayChipLabel("2026-11-15", now)).toBe("Tomorrow");
     expect(dayChipLabel("2026-11-13", now)).toBe("Yesterday");
   });
   it("formats other days", () => {
-    expect(dayChipLabel("2026-11-20", now)).toMatch(/20/);
+    expect(dayChipLabel("2026-11-20", now)).toBe("Fri, 20 Nov");
+  });
+  it("uses the IST day, not the device's", () => {
+    // 11:50 pm IST on the 14th is already the 15th in UTC+14 and still the 14th in UTC-11.
+    const lateNight = new Date("2026-11-14T18:20:00Z");
+    expect(dayChipLabel("2026-11-14", lateNight)).toBe("Today");
   });
 });
 

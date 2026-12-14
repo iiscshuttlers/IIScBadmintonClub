@@ -8,6 +8,7 @@ import { useMatchPresence } from "@/hooks/queries/useCheckins";
 import { SpectatorChip } from "@/components/checkin/CheckinBits";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { isVenueDataStale, venueTournamentUrl } from "@/lib/venueDisplay";
+import { formatTime } from "@/lib/dates";
 
 export default function VenueScoreboardPage() {
   const { id: tournamentId = "" } = useParams<{ id: string }>();
@@ -63,7 +64,7 @@ export default function VenueScoreboardPage() {
   }, [queues, selectedCourt]);
 
   const lastConfirmed = open.updatedAt
-    ? new Date(open.updatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
+    ? formatTime(open.updatedAt)
     : null;
   const stale = isVenueDataStale(open.updatedAt, clock);
   const publicUrl = venueTournamentUrl(tournamentId);
@@ -189,7 +190,7 @@ export default function VenueScoreboardPage() {
           <a href={publicUrl} className="underline underline-offset-2" aria-label="Open the public tournament page">
             Public tournament
           </a>
-          <span>· IISc Shuttlers Venue Display</span>
+          <span>· IISc Badminton Club Venue Display</span>
         </div>
       </footer>
     </div>

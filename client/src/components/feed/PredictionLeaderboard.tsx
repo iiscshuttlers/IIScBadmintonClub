@@ -86,7 +86,7 @@ export function PredictionLeaderboard() {
                 </p>
                 <div className="flex items-center gap-1 flex-wrap">
                   {stat.badges.map((b, idx) => (
-                    <span key={idx} className="text-[9px] font-black uppercase tracking-wider text-individual bg-individual/15 px-1.5 py-0.5 rounded">
+                    <span key={idx} className="text-[10px] font-black uppercase tracking-wider text-individual bg-individual/15 px-1.5 py-0.5 rounded">
                       {b}
                     </span>
                   ))}

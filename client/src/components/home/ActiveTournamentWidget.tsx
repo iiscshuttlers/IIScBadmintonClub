@@ -12,6 +12,8 @@ import { BarChart2, Plus, Minus } from "lucide-react";
 import { useAnyTournamentLive } from "@/hooks/queries/useAnyTournamentLive";
 import { HomeLiveStrip } from "@/components/home/HomeLiveStrip";
 import { friendlySlotLabel } from "@/lib/slotLabel";
+import { addDays, formatDate, formatTime as formatTimeIST, istDayEnd, istDayKey, istDayStart, todayIST } from "@/lib/dates";
+import { isTournamentLive } from "@/lib/tournaments";
 
 /**
  * Home "Happening now": the active tournament, live score tickers for every
@@ -50,37 +52,32 @@ export function ActiveTournamentWidget() {
   const [showTodayMatches, setShowTodayMatches] = useState(false);
   const [showPolls, setShowPolls] = useState(false);
   const [loadingToday, setLoadingToday] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  /** The IST day shown, "YYYY-MM-DD". */
+  const [selectedDate, setSelectedDate] = useState<string>(() => todayIST());
 
   useEffect(() => {
     let cancelled = false;
     fetchActiveTournamentRows()
-      .then((tourneys) => { if (!cancelled) setTournament(tourneys?.[0] ?? null); })
+      // Same "live" rule as the Tournaments page (dates + organiser status).
+      .then((tourneys) => { if (!cancelled) setTournament(tourneys?.find(isTournamentLive) ?? null); })
       .catch((err) => console.error("Error fetching active tournament:", err))
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
 
-  async function fetchTodayMatches(dateToFetch: Date = selectedDate) {
+  async function fetchTodayMatches(dateToFetch: string = selectedDate) {
     setLoadingToday(true);
     try {
-      // Pad the search window by 24 hours on each side to avoid timezone cutoff issues when querying Supabase.
-      const queryStart = new Date(dateToFetch);
-      queryStart.setDate(queryStart.getDate() - 1);
-      queryStart.setHours(0, 0, 0, 0);
-
-      const queryEnd = new Date(dateToFetch);
-      queryEnd.setDate(queryEnd.getDate() + 1);
-      queryEnd.setHours(23, 59, 59, 999);
+      // The IST day's window: 00:00 to 23:59:59.999 IST.
+      const queryStart = istDayStart(dateToFetch)!;
+      const queryEnd = istDayEnd(dateToFetch)!;
 
       // tournament_matches is the correct table for scheduled tournament matches
       const data = await fetchTournamentMatchesScheduledBetween(queryStart.toISOString(), queryEnd.toISOString());
 
       if (data) {
-        const targetDateStr = toLocalISOString(dateToFetch);
-        
         const mapped: TodayMatch[] = (data as any[])
-          .filter(m => m.scheduled_at && toLocalISOString(new Date(m.scheduled_at)) === targetDateStr)
+          .filter(m => m.scheduled_at && istDayKey(m.scheduled_at) === dateToFetch)
           .filter(m => m.status !== "draft" || isAdmin)
           .map((m) => ({
             id: m.id,
@@ -132,8 +129,7 @@ export function ActiveTournamentWidget() {
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.value) {
-      const [year, month, day] = e.target.value.split('-').map(Number);
-      const newDate = new Date(year, month - 1, day);
+      const newDate = e.target.value;
       setSelectedDate(newDate);
       if (showTodayMatches) {
         fetchTodayMatches(newDate);
@@ -142,23 +138,14 @@ export function ActiveTournamentWidget() {
   };
 
   const adjustDate = (days: number) => {
-    const newDate = new Date(selectedDate);
-    newDate.setDate(newDate.getDate() + days);
+    const newDate = addDays(selectedDate, days);
     setSelectedDate(newDate);
     if (showTodayMatches) {
       fetchTodayMatches(newDate);
     }
   };
 
-  const toLocalISOString = (d: Date) => {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  };
-
-  const formatTime = (dt: string | null) => {
-    if (!dt) return "";
-    return new Date(dt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-  };
+  const formatTime = (dt: string | null) => formatTimeIST(dt);
 
   if (loading) return null;
 
@@ -257,7 +244,7 @@ export function ActiveTournamentWidget() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <h4 className="text-xs font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
                   <Calendar className="w-3.5 h-3.5 text-info" />
-                  {selectedDate.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+                  {formatDate(selectedDate, { weekday: "long", month: "long", year: "never" })}
                 </h4>
                 <div className="flex items-center gap-1.5">
                   <button onClick={() => adjustDate(-1)} className="p-1 rounded-lg bg-muted hover:bg-muted-strong text-soft border border-border-strong transition-colors">
@@ -266,7 +253,7 @@ export function ActiveTournamentWidget() {
                   <input 
                     type="date" 
                     className="bg-muted border border-border-strong text-soft rounded-lg px-2 py-1 text-sm font-semibold focus:ring-2 focus:ring-info outline-none"
-                    value={toLocalISOString(selectedDate)}
+                    value={selectedDate}
                     onChange={handleDateChange}
                   />
                   <button onClick={() => adjustDate(1)} className="p-1 rounded-lg bg-muted hover:bg-muted-strong text-soft border border-border-strong transition-colors">
@@ -321,7 +308,7 @@ export function ActiveTournamentWidget() {
                             <span className="text-[10px] font-black text-muted-foreground shrink-0">
                               {formatTime(m.scheduled_at) || "--:--"}
                             </span>
-                            <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0 ${getCategoryColorClass(m.category)}`}>
+                            <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0 ${getCategoryColorClass(m.category)}`}>
                               {m.category?.slice(0,2) || "TBD"}
                             </span>
                             {m.round_name && (
@@ -354,7 +341,7 @@ export function ActiveTournamentWidget() {
                                 })}
                               </div>
                             ) : m.status === "in_progress" ? (
-                              <span className="text-[9px] font-black uppercase tracking-wider text-live px-2 py-0.5 bg-live/10 border border-live/20 rounded-full flex items-center gap-1.5 shadow-sm shadow-live/10">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-live px-2 py-0.5 bg-live/10 border border-live/20 rounded-full flex items-center gap-1.5 shadow-sm shadow-live/10">
                                 <span className="w-1.5 h-1.5 rounded-full bg-danger animate-pulse"></span>
                                 LIVE
                               </span>

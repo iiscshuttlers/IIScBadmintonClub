@@ -144,7 +144,7 @@ export function PlayerSelect({
               >
                 <span className="truncate">{p.full_name}</span>
                 {p.is_guest && (
-                  <span className={`shrink-0 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full ${
+                  <span className={`shrink-0 text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full ${
                     selectedIndex === idx
                       ? "bg-primary-foreground/20 text-primary-foreground"
                       : "bg-individual/15 text-individual"

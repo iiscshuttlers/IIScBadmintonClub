@@ -6,6 +6,7 @@ import type { MatchSide, MatchView } from "@/lib/matchView";
 import { FormChips } from "@/components/match/MatchPrimitives";
 import { useRecentForm } from "@/hooks/queries/useRecentForm";
 import { usePlayerNames } from "@/hooks/queries/usePlayerNames";
+import { formatDate } from "@/lib/dates";
 
 /**
  * H2H & form (FotMob / BWF pre-match context). Tournament matches only:
@@ -84,7 +85,7 @@ export function MatchH2HTab({ view }: { view: MatchView }) {
                     <span className="font-semibold">{m.aWon ? s1.label : s2.label}</span> won
                     {m.score ? <span className="font-mono tabular-nums text-muted-foreground"> · {m.score}</span> : null}
                     <span className="block text-xs text-muted-foreground truncate">
-                      {[m.where, m.date ? new Date(m.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null]
+                      {[m.where, m.date ? formatDate(m.date) || null : null]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>

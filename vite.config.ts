@@ -177,9 +177,11 @@ const VENDOR_CHUNKS: Record<string, string[]> = {
     "@tanstack/react-query-persist-client",
     "@tanstack/query-sync-storage-persister",
   ],
-  sentry: ["@sentry", "@sentry-internal"],
   supabase: ["@supabase"],
-  firebase: ["firebase", "@firebase"],
+  // Sentry and Firebase are only imported on demand (lib/monitoring.ts,
+  // web push). Under Vite 8 a named group for them also captured shared code
+  // the first screen needs, which put the whole SDK back into startup, so the
+  // bundler splits them on its own.
 };
 
 const CHUNK_BY_PACKAGE = new Map<string, string>(
@@ -210,6 +212,20 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
 // with build.gradle); package.json's version is not bumped on release.
 const appVersionPath = path.resolve(PROJECT_ROOT, "client/public/data/app-version.json");
 const appVersionName: string = JSON.parse(fs.readFileSync(appVersionPath, "utf-8")).versionName ?? pkg.version;
+// Changes on every build. The website compares its own id with the deployed
+// build-id.json to notice a newer deploy (lib/webUpdate.ts).
+const buildId: string = (process.env.GITHUB_SHA ?? "").slice(0, 12) || Date.now().toString(36);
+
+/** Emits build-id.json next to index.html so open tabs can spot a new deploy. */
+function buildIdPlugin(): Plugin {
+  return {
+    name: "iisc-build-id",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "build-id.json", source: JSON.stringify({ buildId }) });
+    },
+  };
+}
 
 export default defineConfig(({ command }) => {
   // 🔥 CRITICAL FIX
@@ -230,10 +246,12 @@ export default defineConfig(({ command }) => {
       __APP_VERSION__: JSON.stringify(pkg.version),
       // Sentry release tag, e.g. shuttlers.iisc.com@4.35 (matches the Play build).
       "import.meta.env.VITE_APP_VERSION_NAME": JSON.stringify(appVersionName),
+      "import.meta.env.VITE_BUILD_ID": JSON.stringify(buildId),
     },
     plugins: [
       react(),
       tailwindcss(),
+      buildIdPlugin(),
       // The Manus runtime is injected inline into index.html: a second
       // React/CSS payload plus an `unload` listener that Chrome blocks with a
       // Permissions-Policy violation. Never ship it, and in dev load it only on
@@ -246,9 +264,9 @@ export default defineConfig(({ command }) => {
         selfDestroying: true,
         injectRegister: false,
         manifest: {
-          name: "IISc Shuttlers",
-          short_name: "Shuttlers",
-          description: "IISc Badminton Club Application",
+          name: "IISc Badminton Club",
+          short_name: "IISc Badminton",
+          description: "Tournaments, live scores and players of the IISc Badminton Club",
           theme_color: "#0a1020", // Floodlight (default theme) background; the app updates the meta tag per theme
           background_color: "#0a1020",
           display: "fullscreen",
@@ -274,7 +292,8 @@ export default defineConfig(({ command }) => {
             {
               name: "Live Scores",
               short_name: "Live",
-              url: (isGithubPages ? "/IIScBadmintonClub/" : "/") + "pulse",
+              // Home's "Happening now" (Pulse, the old target, was retired).
+              url: isGithubPages ? "/IIScBadmintonClub/" : "/",
               icons: [{ src: manifestIconPath("icon-192.png"), sizes: "192x192", type: "image/png" }],
             },
             {
@@ -310,7 +329,7 @@ export default defineConfig(({ command }) => {
       outDir: path.resolve(import.meta.dirname, "dist"),
       emptyOutDir: true,
       rollupOptions: {
-        // capacitor-native-biometric used to be listed as `external` while it was
+        // The biometric plugin (now @capgo/capacitor-native-biometric) used to be listed as `external` while it was
         // uninstalled. It is a real dependency now and is loaded via dynamic
         // import behind a Capacitor.isNativePlatform() guard, so Rollup must be
         // allowed to resolve and chunk it — marking it external would emit a

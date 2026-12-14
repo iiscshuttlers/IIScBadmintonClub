@@ -62,10 +62,10 @@ export function UmpireSetupScreen({
         {/* Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 min-w-0">
-            <span className={`text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-lg text-foreground shrink-0 ${badgeCls}`}>
+            <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-lg text-foreground shrink-0 ${badgeCls}`}>
               {tm.category}
             </span>
-            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-wider truncate">
+            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider truncate">
               {tm.round_name} · {tm.match_code}
             </span>
           </div>
@@ -80,13 +80,13 @@ export function UmpireSetupScreen({
         {/* Teams — inline */}
         <div className="flex items-center justify-between gap-2 mb-3 px-1">
           <span className="text-foreground font-black text-xs truncate flex-1">{friendlySlotLabel(tm.team1_label ?? "TBD")}</span>
-          <span className="text-[9px] font-black text-danger shrink-0">vs</span>
+          <span className="text-[10px] font-black text-danger shrink-0">vs</span>
           <span className="text-foreground font-black text-xs truncate flex-1 text-right">{friendlySlotLabel(tm.team2_label ?? "TBD")}</span>
         </div>
 
         {/* Scoring config (editable) */}
         <div className="bg-muted/60 rounded-xl p-3 space-y-2 mb-3 border border-border-strong/50">
-          <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Scoring</p>
+          <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Scoring</p>
           <div className="flex gap-1.5">
             {[1, 3, 5].map((sets) => (
               <button
@@ -135,7 +135,7 @@ export function UmpireSetupScreen({
 
         {/* Server selection */}
         <div className="bg-muted/60 rounded-xl p-3 space-y-2 mb-3 border border-border-strong/50">
-          <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">First Server</p>
+          <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">First Server</p>
           <div className="grid grid-cols-2 gap-1.5">
             {[
               { team: 1, label: tm.team1_label ?? "Team 1" },
@@ -163,7 +163,7 @@ export function UmpireSetupScreen({
           </div>
           {isDoublesMatch && (
             <>
-              <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest pt-0.5">
+              <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest pt-0.5">
                 Server within team
               </p>
               <div className="grid grid-cols-2 gap-1.5">
@@ -188,7 +188,7 @@ export function UmpireSetupScreen({
                 })}
               </div>
 
-              <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest pt-0.5">
+              <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest pt-0.5">
                 First Receiver <span className="normal-case text-muted-foreground">(BWF 9.4)</span>
               </p>
               <div className="grid grid-cols-2 gap-1.5">

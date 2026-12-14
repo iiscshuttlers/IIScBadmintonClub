@@ -42,7 +42,8 @@ describe("buildAdminActionCards", () => {
   it("is explicit that sync failures are only those on this device", () => {
     const [card] = buildAdminActionCards({ ...base, unsyncedOnThisDevice: 1, tournaments: [] });
     expect(card.title).toMatch(/on this device/);
-    expect(card.href).toBe("#umpire");
+    // The umpire screen is its own page (/umpire), not an /admin panel.
+    expect(card.href).toBe("/umpire");
   });
 
   it("does not turn an unreadable device queue into a false all-clear", () => {

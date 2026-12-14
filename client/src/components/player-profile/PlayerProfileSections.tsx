@@ -329,7 +329,7 @@ export function EquipmentArsenalSection({
                         <div className="flex items-center gap-2 mb-1">
                           <h3 className="font-black text-lg text-foreground">{item.data.name}</h3>
                           {item.isMain && (
-                            <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 bg-individual text-on-accent rounded-lg">Primary</span>
+                            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 bg-individual text-on-accent rounded-lg">Primary</span>
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-foreground/60 font-medium">
@@ -370,12 +370,12 @@ export function EquipmentArsenalSection({
                         </svg>
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[9px] uppercase tracking-[0.15em] text-info font-black mb-0.5">Footwear</div>
+                        <div className="text-[10px] uppercase tracking-[0.15em] text-info font-black mb-0.5">Footwear</div>
                         <div className="font-bold text-base text-foreground/90 truncate">{item.data.name}</div>
                       </div>
                     </div>
                     {item.data.primary && (
-                      <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 bg-info text-on-accent rounded-lg shrink-0">Primary</span>
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 bg-info text-on-accent rounded-lg shrink-0">Primary</span>
                     )}
                   </div>
                 </div>
@@ -405,7 +405,7 @@ export function EquipmentArsenalSection({
                       </svg>
                     </div>
                     <div>
-                      <div className="text-[9px] uppercase tracking-[0.15em] text-individual font-black mb-0.5">Apparel</div>
+                      <div className="text-[10px] uppercase tracking-[0.15em] text-individual font-black mb-0.5">Apparel</div>
                       <div className="font-bold text-base text-foreground/90">{item.data.name}</div>
                     </div>
                   </div>
@@ -448,6 +448,7 @@ const TIMELINE_COLORS = [
 ];
 
 import { useArchivedTournaments } from "@/hooks/useArchivedTournaments";
+import { currentYearIST } from "@/lib/dates";
 
 export function CareerHighlightsSection({ player }: { player: any }) {
   const { archivedTournaments } = useArchivedTournaments();
@@ -472,7 +473,7 @@ export function CareerHighlightsSection({ player }: { player: any }) {
       .map((w) => {
         const isWinner = isPlayerInString(w.winner);
         const yearMatch = t.startDate.match(/^(\d{4})/);
-        const year = yearMatch ? yearMatch[1] : new Date().getFullYear().toString();
+        const year = yearMatch ? yearMatch[1] : String(currentYearIST());
         
         return {
           year,
@@ -576,7 +577,7 @@ export function CareerHighlightsSection({ player }: { player: any }) {
                   </div>
                   {/* Card */}
                   <div className="flex-1 bg-foreground/5 shadow-sm dark:shadow-none rounded-xl p-4 border border-foreground/8 hover:border-foreground/15 hover:bg-foreground/8 hover:-translate-y-0.5 transition-all duration-300">
-                    <div className="text-[9px] font-black uppercase tracking-[0.18em] text-foreground/60 mb-1">
+                    <div className="text-[10px] font-black uppercase tracking-[0.18em] text-foreground/60 mb-1">
                       {h.year}
                     </div>
                     <div className="text-sm font-black text-foreground leading-snug">

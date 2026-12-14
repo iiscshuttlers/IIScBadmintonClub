@@ -29,6 +29,7 @@ import { TeamSquadView } from '@/components/events/TeamSquadView';
 import { StatusChip } from '@/components/tournament/StatusChip';
 import { WatchTieButton } from '@/components/events/WatchTieButton';
 import { toast } from 'sonner';
+import { formatTime } from "@/lib/dates";
 
 interface Props {
   isOpen: boolean;
@@ -213,7 +214,7 @@ export function TieVisualLineupModal({
                 <span className="text-muted-foreground">-</span>
                 <span className="text-primary">{tie.score_team_b ?? 0}</span>
               </div>
-              <span className="text-[9px] sm:text-[10px] font-black tracking-widest text-muted-foreground uppercase mt-0.5">TIE SCORE</span>
+              <span className="text-[10px] sm:text-[10px] font-black tracking-widest text-muted-foreground uppercase mt-0.5">TIE SCORE</span>
             </div>
 
             {/* Team B */}
@@ -590,7 +591,7 @@ export function TieVisualLineupModal({
                               VS
                             </div>
                           )}
-                          <span className="text-[9px] font-bold text-muted-foreground mt-1 uppercase">
+                          <span className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
                             {rubber.best_of_sets ? `Best of ${rubber.best_of_sets}` : 'Best of 3'}
                           </span>
                         </div>
@@ -665,7 +666,7 @@ export function TieVisualLineupModal({
                           <Eye className="w-3 h-3 text-primary" />
                           Revealed by: <strong className="text-soft">{rubber.revealer.full_name}</strong>
                         </span>
-                        <span>{new Date(rubber.revealed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span>{formatTime(rubber.revealed_at)}</span>
                       </div>
                     )}
                   </div>

@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { TeamFormatConfigPanel, RubberConfig } from '@/components/admin/TeamFormatConfigPanel';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { currentYearIST, todayIST } from "@/lib/dates";
 
 const PageTransition = ({ children }: { children: React.ReactNode }) => (
   <motion.div
@@ -278,13 +279,13 @@ export default function HostTournamentWizard() {
       const payload: any = {
         name,
         venue: location,
-        start_date: startDate || new Date().toISOString().split('T')[0],
+        start_date: startDate || todayIST(),
         end_date: endDate || null,
         tournament_type: formatFamily === 'TEAM' ? 'team' : 'open',
         bracket_format: 'single_elimination',
         status: 'draft',
         created_by: session.user.id,
-        year: new Date().getFullYear(),
+        year: currentYearIST(),
         categories: ['MS', 'WS', 'MD', 'WD', 'XD'],
         description: `Format: ${formatFamily === 'TEAM' ? (format === 'standard' ? 'BWF Standard' : 'Custom Format') : 'Open Event'}`,
         format_family: formatFamily,

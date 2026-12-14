@@ -9,11 +9,11 @@ const base = { tournament_name: "IISc Open 2026", category: "MD" };
 describe("formatIST", () => {
   it("shows India time", () => {
     // 12:30 UTC = 6 PM IST, a Friday.
-    expect(formatIST("2026-11-27T12:30:00Z")).toBe("Fri 27 Nov, 6 PM");
-    expect(formatIST("2026-11-27T12:45:00Z")).toBe("Fri 27 Nov, 6:15 PM");
+    expect(formatIST("2026-11-27T12:30:00Z")).toBe("Fri 27 Nov, 6 pm");
+    expect(formatIST("2026-11-27T12:45:00Z")).toBe("Fri 27 Nov, 6:15 pm");
     // 20:00 UTC Friday = 1:30 AM Saturday in India.
-    expect(formatIST("2026-11-27T20:00:00Z")).toBe("Sat 28 Nov, 1:30 AM");
-    expect(formatIST("2026-11-27T12:30:00Z", { withYear: true })).toBe("Fri 27 Nov 2026, 6 PM");
+    expect(formatIST("2026-11-27T20:00:00Z")).toBe("Sat 28 Nov, 1:30 am");
+    expect(formatIST("2026-11-27T12:30:00Z", { withYear: true })).toBe("Fri 27 Nov 2026, 6 pm");
   });
   it("is empty for nothing", () => {
     expect(formatIST(null)).toBe("");
@@ -60,7 +60,7 @@ describe("buildRegistrationNotice", () => {
 describe("reminder texts", () => {
   it("no partner, with the IST deadline", () => {
     expect(incompleteEntryText({ ...base, kind: "x", reason: "no_partner", deadline: "2026-11-27T12:30:00Z" }))
-      .toBe("You're entered in Men's Doubles without a partner. Pick a partner before Fri 27 Nov, 6 PM, or turn on 'Looking for a partner'.");
+      .toBe("You're entered in Men's Doubles without a partner. Pick a partner before Fri 27 Nov, 6 pm, or turn on 'Looking for a partner'.");
   });
   it("no partner, already looking", () => {
     expect(incompleteEntryText({ ...base, kind: "x", reason: "no_partner", looking: true })).toContain("open My entry to see the others looking");
@@ -90,12 +90,12 @@ describe("share kit", () => {
   ];
   it("lists open categories with deadlines", () => {
     const t = shareText("IISc Open", cats, "https://x/t");
-    expect(t).toContain("• Men's Doubles (closes Fri 27 Nov, 6 PM)");
+    expect(t).toContain("• Men's Doubles (closes Fri 27 Nov, 6 pm)");
     expect(t).not.toContain("Mixed");
     expect(t).toContain("https://x/t");
   });
   it("closing tomorrow lists still-open categories", () => {
-    expect(closingTomorrowText("IISc Open", cats, "l")).toContain("Men's Doubles: closes Fri 27 Nov, 6 PM");
+    expect(closingTomorrowText("IISc Open", cats, "l")).toContain("Men's Doubles: closes Fri 27 Nov, 6 pm");
   });
 });
 

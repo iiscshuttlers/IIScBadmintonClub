@@ -15,6 +15,7 @@ import {
 } from "@/lib/correctionPreview";
 import { fetchAuditEvents, previewTournamentMatchCorrection, undoTournamentMatchCorrection } from "@/services/correctionService";
 import { applyTournamentMatchCorrection } from "@/services/tournamentService";
+import { formatDateTime } from "@/lib/dates";
 
 /**
  * Controlled result correction (WP7):
@@ -393,7 +394,7 @@ export function MatchCorrectionDialog({
                     <li key={e.id} className="text-xs">
                       <span className="font-bold">{auditActionLabel(e.action)}</span>{" "}
                       <span className="text-muted-foreground">
-                        {new Date(e.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                        {formatDateTime(e.created_at, { year: "auto" })}
                         {e.actor_email ? ` · ${e.actor_email}` : ""}
                       </span>
                       {(e.before?.score != null || e.after?.score != null) && (

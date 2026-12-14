@@ -11,6 +11,7 @@ import { clockLabel, nextMatchFor, sameCourt } from "@/lib/matchReadiness";
 import { courtKey, courtLabel } from "@/lib/matchView";
 import { friendlySlotLabel } from "@/lib/slotLabel";
 import { matchPath, tournamentPath } from "@/lib/tournamentRoutes";
+import { AlertsNudge } from "@/components/notifications/AlertsNudge";
 
 /** Umpires, referees and organisers of this tournament (or club umpires/admins). */
 function useIsOfficial(tournamentId: string, ids: string[], clubOfficial: boolean) {
@@ -136,6 +137,10 @@ export default function CourtCheckinPage() {
                 : "The organisers can see you're here. Your match doesn't have a court yet. You'll get a notification when it does."}
             </p>
           </div>
+        )}
+
+        {state.kind === "done" && (
+          <AlertsNudge context="checkin" signedIn={!!session} text="Get a notification when you're called to court." />
         )}
 
         {state.kind === "error" && (

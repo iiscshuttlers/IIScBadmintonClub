@@ -152,7 +152,7 @@ export function TeamsTab({ searchQuery = "", tournamentFilter = "All" }: TeamsTa
                       <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       {Math.round((team.matches_won / team.matches_played) * 100)}%
                     </div>
-                    <div className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-0.5">
+                    <div className="text-[10px] sm:text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-0.5">
                       {team.matches_won}W - {team.matches_played - team.matches_won}L ({team.matches_played}P)
                     </div>
                   </div>

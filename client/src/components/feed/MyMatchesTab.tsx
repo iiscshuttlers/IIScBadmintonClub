@@ -6,6 +6,7 @@ import { Calendar, Clock, MapPin, Trophy, ShieldAlert, Heart, ExternalLink, Acti
 import { MatchScoreDisplay } from "../tournament/MatchScoreDisplay";
 import { BeautifulScoreDisplay } from "../feed/BeautifulScoreDisplay";
 import { Link } from "wouter";
+import { formatDateTime } from "@/lib/dates";
 
 export function MyMatchesTab() {
   const { profile } = useAuth();
@@ -196,6 +197,7 @@ export function MyMatchesTab() {
                       <div className="mb-4">
                         <MatchScoreDisplay
                           sets_history={m.sets_history}
+                          result_note={(m as { result_note?: string | null }).result_note}
                           team1_label={m.team1_label || "TBD"}
                           team2_label={m.team2_label || "TBD"}
                           winner_side={m.winner_side}
@@ -216,13 +218,7 @@ export function MyMatchesTab() {
                             <div className="flex items-center gap-1.5">
                               <Clock className="w-4 h-4 text-info" />
                               <span className="font-medium text-xs">
-                                {new Date(m.scheduled_at).toLocaleString([], {
-                                  weekday: "short",
-                                  month: "short",
-                                  day: "numeric",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
+                                {formatDateTime(m.scheduled_at, { weekday: "short", year: "never" })}
                               </span>
                             </div>
                           )}

@@ -3,6 +3,7 @@ import { resolveTeamMembers } from "@/lib/teamNames";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Trophy, Swords, TrendingUp, TrendingDown, Calendar } from "lucide-react";
 import { createPortal } from "react-dom";
+import { formatDate } from "@/lib/dates";
 
 interface MatchScorecardModalProps {
   match: any;
@@ -69,7 +70,7 @@ export function MatchScorecardModal({ match, isOpen, onClose }: MatchScorecardMo
               <div className="flex items-center justify-between text-xs font-bold text-muted-foreground uppercase tracking-widest">
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5" />
-                  {new Date(match.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                  {formatDate(match.created_at)}
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-muted text-muted-foreground">
                   {match.category || "Friendly"}

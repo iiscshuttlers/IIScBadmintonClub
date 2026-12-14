@@ -6,6 +6,7 @@
  */
 
 import { themeColor, themeFont, withAlpha } from "@/lib/themeColors";
+import { formatDateTime } from "@/lib/dates";
 
 /* ── helpers ─────────────────────────────────────────────────── */
 
@@ -267,7 +268,7 @@ export async function renderMatchShareCard(
   if (category) metaParts.push(category);
   if (matchType) metaParts.push(matchType === "Friendly" ? "🏸 Friendly" : "🏆 Tournament");
   if (data.tournamentName) metaParts.push(data.tournamentName);
-  if (matchDate) metaParts.push(matchDate.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }));
+  if (matchDate) metaParts.push(formatDateTime(matchDate));
   
   if (metaParts.length) {
     ctx.fillStyle = FAINT;

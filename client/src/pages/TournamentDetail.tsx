@@ -34,6 +34,14 @@ import { ThemeScope } from "@/components/tournament/ThemeScope";
 import { getEventFamily } from "@/lib/tournamentTheme";
 import { TournamentWinnersPanel } from "@/components/tournament/TournamentWinnersPanel";
 import { isUuid, tournamentPath } from "@/lib/tournamentRoutes";
+import { formatDate, istParts } from "@/lib/dates";
+
+/** Archive start dates are IST days ("2026-05-09") or, for old static entries, a bare year ("2026"). */
+const startDateLabel = (value?: string | null) =>
+  value && /^\d{4}$/.test(value.trim()) ? value.trim() : formatDate(value) || value || "";
+
+const yearOf = (value?: string | null) =>
+  value && /^\d{4}$/.test(value.trim()) ? value.trim() : String(istParts(value)?.year ?? value ?? "");
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
@@ -154,7 +162,7 @@ export default function TournamentDetail() {
           </p>
           <div className="flex items-center justify-center gap-2 mt-4 text-success text-sm">
             <Calendar className="w-4 h-4" />
-            {tournament.startDate}
+            {startDateLabel(tournament.startDate)}
           </div>
         </div>
       </section>
@@ -283,7 +291,7 @@ export default function TournamentDetail() {
                       Year
                     </span>
                     <span className="font-bold text-foreground">
-                      {tournament.startDate}
+                      {yearOf(tournament.startDate)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between py-2 border-b border-border-strong">

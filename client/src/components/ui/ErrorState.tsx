@@ -79,7 +79,8 @@ export function ErrorState({
         )}
 
         {homeLink && (
-          <a href="/">
+          // BASE_URL: on the website "/" is outside the app (iiscshuttlers.github.io).
+          <a href={import.meta.env.BASE_URL}>
             <Button
               variant="outline"
               size="sm"

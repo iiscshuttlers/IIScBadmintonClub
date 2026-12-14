@@ -78,10 +78,12 @@ import { exportProfilePdf } from "@/lib/exportProfilePdf";
 import { getBaseShareUrl } from "@/lib/utils";
 import { Share } from "@capacitor/share";
 import { toast } from "sonner";
+import { offerAlertsAfterFollow } from "@/components/notifications/AlertsNudge";
 import { renderWrappedShareCard } from "@/lib/wrappedShareCard";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { resolvePlayerAlias } from "@/services/identityService";
 import { ClaimRecordCard } from "@/components/player-profile/ClaimRecordCard";
+import { currentYearIST, istParts } from "@/lib/dates";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -162,7 +164,7 @@ export default function PlayerProfile() {
           if (isWinner || isRunnerUp || isBronze) {
             playerPlayed = true;
             const yearMatch = t.startDate.match(/^(\d{4})/);
-            const year = yearMatch ? yearMatch[1] : new Date().getFullYear().toString();
+            const year = yearMatch ? yearMatch[1] : String(currentYearIST());
             
             const position = isWinner ? "Winner" : isRunnerUp ? "Runner-Up" : "Bronze";
             // e.g. "Men's Doubles Winner - Farewell 2026"
@@ -218,8 +220,8 @@ export default function PlayerProfile() {
     tournamentRuns || undefined
   );
 
-  const currentYearNow = new Date().getFullYear();
-  const profileYear = player?.joined_year || (player?.created_at ? new Date(player.created_at).getFullYear() : currentYearNow);
+  const currentYearNow = currentYearIST();
+  const profileYear = player?.joined_year || (player?.created_at ? istParts(player.created_at)?.year ?? currentYearNow : currentYearNow);
   const minYear = profileYear;
   const wrappedYears = Array.from({ length: Math.max(1, currentYearNow - minYear + 1) }, (_, i) => currentYearNow - i);
 
@@ -389,6 +391,7 @@ export default function PlayerProfile() {
   const [subModalOpen, setSubModalOpen] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [subMins, setSubMins] = useState(15);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!currentUser?.id || !player?.id) return;
@@ -454,7 +457,8 @@ export default function PlayerProfile() {
                       setIsSubscribed(true);
                       setSubMins(mins);
                       track("player_subscribed", { mins });
-                      toast.success(`Subscribed to ${player.full_name}!`);
+                      void queryClient.invalidateQueries({ queryKey: ["player-follows"] });
+                      void offerAlertsAfterFollow(`Subscribed to ${player.full_name}!`);
                     } catch {
                       toast.error("Failed to update subscription");
                     }
@@ -465,6 +469,7 @@ export default function PlayerProfile() {
                       await unsubscribeFromPlayer(currentUser.id, player.id);
                       setIsSubscribed(false);
                       track("player_unsubscribed");
+                      void queryClient.invalidateQueries({ queryKey: ["player-follows"] });
                       toast.success(`Unsubscribed from ${player.full_name}'s matches.`);
                     } catch {
                       toast.error("Failed to remove subscription");

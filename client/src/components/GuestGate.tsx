@@ -15,6 +15,11 @@ interface GuestGateProps {
   description?: string;
   /** Optional icon to show */
   icon?: LucideIcon;
+  /**
+   * Public part shown to visitors above the sign-in card, so a link from a
+   * public page (a champion's name) still lands on something meaningful.
+   */
+  preview?: ReactNode;
 }
 
 const FEATURE_META: Record<string, { description: string; icon: LucideIcon }> = {
@@ -40,7 +45,7 @@ const FEATURE_META: Record<string, { description: string; icon: LucideIcon }> = 
   },
 };
 
-export function GuestGate({ children, feature, description, icon }: GuestGateProps) {
+export function GuestGate({ children, feature, description, icon, preview }: GuestGateProps) {
   const { session, isInitializing } = useAuth();
 
   if (isInitializing) {
@@ -58,7 +63,8 @@ export function GuestGate({ children, feature, description, icon }: GuestGatePro
   const desc = description || meta?.description || "This feature is available to club members.";
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-4 py-12">
+    <div className="min-h-[70vh] flex flex-col items-center justify-center gap-6 px-4 py-12">
+      {preview}
       <motion.div
         initial={{ opacity: 0, y: 24, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}

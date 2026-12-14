@@ -6,6 +6,7 @@ import { feedService } from "@/services/feedService";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
+import { toTimestamp } from "@/lib/dates";
 
 export interface PollOption {
   id: string;
@@ -42,8 +43,9 @@ const isPollVisible = (poll: Poll) => {
   if (poll.is_archived) return false;
   if (!poll.is_active) return false;
   const now = Date.now();
-  if (poll.start_date && now < new Date(poll.start_date).getTime()) return false;
-  if (poll.end_date && now > new Date(poll.end_date).getTime()) return false;
+  // Poll windows are stored as IST wall time ("YYYY-MM-DDTHH:mm"), whatever the device's zone.
+  if (poll.start_date && now < toTimestamp(poll.start_date)) return false;
+  if (poll.end_date && now > toTimestamp(poll.end_date)) return false;
   return true;
 };
 function PollCard({ poll, onVote, onArchive, onDelete, onNotify, onToggleReveal, currentUserId, isAdmin }: { poll: Poll; onVote: (pollId: string, optionId: string) => void; onArchive?: (pollId: string, archive: boolean) => void; onDelete?: (pollId: string) => void; onNotify?: (poll: Poll) => void; onToggleReveal?: (pollId: string, reveal: boolean) => void; currentUserId?: string; isAdmin?: boolean }) {
@@ -65,7 +67,7 @@ function PollCard({ poll, onVote, onArchive, onDelete, onNotify, onToggleReveal,
             {poll.is_archived ? "Archived Poll" : "Community Poll"}
           </span>
           {isAdmin && !poll.results_revealed && (
-            <span className="text-[9px] font-bold bg-warning/20 text-warning px-1.5 py-0.5 rounded uppercase tracking-widest">
+            <span className="text-[10px] font-bold bg-warning/20 text-warning px-1.5 py-0.5 rounded uppercase tracking-widest">
               Hidden from public
             </span>
           )}

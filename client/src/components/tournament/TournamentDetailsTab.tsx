@@ -6,6 +6,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { toast } from "sonner";
 import { RepechageExplainer } from "./RepechageExplainer";
+import { formatDate } from "@/lib/dates";
+import { computeTournamentStatus } from "@/lib/tournaments";
 
 interface TournamentDetailsTabProps {
   tournament: any;
@@ -21,6 +23,20 @@ const fadeUp = {
     transition: { duration: 0.4, ease: "easeOut" as const } 
   },
 };
+
+/** Viewer wording for the shared lifecycle (lib/tournaments computeTournamentStatus). */
+function statusLabel(t: { status?: string; start_date?: string | null; end_date?: string | null } | null | undefined): string {
+  if (!t?.status) return "—";
+  const lifecycle = computeTournamentStatus({ status: t.status, start_date: t.start_date, end_date: t.end_date });
+  const labels: Record<string, string> = {
+    active: "Live",
+    upcoming: "Upcoming",
+    completed: "Finished",
+    archived: "Finished",
+    draft: "Draft",
+  };
+  return labels[lifecycle] ?? lifecycle;
+}
 
 export function TournamentDetailsTab({ tournament, playerName }: TournamentDetailsTabProps) {
   const { isAdmin } = useAuth();
@@ -108,7 +124,7 @@ export function TournamentDetailsTab({ tournament, playerName }: TournamentDetai
             <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
               <div className="bg-card/50 p-4 rounded-2xl border border-border">
                 <p className="text-xs font-black text-muted-foreground uppercase tracking-wider mb-1">Status</p>
-                <p className="text-sm font-bold text-soft capitalize">{tournament?.status}</p>
+                <p className="text-sm font-bold text-soft">{statusLabel(tournament)}</p>
               </div>
               <div className="bg-card/50 p-4 rounded-2xl border border-border">
                 <p className="text-xs font-black text-muted-foreground uppercase tracking-wider mb-1">Categories</p>
@@ -118,7 +134,8 @@ export function TournamentDetailsTab({ tournament, playerName }: TournamentDetai
               </div>
               <div className="bg-card/50 p-4 rounded-2xl border border-border">
                 <p className="text-xs font-black text-muted-foreground uppercase tracking-wider mb-1">Venue</p>
-                <p className="text-sm font-bold text-soft">{tournament?.location || "TBD"}</p>
+                {/* The settings form saves `venue`; `location` is the older column. */}
+                <p className="text-sm font-bold text-soft">{tournament?.venue || tournament?.location || "To be announced"}</p>
               </div>
               <div className="bg-card/50 p-4 rounded-2xl border border-border">
                 <p className="text-xs font-black text-muted-foreground uppercase tracking-wider mb-1">Eligibility</p>
@@ -181,7 +198,7 @@ export function TournamentDetailsTab({ tournament, playerName }: TournamentDetai
                               {file.name.replace(/^\d+_/, "")}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {(file.metadata?.size / 1024).toFixed(1)} KB · {new Date(file.created_at).toLocaleDateString()}
+                              {(file.metadata?.size / 1024).toFixed(1)} KB · {formatDate(file.created_at)}
                             </p>
                           </div>
                         </div>

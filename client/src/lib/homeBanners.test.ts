@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { activeTickerFlyers, bannerListFrom, buildHomeBanners, todayIST, withinDates } from "./homeBanners";
+import { activeTickerFlyers, bannerListFrom, buildHomeBanners, withinDates } from "./homeBanners";
+import { todayIST } from "./dates";
 
 const banner = (over: Record<string, unknown> = {}) => ({
   id: "b1",

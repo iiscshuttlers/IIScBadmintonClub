@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { disciplineOf } from "@/lib/matchView";
 import { stageOf } from "@/lib/roundOrder";
+import { istDayKey } from "@/lib/dates";
 
 /**
  * Recent tournament form (FotMob / BWF "last 5"): each player's latest
@@ -63,11 +64,11 @@ function ts(iso: string | null): number {
   return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
 }
 
+/** IST calendar day, so the club's day boundaries decide, not the device's. */
 function localDay(iso: string | null): string {
   const t = ts(iso);
   if (!Number.isFinite(t)) return "";
-  const d = new Date(t);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return istDayKey(t) ?? "";
 }
 
 /** A completed match whose score says W/O is a walkover too (older results). */

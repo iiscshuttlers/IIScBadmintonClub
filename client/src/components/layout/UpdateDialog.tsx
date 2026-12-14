@@ -56,25 +56,29 @@ export function UpdateDialog({
   return (
     <Dialog open={true}>
       <DialogContent className="max-w-[280px] border-0 bg-card rounded-2xl p-4 shadow-2xl [&>button]:hidden">
-        <button 
-          onClick={onDismiss}
-          className="absolute right-3 top-3 rounded-full p-1 opacity-70 transition-opacity hover:opacity-100 hover:bg-muted"
-        >
-          <X className="h-4 w-4 text-muted-foreground" />
-          <span className="sr-only">Close</span>
-        </button>
+        {!info.required && (
+          <button
+            onClick={onDismiss}
+            className="absolute right-2 top-2 rounded-full min-w-[44px] min-h-[44px] flex items-center justify-center opacity-70 transition-opacity hover:opacity-100 hover:bg-muted"
+          >
+            <X className="h-4 w-4 text-muted-foreground" />
+            <span className="sr-only">Close</span>
+          </button>
+        )}
 
-        <DialogTitle className="sr-only">Update Available</DialogTitle>
+        <DialogTitle className="sr-only">{info.required ? "Update required" : "Update available"}</DialogTitle>
         <DialogDescription className="sr-only">Download version {info.versionName}</DialogDescription>
         
         <div className="flex items-center gap-3 mb-1">
           <div className="text-2xl bg-muted/50 p-2 rounded-xl flex items-center justify-center h-10 w-10">🏸</div>
           <div>
             <h2 className="text-base font-bold text-foreground leading-tight">
-              Update Available
+              {info.required ? "Update required" : "Update available"}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Version {info.versionName} is ready
+              {info.required
+                ? `This version no longer works with the club's server. Update to ${info.versionName} to keep using the app.`
+                : `Version ${info.versionName} is ready`}
             </p>
           </div>
         </div>
@@ -88,7 +92,7 @@ export function UpdateDialog({
             {downloading ? "Downloading..." : "Download Update"}
           </button>
           
-          <div className="flex gap-1.5">
+          {!info.required && <div className="flex gap-1.5">
             <button
               onClick={onDismiss}
               className="flex-1 bg-muted hover:bg-muted-strong text-soft font-semibold py-1.5 rounded-lg text-xs transition-colors"
@@ -101,7 +105,7 @@ export function UpdateDialog({
             >
               Don't remind me
             </button>
-          </div>
+          </div>}
         </div>
       </DialogContent>
     </Dialog>

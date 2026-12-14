@@ -1,11 +1,10 @@
-import { useEffect, useState, useMemo, useCallback, lazy, Suspense } from "react";
+import { useEffect, useState, useMemo, lazy, Suspense } from "react";
 import { useLocation } from "wouter";
 import { BackButton } from "@/components/ui/BackButton";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Shield,
   ShieldAlert,
-  Trophy,
   Undo2,
   Redo2,
   ExternalLink,
@@ -13,8 +12,6 @@ import {
   X,
   Search,
   Home,
-  Pin,
-  PinOff,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePageMeta } from "@/hooks/usePageMeta";
@@ -22,8 +19,9 @@ import { AdminHistoryProvider, useAdminHistory } from "@/contexts/AdminHistoryCo
 import { AdminErrorBoundary } from "@/components/admin/AdminErrorBoundary";
 import { useAdminActionItems } from "@/hooks/queries/useAdminActionItems";
 import { useNewFeedbackCount } from "@/hooks/queries/useAdminHome";
+import { useEndedLiveTournaments } from "@/components/admin/endedTournaments";
 import {
-  PANEL_META, SECTIONS, SECTION_OF, TABS, TAB_GROUPS, canSeePanel as canSeePanelFor, isMasterOnlySection, resolveTab,
+  PANEL_META, SECTIONS, SECTION_OF, TABS, TAB_GROUPS, adminRedirect, canSeePanel as canSeePanelFor, isMasterOnlySection, resolveTab,
   type SectionId, type SectionMeta, type TabId, type TabMeta,
 } from "@/lib/adminNav";
 
@@ -44,44 +42,26 @@ const ChangelogViewer = lazyNamed(() => import("@/components/admin/editors/Chang
 const ContentHub = lazyNamed(() => import("@/components/admin/ContentHub"), "ContentHub");
 
 // Standalone panels
-const UmpireTab = lazyNamed(() => import("@/components/umpire/UmpireTab"), "UmpireTab");
+const TournamentManager = lazyNamed(() => import("@/components/admin/TournamentManager"), "TournamentManager");
 const AdminStatsOverview = lazyNamed(() => import("@/components/admin/AdminStatsOverview"), "AdminStatsOverview");
 const AdminHome = lazyNamed(() => import("@/components/admin/AdminHome"), "AdminHome");
 const InboxPanel = lazyNamed(() => import("@/components/admin/InboxPanel"), "InboxPanel");
 const AdminSettings = lazyNamed(() => import("@/components/admin/AdminSettings"), "AdminSettings");
-const AdminActivityLog = lazyNamed(() => import("@/components/admin/AdminActivityLog"), "AdminActivityLog");
+const AdminTimeline = lazyNamed(() => import("@/components/admin/AdminTimeline"), "AdminTimeline");
 const EloAuditPanel = lazyNamed(() => import("@/components/admin/EloAuditPanel"), "EloAuditPanel");
 const AdminFeaturesPanel = lazyNamed(() => import("@/components/admin/AdminFeaturesPanel"), "AdminFeaturesPanel");
-const FeaturesPanel = lazyNamed(() => import("@/components/admin/FeaturesPanel"), "FeaturesPanel");
+const FeatureFlagsPanel = lazyNamed(() => import("@/components/admin/FeatureFlagsPanel"), "FeatureFlagsPanel");
 const AnalyticsPanel = lazyNamed(() => import("@/components/admin/AnalyticsPanel"), "AnalyticsPanel");
 const RecycleBin = lazyNamed(() => import("@/components/admin/RecycleBin"), "RecycleBin");
 const GuestPlayersPanel = lazyNamed(() => import("@/components/admin/GuestPlayersPanel"), "GuestPlayersPanel");
-const UndoHistory = lazyNamed(() => import("@/components/admin/UndoHistory"), "UndoHistory");
 const RoleManagerPanel = lazyNamed(() => import("@/components/admin/RoleManagerPanel"), "RoleManagerPanel");
 const DatabaseSchemaDashboard = lazyNamed(() => import("@/components/admin/DatabaseSchemaDashboard"), "DatabaseSchemaDashboard");
 const DeliveryAuditPanel = lazyNamed(() => import("@/components/admin/DeliveryAuditPanel"), "DeliveryAuditPanel");
 // The content editors (banners, posts, polls, calendar, club page) are composed
-// inside ContentHub around one shared draft; FeatureMapDashboard + AdminAllFeaturesPanel inside FeaturesPanel.
-
-const PINNED_STORAGE_KEY = "admin-pinned-tabs";
-
-/** Pins hold section ids; pins saved before the regroup (panel ids) map to their section. */
-function loadPinnedTabs(): SectionId[] {
-  try {
-    const raw = localStorage.getItem(PINNED_STORAGE_KEY);
-    const ids: string[] = raw ? JSON.parse(raw) : [];
-    const out: SectionId[] = [];
-    for (const id of ids) {
-      const section = SECTIONS.some((s) => s.id === id) ? (id as SectionId) : SECTION_OF.get(id as TabId);
-      if (section && !out.includes(section)) out.push(section);
-    }
-    return out;
-  } catch { return []; }
-}
-
-function savePinnedTabs(pins: SectionId[]) {
-  try { localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(pins)); } catch { /* intentional — localStorage quota or restricted private mode, pinned tabs are non-critical */ }
-}
+// inside ContentHub around one shared draft; FeaturesPanel (catalog + survey)
+// inside FeatureFlagsPanel. Umpire Mode is not a panel: it opens /umpire.
+// (Sidebar pins were dropped in Dec 2026; a leftover "admin-pinned-tabs"
+// localStorage entry is simply never read.)
 
 /* ================================================================ */
 /*  Navigation (shared by desktop sidebar + mobile drawer)           */
@@ -98,7 +78,6 @@ function AdminNav({
   getTabCount: (id: SectionId) => number | null;
 }) {
   const [query, setQuery] = useState("");
-  const [pinnedIds, setPinnedIds] = useState<SectionId[]>(loadPinnedTabs);
   const q = query.trim().toLowerCase();
   const activeSection = SECTION_OF.get(activeTab);
   // Search matches a section by its own name, its group, or any panel inside it.
@@ -108,14 +87,6 @@ function AdminNav({
     groupTitle.toLowerCase().includes(q) ||
     s.panels.some((p) => PANEL_META.get(p)?.label.toLowerCase().includes(q));
 
-  const togglePin = useCallback((id: SectionId) => {
-    setPinnedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id];
-      savePinnedTabs(next);
-      return next;
-    });
-  }, []);
-
   const groups = useMemo(() => {
     return TAB_GROUPS.map((group) => ({
       ...group,
@@ -124,33 +95,28 @@ function AdminNav({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, canSee]);
 
-  const pinnedTabs = useMemo(() => {
-    if (q) return [];
-    return pinnedIds
-      .map((id) => SECTIONS.find((s) => s.id === id))
-      .filter((s): s is SectionMeta => !!s && canSee(s));
-  }, [pinnedIds, q, canSee]);
-
-  const renderTab = (tab: SectionMeta, pinned: boolean) => {
+  const renderTab = (tab: SectionMeta) => {
     const Icon = tab.icon;
     const active = activeSection === tab.id;
     const count = getTabCount(tab.id);
-    const isPinned = pinnedIds.includes(tab.id);
     return (
       <button
         key={tab.id}
+        type="button"
         onClick={() => onSelect(tab.id)}
-        className={`group/tab flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+        aria-current={active ? "page" : undefined}
+        className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors lg:min-h-0 ${
           active
             ? "bg-primary/20 text-primary"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
         }`}
       >
-        <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? "text-primary" : ""}`} />
+        <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? "text-primary" : ""}`} aria-hidden />
         <span className="flex-1 text-left">{tab.label}</span>
         {count !== null && (
           <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-black leading-none text-primary-foreground">
             {count}
+            <span className="sr-only"> to look at</span>
           </span>
         )}
         {isMasterOnlySection(tab) && (
@@ -158,18 +124,6 @@ function AdminNav({
             <ShieldAlert className="h-3.5 w-3.5 text-warning opacity-70" aria-label="Master admin only" />
           </span>
         )}
-        <span
-          role="button"
-          title={isPinned ? "Unpin" : "Pin to top"}
-          onClick={(e) => { e.stopPropagation(); togglePin(tab.id); }}
-          className={`shrink-0 rounded-md p-0.5 transition ${
-            isPinned
-              ? "text-primary opacity-80 hover:opacity-100"
-              : "opacity-0 group-hover/tab:opacity-60 hover:!opacity-100"
-          }`}
-        >
-          {isPinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-        </span>
       </button>
     );
   };
@@ -179,12 +133,14 @@ function AdminNav({
       {/* Search */}
       <div className="p-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search sections…"
-            className="w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+            aria-label="Search admin sections"
+            className="min-h-[44px] w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
           />
         </div>
       </div>
@@ -195,26 +151,13 @@ function AdminNav({
           <p className="px-1 pt-4 text-sm text-muted-foreground">No sections match {`"${query}"`}.</p>
         )}
 
-        {/* Pinned section */}
-        {pinnedTabs.length > 0 && (
-          <div>
-            <p className="mb-1.5 px-2 text-[10px] font-black uppercase tracking-widest text-primary">
-              <Pin className="mr-1 inline h-3 w-3" />
-              Pinned
-            </p>
-            <div className="space-y-0.5">
-              {pinnedTabs.map((tab) => renderTab(tab, true))}
-            </div>
-          </div>
-        )}
-
         {groups.map((group) => (
           <div key={group.title}>
             <p className={`mb-1.5 px-2 text-[10px] font-black uppercase tracking-widest ${group.color}`}>
               {group.title}
             </p>
             <div className="space-y-0.5">
-              {group.tabs.map((tab) => renderTab(tab, false))}
+              {group.tabs.map((tab) => renderTab(tab))}
             </div>
           </div>
         ))}
@@ -224,9 +167,9 @@ function AdminNav({
       <div className="border-t border-border px-3 py-3">
         <a
           href="/"
-          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground lg:min-h-0"
         >
-          <Home className="h-[15px] w-[15px] shrink-0" />
+          <Home className="h-[15px] w-[15px] shrink-0" aria-hidden />
           Back to site
         </a>
       </div>
@@ -256,13 +199,24 @@ function SiteAdminInner() {
   const { session, isInitializing, isAdmin, isMasterAdmin, isUmpire } = useAuth();
   const { canUndo, canRedo, undo, redo, recycleBinCount, lastAction, nextRedoAction } = useAdminHistory();
   // Sidebar badges: open "needs attention" items (same query as the Home cards) and unread feedback.
-  const attentionCount = useAdminActionItems(!!isAdmin).data?.length ?? 0;
+  // Ended-but-still-live tournaments are flagged on Home too (same query, deduped).
+  const actionItems = useAdminActionItems(!!isAdmin).data?.length ?? 0;
+  const endedLive = useEndedLiveTournaments(!!isAdmin).data?.length ?? 0;
+  const attentionCount = actionItems + endedLive;
   const newFeedback = useNewFeedbackCount(!!isAdmin).data ?? 0;
 
-  const [activeTab, setActiveTab] = useState<TabId>(() => {
-    return resolveTab(window.location.hash) ?? (isAdmin ? "overview" : "umpire");
-  });
+  const [activeTab, setActiveTab] = useState<TabId>(() => resolveTab(window.location.hash) ?? "overview");
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Umpires who aren't admins have no admin shell: /admin sends them to the
+  // umpire page, as does Umpire Mode (#umpire) for admins. Replace, so Back
+  // doesn't bounce off /admin again.
+  const redirectTo = !isInitializing && session
+    ? adminRedirect(`#${activeTab}`, { isAdmin, isMasterAdmin, isUmpire })
+    : null;
+  useEffect(() => {
+    if (redirectTo) setLocation(redirectTo, { replace: true });
+  }, [redirectTo, setLocation]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -270,11 +224,18 @@ function SiteAdminInner() {
       if (resolved) setActiveTab(resolved);
     };
     window.addEventListener("hashchange", handleHashChange);
-    if (!window.location.hash) window.history.replaceState(null, "", `#${activeTab}`);
+    if (!window.location.hash && !redirectTo) window.history.replaceState(null, "", `#${activeTab}`);
     return () => window.removeEventListener("hashchange", handleHashChange);
-  }, [activeTab]);
+  }, [activeTab, redirectTo]);
 
   const handleTabChange = (tabId: TabId) => {
+    // Umpire Mode is a page of its own, not a panel.
+    const page = PANEL_META.get(tabId)?.page;
+    if (page) {
+      setDrawerOpen(false);
+      setLocation(page);
+      return;
+    }
     setActiveTab(tabId);
     setDrawerOpen(false);
     // Clear query params when switching main tabs so sub-tab state doesn't persist.
@@ -301,12 +262,11 @@ function SiteAdminInner() {
     else if (session) {
       if (isMasterAdmin) setAuthState("ok");
       else if (activeTab === "role_manager" || activeTab === "database_schema") setAuthState("denied");
-      else if (activeTab === "umpire") setAuthState(isUmpire ? "ok" : "denied");
       else setAuthState(isAdmin ? "ok" : "denied");
     } else setAuthState("denied");
-  }, [session, isInitializing, isAdmin, isMasterAdmin, isUmpire, activeTab]);
+  }, [session, isInitializing, isAdmin, isMasterAdmin, activeTab]);
 
-  if (authState === "loading")
+  if (authState === "loading" || redirectTo)
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -369,7 +329,7 @@ function SiteAdminInner() {
   const sectionPanels = (activeSection?.panels ?? [])
     .map((p) => PANEL_META.get(p))
     .filter((t): t is TabMeta => canSeePanel(t));
-  const roleLabel = isMasterAdmin ? "Master Admin" : isAdmin ? "Admin" : isUmpire ? "Umpire" : "";
+  const roleLabel = isMasterAdmin ? "Master Admin" : isAdmin ? "Admin" : "";
 
   return (
     <div className="min-h-screen bg-background">
@@ -396,8 +356,9 @@ function SiteAdminInner() {
           <header className="sticky top-[48px] z-30 border-b border-border bg-card/80 backdrop-blur-md lg:top-[72px]">
             <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
               <button
+                type="button"
                 onClick={() => setDrawerOpen(true)}
-                className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground lg:hidden"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground lg:hidden"
                 title="Open sections"
                 aria-label="Open admin sections"
               >
@@ -418,20 +379,24 @@ function SiteAdminInner() {
 
               <div className="flex items-center gap-1.5">
                 <button
+                  type="button"
                   onClick={undo}
                   disabled={!canUndo}
                   title={canUndo && lastAction ? `Undo: ${lastAction.label}` : "Undo (Ctrl+Z)"}
-                  className="rounded-lg border border-border p-2 text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-30"
+                  aria-label={canUndo && lastAction ? `Undo: ${lastAction.label}` : "Undo"}
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-30 lg:min-h-0 lg:min-w-0 lg:p-2"
                 >
-                  <Undo2 className="h-4 w-4" />
+                  <Undo2 className="h-4 w-4" aria-hidden />
                 </button>
                 <button
+                  type="button"
                   onClick={redo}
                   disabled={!canRedo}
                   title={canRedo && nextRedoAction ? `Redo: ${nextRedoAction.label}` : "Redo (Ctrl+Y)"}
-                  className="rounded-lg border border-border p-2 text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-30"
+                  aria-label={canRedo && nextRedoAction ? `Redo: ${nextRedoAction.label}` : "Redo"}
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-30 lg:min-h-0 lg:min-w-0 lg:p-2"
                 >
-                  <Redo2 className="h-4 w-4" />
+                  <Redo2 className="h-4 w-4" aria-hidden />
                 </button>
               </div>
             </div>
@@ -446,8 +411,9 @@ function SiteAdminInner() {
                       key={panel.id}
                       type="button"
                       onClick={() => handleTabChange(panel.id)}
-                      aria-pressed={active}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
+                      aria-pressed={panel.page ? undefined : active}
+                      aria-label={panel.page ? `${panel.label} (opens the ${panel.page.slice(1)} page)` : undefined}
+                      className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors lg:min-h-0 ${
                         active
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-border bg-background text-muted-foreground hover:text-foreground"
@@ -459,6 +425,7 @@ function SiteAdminInner() {
                         <span className="rounded-full bg-background/30 px-1.5 text-[10px] font-black leading-4">{recycleBinCount}</span>
                       )}
                       {panel.master && <ShieldAlert className="h-3 w-3 opacity-70" aria-label="Master admin only" />}
+                      {panel.page && <ExternalLink className="h-3 w-3 opacity-70" aria-hidden />}
                     </button>
                   );
                 })}
@@ -494,26 +461,8 @@ function SiteAdminInner() {
                   )}
                   {activeTab === "stats" && <AdminStatsOverview />}
                   {activeTab === "content" && <ContentHub />}
-                  {activeTab === "tournament" && (
-                    <div className="rounded-3xl border border-gold/30 bg-gradient-to-br from-gold/10 to-card p-8 text-center shadow-sm">
-                      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gold/15 text-gold">
-                        <Trophy className="h-7 w-7" />
-                      </div>
-                      <h2 className="text-xl font-black text-foreground">Tournament Manager</h2>
-                      <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                        Create and run tournaments, brackets, participants and results in the dedicated
-                        full-screen workspace.
-                      </p>
-                      <button
-                        onClick={() => setLocation("/tournament-admin")}
-                        className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gold px-5 py-2.5 text-sm font-bold text-gold-foreground shadow-lg shadow-gold/20 transition hover:bg-gold/90"
-                      >
-                        <Trophy className="h-4 w-4" />
-                        Open Tournament Manager
-                        <ExternalLink className="h-3.5 w-3.5 opacity-70" />
-                      </button>
-                    </div>
-                  )}
+                  {/* The tournament manager itself (the same one /tournament-admin shows organisers). */}
+                  {activeTab === "tournament" && isAdmin && <TournamentManager />}
                   {activeTab === "players" && <PlayersManager />}
                   {activeTab === "role_manager" && <RoleManagerPanel />}
                   {activeTab === "guests" && <GuestPlayersPanel />}
@@ -521,15 +470,13 @@ function SiteAdminInner() {
                   {activeTab === "inbox" && <InboxPanel />}
                   {activeTab === "analytics" && <AnalyticsPanel />}
                   {activeTab === "elo_audit" && <EloAuditPanel />}
-                  {activeTab === "umpire" && <UmpireTab />}
                   {activeTab === "settings" && <AdminSettings />}
-                  {activeTab === "activity_log" && <AdminActivityLog />}
+                  {activeTab === "timeline" && <AdminTimeline />}
                   {activeTab === "changelog" && <ChangelogViewer />}
                   {activeTab === "features" && <AdminFeaturesPanel />}
-                  {activeTab === "features_catalog" && <FeaturesPanel />}
+                  {activeTab === "feature_flags" && <FeatureFlagsPanel />}
                   {activeTab === "database_schema" && <DatabaseSchemaDashboard />}
                   {activeTab === "delivery" && <DeliveryAuditPanel />}
-                  {activeTab === "undo_history" && <UndoHistory />}
                   {activeTab === "recycle_bin" && <RecycleBin />}
                 </Suspense>
                 </AdminErrorBoundary>
@@ -572,11 +519,12 @@ function SiteAdminInner() {
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
                   aria-label="Close sections"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-5 w-5" aria-hidden />
                 </button>
               </div>
               <div className="flex-1 overflow-hidden">

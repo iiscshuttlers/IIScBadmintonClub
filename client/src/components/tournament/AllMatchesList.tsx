@@ -3,7 +3,9 @@ import { Link } from "wouter";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { courtKey, courtLabel, disciplineOf, DISCIPLINE_LABELS, matchState, type MatchState } from "@/lib/matchView";
-import { matchPath, tournamentManagePath, tournamentPath } from "@/lib/tournamentRoutes";
+import { matchPath } from "@/lib/tournamentRoutes";
+import { MoreHorizontal } from "lucide-react";
+import { MatchActionSheet, type ActionSheetMatch } from "./MatchActionSheet";
 import {
   assessMatch,
   clockLabel,
@@ -88,14 +90,19 @@ export function AllMatchesList({
   data,
   initialStatus = "all",
   initialCourt = "",
+  canUndo = false,
 }: {
   tournamentId: string;
   data: TournamentReadiness;
   initialStatus?: ListStatus;
   /** "" = all courts, "none" = no court yet. */
   initialCourt?: string;
+  /** Organisers and admins: the action sheet also offers Undo result. */
+  canUndo?: boolean;
 }) {
   const { isAdmin } = useAuth();
+  // One sheet for every per-match action (court & time, call, walkover, correct, scorer).
+  const [sheetFor, setSheetFor] = useState<ActionSheetMatch | null>(null);
   const actions = useOfficialActions(tournamentId);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<ListStatus>(initialStatus);
@@ -233,12 +240,13 @@ export function AllMatchesList({
       );
     } else if (b === "unscheduled") {
       action = (
-        <Link
-          href={isAdmin ? tournamentManagePath(tournamentId) : tournamentPath(tournamentId, null, { panel: "umpire" })}
+        <button
+          type="button"
+          onClick={() => setSheetFor(m as ActionSheetMatch)}
           className="inline-flex min-h-[44px] items-center rounded-xl border border-border-strong px-3 text-xs font-black text-foreground hover:bg-muted"
         >
           Set time &amp; court
-        </Link>
+        </button>
       );
     } else if (r && r.callable.length > 0) {
       action = (
@@ -276,7 +284,18 @@ export function AllMatchesList({
           <span className="shrink-0 text-xs text-muted-foreground">vs</span>
           <div className="min-w-0 flex-1">{side(2)}</div>
         </div>
-        <div className="flex justify-end">{action}</div>
+        <div className="flex items-center justify-end gap-1.5">
+          {action}
+          <button
+            type="button"
+            onClick={() => setSheetFor(m as ActionSheetMatch)}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label={`Actions for ${m.match_code ?? "this match"}`}
+            data-testid="match-actions"
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
       </li>
     );
   };
@@ -459,6 +478,7 @@ export function AllMatchesList({
       <p className="text-xs leading-relaxed text-muted-foreground">
         "Call" notifies that one player. Anyone playing on another court has no Call button.
       </p>
+      {sheetFor && <MatchActionSheet match={sheetFor} open onClose={() => setSheetFor(null)} canUndo={canUndo || isAdmin} />}
     </section>
   );
 }

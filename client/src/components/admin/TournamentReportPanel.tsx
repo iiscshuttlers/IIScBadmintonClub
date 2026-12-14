@@ -8,6 +8,8 @@ import { tournamentService } from "@/services/tournamentService";
 import { computeReport, matchesToCsv, type ReportMatch, type TournamentReport } from "@/lib/tournamentReport";
 import { summariseFeedback, type FeedbackSummary } from "@/lib/tournamentFeedback";
 import { friendlySlotLabel } from "@/lib/slotLabel";
+import { formatDateTime, generatedAtLabel } from "@/lib/dates";
+import { formatNumber } from "@/lib/utils";
 
 /**
  * Organizer wrap-up: headline numbers, results per category, highlights and
@@ -18,8 +20,7 @@ import { friendlySlotLabel } from "@/lib/slotLabel";
 
 const cardCls = "bg-card rounded-2xl border border-border p-5 shadow-sm";
 
-const fmtDateTime = (iso?: string) =>
-  iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—";
+const fmtDateTime = (iso?: string) => formatDateTime(iso, { year: "auto" }) || "—";
 
 const fileSafe = (s: string) => s.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "tournament";
 
@@ -67,7 +68,7 @@ async function buildPdf(name: string, r: TournamentReport, umpireNames: Record<s
 
   line("IISc Badminton Club", 10, true);
   line(`${name} — Wrap-up report`, 18, true, 9);
-  line(`Generated ${new Date().toLocaleString("en-IN")}`, 9, false, 8);
+  line(`Generated ${generatedAtLabel()}`, 9, false, 8);
 
   line("Summary", 13, true, 7);
   line(`Players: ${r.players}${registered != null ? ` (registered: ${registered})` : ""}`);
@@ -75,7 +76,7 @@ async function buildPdf(name: string, r: TournamentReport, umpireNames: Record<s
   line(`Courts used: ${r.courtsUsed.join(", ") || "—"}`);
   line(`First match started: ${fmtDateTime(r.firstStart)} · Last match ended: ${fmtDateTime(r.lastEnd)}`);
   if (r.avgMatchMins) line(`Average match length: ${Math.round(r.avgMatchMins)} min`);
-  line(`Total points played: ${r.totalPoints.toLocaleString("en-IN")}`, 11, false, 9);
+  line(`Total points played: ${formatNumber(r.totalPoints)}`, 11, false, 9);
 
   line("Results", 13, true, 7);
   for (const c of r.categories) {
@@ -247,7 +248,7 @@ export function TournamentReportPanel({
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           Courts {report.courtsUsed.join(", ") || "—"} · {fmtDateTime(report.firstStart)} → {fmtDateTime(report.lastEnd)} ·{" "}
-          {report.totalPoints.toLocaleString("en-IN")} points played
+          {formatNumber(report.totalPoints)} points played
         </p>
       </div>
 

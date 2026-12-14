@@ -322,11 +322,11 @@ export function ScheduleView({ tournamentData, dateFilter }: ScheduleViewProps) 
                       {/* Card Header - More compact on mobile */}
                       <div className="px-3 sm:px-5 py-2 sm:py-3 flex items-center justify-between border-b border-border/5 bg-card/40 backdrop-blur-sm">
                         <div className="flex items-center gap-2 sm:gap-3">
-                          <span className="text-[8px] sm:text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
+                          <span className="text-[10px] sm:text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
                             {m.Match_ID}
                           </span>
                           <div
-                            className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md border ${formatStyle.bg} ${formatStyle.border} ${formatStyle.text} text-[8px] sm:text-[10px] font-black uppercase tracking-wider`}
+                            className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md border ${formatStyle.bg} ${formatStyle.border} ${formatStyle.text} text-[10px] sm:text-[10px] font-black uppercase tracking-wider`}
                           >
                             <div
                               className={`w-1 sm:w-1.5 h-1 sm:h-1.5 rounded-full ${formatStyle.dot}`}
@@ -339,11 +339,11 @@ export function ScheduleView({ tournamentData, dateFilter }: ScheduleViewProps) 
                         </div>
 
                         <div className="flex items-center gap-1.5 sm:gap-2">
-                          <span className="text-[8px] sm:text-[10px] font-bold text-muted-foreground uppercase tracking-tight">
+                          <span className="text-[10px] sm:text-[10px] font-bold text-muted-foreground uppercase tracking-tight">
                             {m.Pool || m.Round}
                           </span>
                           {isLive ? (
-                            <span className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-live text-on-accent text-[8px] sm:text-[10px] font-black animate-pulse">
+                            <span className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-live text-on-accent text-[10px] sm:text-[10px] font-black animate-pulse">
                               <Activity
                                 size={8}
                                 className="sm:w-2.5 sm:h-2.5"
@@ -351,7 +351,7 @@ export function ScheduleView({ tournamentData, dateFilter }: ScheduleViewProps) 
                               LIVE
                             </span>
                           ) : isDone ? (
-                            <span className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-primary/15 text-primary text-[8px] sm:text-[10px] font-black">
+                            <span className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-primary/15 text-primary text-[10px] sm:text-[10px] font-black">
                               <CheckCircle2
                                 size={8}
                                 className="sm:w-2.5 sm:h-2.5"
@@ -359,7 +359,7 @@ export function ScheduleView({ tournamentData, dateFilter }: ScheduleViewProps) 
                               DONE
                             </span>
                           ) : (
-                            <span className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-[8px] sm:text-[10px] font-black">
+                            <span className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-[10px] sm:text-[10px] font-black">
                               <Clock size={8} className="sm:w-2.5 sm:h-2.5" />{" "}
                               UPCOMING
                             </span>
@@ -393,7 +393,7 @@ export function ScheduleView({ tournamentData, dateFilter }: ScheduleViewProps) 
                                 </p>
                               ))}
                               {p1Won && (
-                                <span className="text-[8px] sm:text-[10px] font-black text-gold uppercase tracking-widest flex items-center gap-1 md:justify-end pt-0.5">
+                                <span className="text-[10px] sm:text-[10px] font-black text-gold uppercase tracking-widest flex items-center gap-1 md:justify-end pt-0.5">
                                   <Trophy
                                     size={8}
                                     className="sm:w-2.5 sm:h-2.5"
@@ -418,7 +418,7 @@ export function ScheduleView({ tournamentData, dateFilter }: ScheduleViewProps) 
                           {/* Mobile VS Separator - Horizontal line */}
                           <div className="md:hidden w-full flex items-center gap-3">
                             <div className="h-px flex-1 bg-muted" />
-                            <span className="text-[8px] font-black text-muted-foreground tracking-[0.2em] uppercase">
+                            <span className="text-[10px] font-black text-muted-foreground tracking-[0.2em] uppercase">
                               VS
                             </span>
                             <div className="h-px flex-1 bg-muted" />
@@ -447,7 +447,7 @@ export function ScheduleView({ tournamentData, dateFilter }: ScheduleViewProps) 
                                 </p>
                               ))}
                               {p2Won && (
-                                <span className="text-[8px] sm:text-[10px] font-black text-gold uppercase tracking-widest flex items-center gap-1 pt-0.5">
+                                <span className="text-[10px] sm:text-[10px] font-black text-gold uppercase tracking-widest flex items-center gap-1 pt-0.5">
                                   <Trophy
                                     size={8}
                                     className="sm:w-2.5 sm:h-2.5"
@@ -473,7 +473,7 @@ export function ScheduleView({ tournamentData, dateFilter }: ScheduleViewProps) 
                                   key={sIdx}
                                   className="flex flex-col items-center gap-1 sm:gap-1.5"
                                 >
-                                  <span className="text-[7px] sm:text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                  <span className="text-[10px] sm:text-[10px] font-black text-muted-foreground uppercase tracking-widest">
                                     Set {sIdx + 1}
                                   </span>
                                   <div className="flex items-center bg-card rounded-lg sm:rounded-xl overflow-hidden shadow-md sm:shadow-lg border border-foreground/10">

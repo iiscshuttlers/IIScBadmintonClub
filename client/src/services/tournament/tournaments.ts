@@ -59,12 +59,18 @@ export async function updateTournament(id: string, patch: Partial<Tournament>): 
 }
 
 export async function deleteTournament(id: string): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("tournaments")
     .delete()
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
 
   if (error) throw error;
+  // RLS deletes nothing (and raises nothing) when the caller may not delete:
+  // organisers can only delete drafts; deleting for good is for club admins.
+  if (!data || data.length === 0) {
+    throw new Error("Nothing was deleted. Only a club admin can delete a tournament for good; organisers can delete drafts.");
+  }
 }
 
 export async function archiveTournament(id: string): Promise<void> {
@@ -149,12 +155,18 @@ export async function setTournamentContactsMode(tournamentId: string, mode: Cont
 }
 
 /** At most one `active` tournament (id, name, status, format_family). Returns null on error. */
+/**
+ * Tournaments that may be live: marked live, or upcoming with dates. Callers
+ * keep the ones live by the shared rule (lib/tournaments isTournamentLive),
+ * so a tournament left "active" after its last day isn't "Happening now".
+ */
 export async function fetchActiveTournamentRows() {
   const { data } = await supabase
     .from("tournaments")
-    .select("id, name, status, format_family")
-    .eq("status", "active")
-    .limit(1);
+    .select("id, name, status, format_family, start_date, end_date")
+    .in("status", ["active", "upcoming"])
+    .order("start_date", { ascending: true })
+    .limit(20);
   return data;
 }
 
@@ -176,6 +188,27 @@ export async function fetchTournamentsCreatedBy(userId: string) {
     .eq("created_by", userId)
     .neq("status", "deleted")
     .order("created_at", { ascending: false });
+  return data;
+}
+
+/**
+ * Tournaments this user created or organises (ORGANIZER official), newest
+ * first: co-organisers see theirs on My Tournaments too.
+ */
+export async function fetchTournamentsManagedBy(ids: string[]) {
+  const people = [...new Set(ids.filter(Boolean))];
+  if (!people.length) return [];
+  const { data: organising } = await supabase
+    .from("tournament_officials")
+    .select("tournament_id")
+    .eq("role", "ORGANIZER")
+    .in("user_id", people);
+  const organisedIds = [...new Set((organising ?? []).map((r) => r.tournament_id as string))];
+  let query = supabase.from("tournaments").select("*").neq("status", "deleted");
+  query = organisedIds.length
+    ? query.or(`created_by.in.(${people.join(",")}),id.in.(${organisedIds.join(",")})`)
+    : query.in("created_by", people);
+  const { data } = await query.order("created_at", { ascending: false });
   return data;
 }
 
@@ -227,6 +260,20 @@ export async function fetchUmpirePickerTournaments(tournamentId?: string | null)
 
   const { data } = await allTournamentsQuery;
   return data;
+}
+
+/** The newest active tournament among these ids (the ones an official officiates), or null. */
+export async function fetchActiveTournamentIdAmong(ids: string[]): Promise<string | null> {
+  if (!ids.length) return null;
+  const { data } = await supabase
+    .from("tournaments")
+    .select("id")
+    .in("id", ids)
+    .eq("status", "active")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data?.id ?? null;
 }
 
 /** One tournaments row (every column), or null (missing row or error). */

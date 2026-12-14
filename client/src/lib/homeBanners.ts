@@ -10,6 +10,7 @@
  *
  * Dates are YYYY-MM-DD strings compared in IST, the club's time zone.
  */
+import { formatDate, todayIST } from "@/lib/dates";
 
 export type HomeBannerType = "announcement" | "notice" | "registration" | "custom";
 export type HomeBannerColor = "blue" | "green" | "amber" | "red" | "purple";
@@ -59,11 +60,6 @@ export interface HomeContentValues {
   announcements?: unknown;
   events?: unknown;
   flyers?: unknown;
-}
-
-/** Today's date in IST as YYYY-MM-DD. */
-export function todayIST(now: Date = new Date()): string {
-  return now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
 
 /** The YYYY-MM-DD part of a date string, or undefined when it isn't one. */
@@ -141,7 +137,7 @@ export function buildHomeBanners(values: HomeContentValues, today: string = toda
         id,
         type: "registration",
         title: e.title,
-        message: e.date ? `Event Date: ${new Date(e.date).toLocaleDateString()}` : "",
+        message: e.date ? `Event Date: ${formatDate(e.date) || e.date}` : "",
         color: "green",
         link_url: link,
         link_label: link ? "View Details" : undefined,

@@ -12,6 +12,9 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchSiteData } from "@/lib/siteData";
 import { motion } from "framer-motion";
 import { CourtScheduleSection } from "./CourtScheduleSection";
+import { currentYearIST, formatDate, todayIST } from "@/lib/dates";
+import { Link } from "wouter";
+import { useAuth } from "@/contexts/AuthContext";
 
 type Holiday = {
   date: string;
@@ -27,7 +30,32 @@ const fadeUp = {
   }),
 };
 
+/** Visitors: court bookings are for members, with a way in. */
+function MembersOnlySchedule() {
+  return (
+    <div className="container mx-auto px-4 max-w-6xl mt-10">
+      <div className="rounded-3xl border border-border bg-card p-6 text-center">
+        <h2 className="text-lg font-black text-foreground mb-1">Court bookings</h2>
+        <p className="text-sm text-muted-foreground mb-4">
+          Sign in to see which courts are free and the club's booked sessions.
+        </p>
+        <Link
+          href="/join"
+          onClick={() => {
+            // Come back to Courts after signing in.
+            try { sessionStorage.setItem("return_url", "/club?tab=facilities"); } catch { /* storage blocked */ }
+          }}
+          className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-full bg-primary text-primary-foreground text-sm font-bold"
+        >
+          Sign in
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function FacilitiesSection() {
+  const { session } = useAuth();
 
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [nextHoliday, setNextHoliday] = useState<Holiday | null>(null);
@@ -44,9 +72,7 @@ export function FacilitiesSection() {
         a.date.localeCompare(b.date),
       );
       setHolidays(sortedData);
-      const today = new Date().toLocaleDateString("en-CA", {
-        timeZone: "Asia/Kolkata",
-      });
+      const today = todayIST();
       setNextHoliday(sortedData.find((h: any) => h.date >= today) || null);
     }
   }, [queryHolidays]);
@@ -173,7 +199,7 @@ export function FacilitiesSection() {
             <div className="flex items-center gap-3 mb-8">
               <div className="w-2 h-8 bg-gradient-to-b from-danger to-secondary rounded-full" />
               <h2 className="text-2xl font-black text-foreground">
-                Court Closure Days — {new Date().getFullYear()}
+                Court Closure Days — {currentYearIST()}
               </h2>
               <CalendarX className="w-5 h-5 text-danger" />
             </div>
@@ -205,7 +231,7 @@ export function FacilitiesSection() {
                   </div>
                   <div className="sm:ml-auto bg-foreground/10 border border-foreground/20 px-4 py-2 rounded-xl">
                     <p className="text-sm font-bold text-foreground">
-                      {nextHoliday.date}
+                      {formatDate(nextHoliday.date, { weekday: "short" }) || nextHoliday.date}
                     </p>
                   </div>
                 </div>
@@ -216,9 +242,7 @@ export function FacilitiesSection() {
             {holidays.length > 0 ? (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                 {holidays.map((h, i) => {
-                  const today = new Date().toLocaleDateString("en-CA", {
-                    timeZone: "Asia/Kolkata",
-                  });
+                  const today = todayIST();
                   const isPast = h.date < today;
                   const isNext = nextHoliday?.date === h.date;
 
@@ -241,7 +265,7 @@ export function FacilitiesSection() {
                       <p
                         className={`text-xs font-bold tabular-nums ${isNext ? "text-warning" : isPast ? "text-muted-foreground" : "text-muted-foreground"}`}
                       >
-                        {h.date}
+                        {formatDate(h.date, { weekday: "short" }) || h.date}
                       </p>
                       <p
                         className={`text-xs font-semibold mt-1.5 leading-snug ${isNext ? "text-warning" : isPast ? "text-muted-foreground" : "text-soft"}`}
@@ -377,8 +401,9 @@ export function FacilitiesSection() {
           </div>
         </section>
 
-        {/* Real-time Court Availability & Tournament Schedule (At the end of page) */}
-        <CourtScheduleSection />
+        {/* Real-time Court Availability & Tournament Schedule (At the end of page).
+            Bookings are for members; visitors see the court details above. */}
+        {session ? <CourtScheduleSection /> : <MembersOnlySchedule />}
       </div>
     </section>
   );

@@ -1,10 +1,11 @@
 import { winningSide } from "@/lib/matchResult";
 import React, { useState, useEffect } from "react";
-import { format, formatDistanceToNowStrict } from "date-fns";
+import { formatDistanceToNowStrict } from "date-fns";
 import { Trophy, Clock, Shield, Edit2, Lock, FileText, CheckCircle2 } from "lucide-react";
 import { resolveTeamName } from "@/lib/teamNames";
 import { MatchScorecardModal } from "@/components/feed/MatchScorecardModal";
 import { friendlySlotLabel } from "@/lib/slotLabel";
+import { formatDateTime } from "@/lib/dates";
 
 export interface RecentMatchData {
   id: string;
@@ -196,7 +197,7 @@ export function RecentMatchCard({ match, isAdmin, currentUserId, onEdit }: Recen
             )}
             <span className="flex items-center gap-1">
               <Clock className="w-3 h-3 text-muted-foreground" />
-              <span title={format(new Date(matchTimestamp), "PPPpp")}>
+              <span title={formatDateTime(matchTimestamp, { month: "long" })}>
                 {formatDistanceToNowStrict(new Date(matchTimestamp), { addSuffix: true })}
               </span>
             </span>

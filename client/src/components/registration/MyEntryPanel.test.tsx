@@ -71,7 +71,7 @@ describe("MyEntryPanel", () => {
     renderPanel();
     const ms = screen.getByTestId("entry-card-MS");
     expect(within(ms).getByText("Not entered")).toBeTruthy();
-    expect(within(ms).getByText("Open · closes Fri 27 Nov, 6 PM")).toBeTruthy();
+    expect(within(ms).getByText("Open · closes Fri 27 Nov, 6 pm")).toBeTruthy();
     fireEvent.click(within(ms).getByText("Enter"));
     expect(services.saveMyEntries).toHaveBeenCalledWith("t1", [{ category: "MS" }]);
     const md = screen.getByTestId("entry-card-MD");

@@ -8,14 +8,19 @@ interface Props {
   winner_side?: 1 | 2 | null;
   status?: string;
   compact?: boolean;
+  /** "retired" / "disqualified": shown as ret. / DQ next to the score. */
+  result_note?: string | null;
 }
+
+const NOTE_LABEL: Record<string, string> = { retired: "ret.", disqualified: "DQ" };
 
 /**
  * Game-by-game score as two scoreboard rows, matching MatchScorecard: the
  * winner is bright with a check mark, the other side stays readable grey, and
  * each game's higher score is bold. No per-card "Player / G1 / Sets" header.
  */
-export function MatchScoreDisplay({ sets_history, score, team1_label, team2_label, winner_side, status, compact }: Props) {
+export function MatchScoreDisplay({ sets_history, score, team1_label, team2_label, winner_side, status, compact, result_note }: Props) {
+  const note = result_note ? NOTE_LABEL[result_note] : undefined;
   if (status === "walkover") {
     return (
       <span className="text-[11px] font-black uppercase tracking-widest px-2 py-0.5 rounded bg-muted-strong text-soft">
@@ -36,6 +41,7 @@ export function MatchScoreDisplay({ sets_history, score, team1_label, team2_labe
     return (
       <span className="font-mono text-xs text-soft">
         {effectiveSets.join(", ")}
+        {note && <span className="ml-1 font-sans font-black text-warning">{note}</span>}
       </span>
     );
   }
@@ -86,7 +92,12 @@ export function MatchScoreDisplay({ sets_history, score, team1_label, team2_labe
 
   return (
     <div className="divide-y divide-border">
-      <p className="sr-only">Score: {parsed.map((g, i) => `Game ${i + 1} ${g.a}–${g.b}`).join(", ")}</p>
+      <p className="sr-only">Score: {parsed.map((g, i) => `Game ${i + 1} ${g.a}–${g.b}`).join(", ")}{note ? ` (${result_note})` : ""}</p>
+      {note && (
+        <p className="pb-1 text-[11px] font-black uppercase tracking-wider text-warning">
+          {result_note === "retired" ? "Ended by retirement" : "Ended by disqualification"}
+        </p>
+      )}
       {row(1, team1_label || "Team 1")}
       {row(2, team2_label || "Team 2")}
     </div>

@@ -6,7 +6,8 @@ import { fetchSiteData } from "@/lib/siteData";
 import { TournamentStandingsTab } from "@/components/events/TournamentStandingsTab";
 import { PageSkeleton } from "@/components/layout/PageSkeleton";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Trophy, Clock } from "lucide-react";
+import { Trophy } from "lucide-react";
+import { Redirect } from "wouter";
 
 export default function TournamentStandingsPage() {
   usePageMeta({
@@ -37,19 +38,10 @@ export default function TournamentStandingsPage() {
     return <PageSkeleton />;
   }
 
-  // Only Admins bypass the toggle
+  // Only Admins bypass the toggle. Everyone else gets the public Rankings tab,
+  // which ranks the same players (club rank rule) instead of "Coming Soon".
   if (!showStandings && !isAdmin) {
-    return (
-      <div className="container mx-auto px-4 py-16 flex flex-col items-center justify-center min-h-[60vh]">
-        <div className="w-20 h-20 bg-card rounded-full flex items-center justify-center mb-6">
-          <Clock className="w-10 h-10 text-muted-foreground" />
-        </div>
-        <h1 className="text-3xl font-black text-foreground mb-4 text-center">Coming Soon</h1>
-        <p className="text-muted-foreground text-center max-w-md">
-          Tournament standings are currently being calculated. Check back later to see the rankings!
-        </p>
-      </div>
-    );
+    return <Redirect to="/players?tab=rankings" replace />;
   }
 
   return (

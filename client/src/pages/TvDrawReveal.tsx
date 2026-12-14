@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { tournamentService } from "@/services/tournamentService";
 import { buildDraw, type DrawMatch } from "@/lib/drawReveal";
 import { usePageMeta } from "@/hooks/usePageMeta";
+import { formatDate } from "@/lib/dates";
 
 /**
  * TV draw ceremony: reveals each category's first-round draw one pairing at a
@@ -52,7 +53,7 @@ function TournamentPicker() {
               <div className="text-lg font-black">{t.name}</div>
               <div className="text-sm text-muted-foreground capitalize">
                 {t.status}
-                {t.start_date ? ` · ${new Date(t.start_date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : ""}
+                {t.start_date ? ` · ${formatDate(t.start_date, { year: "never" })}` : ""}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link href={`/tv/draw/${t.id}`}>

@@ -15,9 +15,11 @@
  */
 
 import { computeTournamentStatus, winnersFromFinals } from "@/lib/tournaments";
+import { displaySide } from "@/lib/displayName";
 import { myEntryPath, tournamentPath } from "@/lib/tournamentRoutes";
 import { registrationWindow } from "@/lib/registration/window";
 import { DISCIPLINE_LABELS, disciplineOf } from "@/lib/matchView";
+import { istDayKey } from "@/lib/dates";
 
 /** Columns the Feed reads per tournament (plain JSON, safe to persist). */
 export const AUTO_FEED_TOURNAMENT_COLUMNS =
@@ -62,6 +64,15 @@ export interface AutoPostWinner {
   runnerUp: string;
 }
 
+/** A player who climbed the club ranking across the tournament (results posts). */
+export interface AutoPostClimber {
+  name: string;
+  /** Places gained. */
+  up: number;
+  /** Rank after the tournament. */
+  rank: number;
+}
+
 export interface AutoPostAction {
   label: string;
   href: string;
@@ -87,6 +98,8 @@ export interface AutoAnnouncement {
   closesAt?: string;
   registration?: RegistrationState;
   winners?: AutoPostWinner[];
+  /** Biggest climbers in the overall ranking (results posts of rating tournaments). */
+  climbers?: AutoPostClimber[];
   actions: AutoPostAction[];
 }
 
@@ -96,14 +109,8 @@ export function autoPostKey(tournamentId: string, stage: AutoPostStage): string 
 
 const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
 
-/** Local calendar day of an ISO timestamp or a plain YYYY-MM-DD date. */
-function dayOf(value: string | null | undefined): string | null {
-  if (!value) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+/** IST calendar day of an ISO timestamp or a plain YYYY-MM-DD date. */
+const dayOf = (value: string | null | undefined): string | null => istDayKey(value);
 
 /** Registration form state, with a passed deadline counting as closed (same rule as the old banner). */
 export function registrationState(t: AutoFeedTournament, now: Date = new Date()): RegistrationState {
@@ -138,8 +145,9 @@ export function feedWinners(matches: AutoFeedFinal[] | null | undefined): AutoPo
       return {
         order: d ? DISCIPLINE_ORDER.indexOf(d) : DISCIPLINE_ORDER.length,
         category: d ? DISCIPLINE_LABELS[d] : clean(w.category) || "Final",
-        winner: clean(w.winner),
-        runnerUp: clean(w.runnerUp),
+        // Names as typed can be all lower or upper case; tidy them for display.
+        winner: displaySide(clean(w.winner)),
+        runnerUp: displaySide(clean(w.runnerUp)),
       };
     })
     .filter((w) => w.winner)
@@ -237,4 +245,20 @@ export function buildAutoAnnouncements(
     if (post && !hide.has(post.key)) out.push(post);
   }
   return out;
+}
+
+/** The rankings page a results post links to. */
+export const RANKINGS_HREF = "/players?tab=rankings";
+
+/**
+ * Adds the "biggest climbers" line and a Rankings button to a results post.
+ * Other stages, or no climbers, come back unchanged.
+ */
+export function withClimbers(post: AutoAnnouncement, climbers: readonly AutoPostClimber[] | undefined): AutoAnnouncement {
+  if (post.stage !== "results" || !climbers || climbers.length === 0) return post;
+  return {
+    ...post,
+    climbers: [...climbers],
+    actions: [...post.actions, { label: "Rankings", href: RANKINGS_HREF, external: false }],
+  };
 }

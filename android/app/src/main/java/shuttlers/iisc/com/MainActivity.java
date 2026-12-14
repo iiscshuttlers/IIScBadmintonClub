@@ -14,7 +14,6 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(android.os.Bundle savedInstanceState) {
     EdgeToEdge.enable(this);
-    registerPlugin(FloatingScorePlugin.class);
     registerPlugin(UmpireBackgroundPlugin.class);
     registerPlugin(MatchAlarmPlugin.class);
     registerPlugin(PipPlugin.class);

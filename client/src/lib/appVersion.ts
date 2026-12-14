@@ -12,6 +12,12 @@ export type AppVersionRecord = {
   changelog?: string;
   downloadUrl?: string;
   forcedAt?: number | string;
+  /**
+   * Oldest build that still works with the server. Installs below it see a
+   * blocking "Update required" dialog instead of breaking (e.g. before a
+   * database change that old builds can't handle).
+   */
+  minVersionCode?: number | string;
 };
 
 const code = (r: AppVersionRecord | null | undefined) => {
@@ -34,3 +40,13 @@ export function newerVersion(
 
 /** The live website's copy, never the one bundled in the app. */
 export const LIVE_APP_VERSION_URL = "https://iiscshuttlers.github.io/IIScBadmintonClub/data/app-version.json";
+
+/** The highest minimum build any source asks for, or 0 when none does. */
+export function minimumVersionCode(...records: Array<AppVersionRecord | null | undefined>): number {
+  let min = 0;
+  for (const r of records) {
+    const n = Number(r?.minVersionCode);
+    if (Number.isFinite(n) && n > min) min = n;
+  }
+  return min;
+}

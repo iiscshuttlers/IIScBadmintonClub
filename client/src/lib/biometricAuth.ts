@@ -19,7 +19,7 @@ const SERVER = "iiscshuttlers.biometric";
 const ENABLED_KEY = "iisc_biometric_enabled";
 const EMAIL_KEY = "iisc_biometric_email";
 
-type NativeBiometricApi = typeof import("capacitor-native-biometric")["NativeBiometric"];
+type NativeBiometricApi = typeof import("@capgo/capacitor-native-biometric")["NativeBiometric"];
 
 type PluginWrapper = { instance: NativeBiometricApi };
 
@@ -27,7 +27,7 @@ type PluginWrapper = { instance: NativeBiometricApi };
 async function getPluginWrapper(): Promise<PluginWrapper | null> {
   if (!Capacitor.isNativePlatform()) return null;
   try {
-    const mod = await import("capacitor-native-biometric");
+    const mod = await import("@capgo/capacitor-native-biometric");
     return { instance: mod.NativeBiometric };
   } catch (e) {
     console.warn("[Biometric] Plugin unavailable:", e);
@@ -144,7 +144,7 @@ export async function biometricSignIn(): Promise<BiometricSignInResult> {
   let refreshToken: string;
   try {
     await NativeBiometric.verifyIdentity({
-      reason: "Sign in to IISc Shuttlers",
+      reason: "Sign in to IISc Badminton Club",
       title: "Fingerprint Sign-In",
       subtitle: getBiometricEmail() ?? undefined,
     });

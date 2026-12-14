@@ -25,6 +25,7 @@
 import { LIVE_STATUSES, courtKey } from "@/lib/matchView";
 import { DEFAULT_MIN_REST_MINS, restEndsAt } from "@/lib/restConflicts";
 import { isByeLabel, matchReadiness as slotsKnown } from "@/lib/slotLabel";
+import { formatTime } from "@/lib/dates";
 
 export interface CheckinRow {
   tournament_id: string;
@@ -504,11 +505,9 @@ export function rosterRank(p: PlayerPresence): number {
 
 // ── Labels ─────────────────────────────────────────────────────────────────
 
+/** "4:11 pm" in IST. */
 export function clockLabel(iso: string | number | null | undefined): string {
-  if (iso == null) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  return formatTime(iso);
 }
 
 /** Short status text, as on the mockups: "Here · 4:11 pm", "On court · MS_R2_01 · C3". */

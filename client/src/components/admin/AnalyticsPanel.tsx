@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Inbox } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { AdminPanel, AdminLoading, AdminEmptyState } from "./AdminPanel";
+import { formatNumber } from "@/lib/utils";
 
 // analytics_events / RPC are new; generated types regenerate after the
 // migration is applied (npx supabase db push). Cast until then.
@@ -59,14 +60,14 @@ export function AnalyticsPanel() {
         <AdminEmptyState icon={Inbox} title="No events in this window yet" />
       ) : (
         <div className="space-y-2">
-          <p className="text-xs font-bold text-muted-foreground">{total.toLocaleString()} events</p>
+          <p className="text-xs font-bold text-muted-foreground">{formatNumber(total)} events</p>
           {counts.map((c: any) => (
             <div key={c.event} className="flex items-center gap-3">
               <div className="w-48 shrink-0 truncate text-sm font-semibold text-foreground">{c.event}</div>
               <div className="h-5 flex-1 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-primary/70" style={{ width: `${(Number(c.count) / max) * 100}%` }} />
               </div>
-              <div className="w-14 shrink-0 text-right text-sm font-black tabular-nums text-foreground">{Number(c.count).toLocaleString()}</div>
+              <div className="w-14 shrink-0 text-right text-sm font-black tabular-nums text-foreground">{formatNumber(c.count)}</div>
             </div>
           ))}
         </div>
@@ -148,7 +149,7 @@ function TopPagesPanel() {
         <div className="space-y-2">
           {data?.sampled && (
             <p className="text-xs font-bold text-warning">
-              Counted from the latest {SAMPLE_LIMIT.toLocaleString()} page views. Apply migration 20261122010000 for exact counts.
+              Counted from the latest {formatNumber(SAMPLE_LIMIT)} page views. Apply migration 20261122010000 for exact counts.
             </p>
           )}
           {rows.map((r) => (
@@ -158,7 +159,7 @@ function TopPagesPanel() {
                 <div className="h-full rounded-full bg-primary/70" style={{ width: `${(r.views / max) * 100}%` }} />
               </div>
               <div className="w-24 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                <span className="text-sm font-black text-foreground">{r.views.toLocaleString()}</span> · {r.members} {r.members === 1 ? "member" : "members"}
+                <span className="text-sm font-black text-foreground">{formatNumber(r.views)}</span> · {r.members} {r.members === 1 ? "member" : "members"}
               </div>
             </div>
           ))}

@@ -293,11 +293,11 @@ export default function Navigation() {
                     IISc Badminton Club
                   </span>
                   {viewAsRole ? (
-                    <span className="text-[9px] text-warning font-black uppercase tracking-widest hidden sm:block animate-pulse truncate">
+                    <span className="text-[10px] text-warning font-black uppercase tracking-widest hidden sm:block animate-pulse truncate">
                       Viewing as: {viewAsRole.replace("_", " ")}
                     </span>
                   ) : (
-                    <span className="text-[9px] text-primary font-semibold uppercase tracking-widest hidden sm:block truncate">
+                    <span className="text-[10px] text-primary font-semibold uppercase tracking-widest hidden sm:block truncate">
                       Shuttlers · Bangalore
                     </span>
                   )}
@@ -332,7 +332,7 @@ export default function Navigation() {
             <div className="hidden lg:flex items-center gap-1.5 flex-shrink-0">
               <button
                 onClick={() => setSearchOpen(true)}
-                className="p-1.5 rounded-xl text-soft hover:bg-muted transition-colors"
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-soft hover:bg-muted transition-colors"
                 aria-label="Search"
               >
                 <Search className="w-4 h-4" />
@@ -340,7 +340,7 @@ export default function Navigation() {
               {!authLoading && !isLoggedIn && (
                 <button
                   onClick={() => setIsPreferencesOpen(true)}
-                  className="p-1.5 rounded-xl text-soft hover:bg-muted transition-colors"
+                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-soft hover:bg-muted transition-colors"
                   aria-label="App theme"
                   title="App theme"
                 >
@@ -406,7 +406,7 @@ export default function Navigation() {
                     sessionStorage.setItem("return_url", location + window.location.search + window.location.hash);
                     setLocation("/join");
                   }}>
-                    <Button className="flex items-center gap-1.5 bg-primary hover:bg-primary text-primary-foreground font-bold text-xs px-3 rounded-full h-8 shadow-sm cursor-pointer pointer-events-none">
+                    <Button className="flex items-center gap-1.5 bg-primary hover:bg-primary text-primary-foreground font-bold text-xs px-3.5 rounded-full h-10 shadow-sm cursor-pointer pointer-events-none">
                       <LogIn className="w-3.5 h-3.5" /> Sign In
                     </Button>
                   </div>
@@ -418,7 +418,7 @@ export default function Navigation() {
             <div className="flex lg:hidden items-center gap-0.5 ml-auto flex-shrink-0">
               <button
                 onClick={() => setSearchOpen(true)}
-                className="p-1.5 rounded-xl text-soft hover:bg-muted transition-colors"
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-soft hover:bg-muted transition-colors"
                 aria-label="Search"
               >
                 <Search className="w-4 h-4" />
@@ -491,7 +491,7 @@ export default function Navigation() {
                     sessionStorage.setItem("return_url", location + window.location.search + window.location.hash);
                     setLocation("/join");
                   }} className="cursor-pointer">
-                    <Button className="flex items-center gap-1.5 bg-primary hover:bg-primary text-primary-foreground font-bold text-xs px-3 rounded-full h-8 shadow-sm cursor-pointer pointer-events-none">
+                    <Button className="flex items-center gap-1.5 bg-primary hover:bg-primary text-primary-foreground font-bold text-xs px-3.5 rounded-full h-10 shadow-sm cursor-pointer pointer-events-none">
                       <LogIn className="w-3.5 h-3.5" /> Sign In
                     </Button>
                   </div>
@@ -658,10 +658,10 @@ export default function Navigation() {
               onClick={() => setIsOpen(!isOpen)}
               aria-expanded={isOpen}
               aria-label={isOpen ? "Close menu" : "Open menu"}
-              className={`relative flex-1 min-w-0 flex flex-col items-center pt-2 pb-1 px-0.5 cursor-pointer ${isOpen ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+              className={`relative flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center pt-1.5 pb-1 px-0.5 cursor-pointer ${isOpen ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
             >
               {isOpen ? <X className="w-5 h-5 mb-0.5" /> : <Menu className="w-5 h-5 mb-0.5" />}
-              <span className="text-[10px] tracking-tight min-[390px]:text-[11px] min-[390px]:tracking-normal font-semibold whitespace-nowrap">Menu</span>
+              <span className="text-[11px] tracking-tight min-[390px]:text-xs min-[390px]:tracking-normal font-semibold whitespace-nowrap">Menu</span>
             </button>
           </div>
 
@@ -718,7 +718,7 @@ function LivePill() {
   return (
     <span
       aria-hidden
-      className="inline-flex items-center gap-0.5 rounded-full bg-live px-1 py-px text-[8px] font-black leading-none tracking-wider text-live-foreground shadow ring-1 ring-background"
+      className="inline-flex items-center gap-0.5 rounded-full bg-live px-1 py-px text-[10px] font-black leading-none tracking-wider text-live-foreground shadow ring-1 ring-background"
     >
       <span className="w-1 h-1 rounded-full bg-foreground motion-safe:animate-pulse" />
       LIVE
@@ -747,10 +747,10 @@ function BottomTab({
       href={href}
       aria-label={ariaLabel}
       aria-current={active ? "page" : undefined}
-      className={`relative flex-1 min-w-0 flex flex-col items-center pt-2 pb-1 px-0.5 ${active ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+      className={`relative flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center pt-1.5 pb-1 px-0.5 ${active ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
     >
       <Icon strokeWidth={1.5} className="w-5 h-5 mb-0.5" aria-hidden />
-      <span className="text-[10px] tracking-tight min-[390px]:text-[11px] min-[390px]:tracking-normal font-semibold whitespace-nowrap">{label}</span>
+      <span className="text-[11px] tracking-tight min-[390px]:text-xs min-[390px]:tracking-normal font-semibold whitespace-nowrap">{label}</span>
       {marker}
     </Link>
   );
@@ -788,7 +788,7 @@ function NavLink({
           </span>
         )}
         {!!badge && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-live text-[9px] font-black text-on-accent px-0.5 shadow ring-2 ring-background">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-live text-[10px] font-black text-on-accent px-0.5 shadow ring-2 ring-background">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-live opacity-50" />
             {badge > 0 && <span className="relative">{badge}</span>}
           </span>

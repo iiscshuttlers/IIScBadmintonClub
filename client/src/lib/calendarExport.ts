@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import { addDays, istDayKey, toDate } from "@/lib/dates";
 
 /**
  * "Add to calendar" — builds an RFC 5545 .ics file from tournament matches and
@@ -62,12 +63,12 @@ export function icsDateTime(d: Date): string {
   );
 }
 
-/** Floating DATE value (local calendar day), e.g. 20261015. */
-function icsDate(d: Date): string {
-  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+/** Floating DATE value: the IST calendar day of the instant, e.g. 20261015. */
+function icsDate(day: Date | string): string {
+  return (istDayKey(day) ?? "").replace(/-/g, "");
 }
 
-export function buildIcs(events: CalendarEvent[], calName = "IISc Shuttlers", now = new Date()): string {
+export function buildIcs(events: CalendarEvent[], calName = "IISc Badminton Club", now = new Date()): string {
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -79,8 +80,7 @@ export function buildIcs(events: CalendarEvent[], calName = "IISc Shuttlers", no
   for (const e of events) {
     lines.push("BEGIN:VEVENT", `UID:${e.uid}`, `DTSTAMP:${icsDateTime(now)}`);
     if (e.allDay) {
-      const endExclusive = new Date(e.allDay.end);
-      endExclusive.setDate(endExclusive.getDate() + 1);
+      const endExclusive = addDays(e.allDay.end, 1);
       lines.push(`DTSTART;VALUE=DATE:${icsDate(e.start)}`, `DTEND;VALUE=DATE:${icsDate(endExclusive)}`);
     } else {
       const end = new Date(e.start.getTime() + (e.durationMins ?? 45) * 60_000);
@@ -157,11 +157,8 @@ export function tournamentToEvent(t: {
   end_date?: string | null;
 }): CalendarEvent | null {
   if (!t.start_date) return null;
-  // DATE columns arrive as "YYYY-MM-DD"; parse as local midnight, not UTC.
-  const parse = (s: string) => {
-    const [y, mo, d] = s.slice(0, 10).split("-").map(Number);
-    return new Date(y, mo - 1, d);
-  };
+  // DATE columns arrive as "YYYY-MM-DD": the IST calendar day (00:00 IST), never shifted.
+  const parse = (s: string) => toDate(s.slice(0, 10)) ?? new Date(Number.NaN);
   const start = parse(t.start_date);
   return {
     uid: `tournament-${t.id}@iiscshuttlers`,

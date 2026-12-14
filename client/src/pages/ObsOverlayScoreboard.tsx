@@ -174,12 +174,12 @@ export default function ObsOverlayScoreboard() {
             </div>
             <div className="flex items-center gap-2">
               {isDeuce && (
-                <span className="text-[9px] font-black uppercase tracking-wider bg-warning/15 border border-warning/40 text-warning px-2 py-0.5 rounded-md animate-bounce">
+                <span className="text-[10px] font-black uppercase tracking-wider bg-warning/15 border border-warning/40 text-warning px-2 py-0.5 rounded-md animate-bounce">
                   ⚡ DEUCE
                 </span>
               )}
               {isMatchPoint && (
-                <span className="text-[9px] font-black uppercase tracking-wider bg-danger/15 border border-danger/40 text-danger px-2 py-0.5 rounded-md animate-pulse">
+                <span className="text-[10px] font-black uppercase tracking-wider bg-danger/15 border border-danger/40 text-danger px-2 py-0.5 rounded-md animate-pulse">
                   🔥 MATCH POINT
                 </span>
               )}

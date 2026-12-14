@@ -1,81 +1,34 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { umpireService } from '@/services/umpireService';
-import { 
-  Eye, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Edit3, 
-  Clock, 
-  ShieldAlert, 
-  Users, 
+import {
+  Users,
   Loader2,
-  History,
-  ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  Check,
-  AlertCircle,
   Lock,
-  X,
-  GripVertical
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
-import { ClickableTeamName } from '@/contexts/TeamModalContext';
 import { validateLineupAssignments } from '@/lib/teamLineupRules';
 import { useConfirm } from '@/contexts/ConfirmContext';
-import type { Tournament } from '@/types/tournament';
 import type {
   AddDeciderRubberResult,
-  TeamMemberWithPlayer,
   TieFormatConfig,
   TieFormatConfigObject,
   TieFormatRubber,
-  TieLineupAuditWithNames,
-  TieLineupWithPlayers,
-  TieRubberRow,
-  TieWithTeams,
 } from '@/types/teamTie';
-
-/** The tie fields the console reads; callers pass ties from several queries. */
-type ConsoleTie = Pick<TieWithTeams, 'id'> &
-  Partial<Pick<TieWithTeams,
-    'tie_code' | 'stage' | 'state' | 'team_a_id' | 'team_b_id' | 'lineup_locked_a' | 'lineup_locked_b' | 'team_a' | 'team_b'
-  >>;
-
-/** The tournament fields the console reads (tie format and lineup repeat rules). */
-type ConsoleTournament = Partial<Pick<Tournament, 'id' | 'max_rubbers_per_player' | 'ignore_gender_rules'>> & {
-  tie_format_config?: unknown;
-};
+import type { ConsoleTie, ConsoleTournament } from "./tie-console/types";
+import { ConsoleHeader, LineupStatusBanner, PlayingOrderBanner, RuleViolationsBanner } from './tie-console/ConsoleBanners';
+import { PlayingOrderEditor } from './tie-console/PlayingOrderEditor';
+import { RubberRevealList } from './tie-console/RubberRevealList';
+import { AddDeciderModal, EmergencySubstitutionModal } from './tie-console/ConsoleModals';
+import { TieAuditTrail } from './tie-console/TieAuditTrail';
+import { useTieConsoleQueries } from './tie-console/useTieConsoleQueries';
 
 interface Props {
   tie: ConsoleTie;
   tournament: ConsoleTournament | null | undefined;
   onClose?: () => void;
-}
-
-// Consistent distinctive colors for playing order badges (#1, #2, #3, ...)
-// Both teams proposing the same number get the same color badge for easy matching!
-const ORDER_COLOR_MAP: Record<number, { bg: string; text: string; border: string }> = {
-  1: { bg: 'bg-success/20', text: 'text-success', border: 'border-success/30' },
-  2: { bg: 'bg-info/20', text: 'text-info', border: 'border-info/30' },
-  3: { bg: 'bg-individual/20', text: 'text-individual', border: 'border-individual/30' },
-  4: { bg: 'bg-warning/20', text: 'text-warning', border: 'border-warning/30' },
-  5: { bg: 'bg-danger/20', text: 'text-danger', border: 'border-danger/30' },
-  6: { bg: 'bg-team/20', text: 'text-team', border: 'border-team/30' },
-  7: { bg: 'bg-info/20', text: 'text-info', border: 'border-info/30' },
-  8: { bg: 'bg-individual/20', text: 'text-individual', border: 'border-individual/30' },
-};
-
-function getPlayingOrderColor(orderNum?: number | null) {
-  if (!orderNum) return { bg: 'bg-muted', text: 'text-muted-foreground', border: 'border-border-strong' };
-  return ORDER_COLOR_MAP[orderNum] || {
-    bg: 'bg-accent/20',
-    text: 'text-accent',
-    border: 'border-accent/30'
-  };
 }
 
 export function TieUmpireConsole({ tie, tournament, onClose }: Props) {
@@ -101,39 +54,7 @@ export function TieUmpireConsole({ tie, tournament, onClose }: Props) {
   const dragSrcIdx = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
-  // Fetch lineups for both sides
-  const { data: lineups = [], isLoading: lineupsLoading } = useQuery<TieLineupWithPlayers[]>({
-    queryKey: ['tie_lineups_both', tie.id],
-    queryFn: () => umpireService.fetchTieLineupsBoth(tie.id),
-    enabled: !!tie.id
-  });
-
-  // Fetch matches for this tie to see confirmed playing orders and match statuses
-  const { data: tieMatches = [] } = useQuery<TieRubberRow[]>({
-    queryKey: ['tie_matches', tie.id],
-    queryFn: () => umpireService.fetchTieMatches(tie.id),
-    enabled: !!tie.id
-  });
-
-  // Fetch team rosters for emergency substitutions
-  const { data: teamAMembers = [] } = useQuery<TeamMemberWithPlayer[]>({
-    queryKey: ['team_members_a', tie.team_a_id],
-    queryFn: () => umpireService.fetchTeamMembers(tie.team_a_id),
-    enabled: !!tie.team_a_id
-  });
-
-  const { data: teamBMembers = [] } = useQuery<TeamMemberWithPlayer[]>({
-    queryKey: ['team_members_b', tie.team_b_id],
-    queryFn: () => umpireService.fetchTeamMembers(tie.team_b_id),
-    enabled: !!tie.team_b_id
-  });
-
-  // Fetch audit trail
-  const { data: audits = [] } = useQuery<TieLineupAuditWithNames[]>({
-    queryKey: ['tie_lineup_audits', tie.id],
-    queryFn: () => umpireService.fetchTieLineupAudits(tie.id),
-    enabled: !!tie.id
-  });
+  const { lineups, lineupsLoading, tieMatches, teamAMembers, teamBMembers, audits } = useTieConsoleQueries(tie);
 
   // Reveal Mutation (supports Reveal All or Individual Rubber)
   const revealMutation = useMutation({
@@ -526,737 +447,95 @@ export function TieUmpireConsole({ tie, tournament, onClose }: Props) {
     <div className="bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-sm space-y-6">
       
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-border pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-primary/10 text-primary uppercase">
-              {tie.stage || 'FIXTURE'} · {tie.tie_code}
-            </span>
-            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-              tie.state === 'IN_PROGRESS' 
-                ? 'bg-success/20 text-success'
-                : isBothCaptainsLocked
-                  ? 'bg-warning/20 text-warning'
-                  : 'bg-muted text-soft'
-            }`}>
-              {isBothCaptainsLocked && tie.state !== 'IN_PROGRESS' ? 'Awaiting Official Reveal' : tie.state}
-            </span>
-          </div>
-          <h2 className="text-xl font-black text-foreground mt-1 flex items-center gap-2 flex-wrap">
-            <ClickableTeamName 
-              team={{ id: tie.team_a_id, name: tie.team_a?.name || "Team A", short_name: tie.team_a?.short_name, tournament_id: tournament?.id }} 
-              className="text-xl font-black"
-            />
-            <span className="text-muted-foreground font-normal text-sm">vs</span>
-            <ClickableTeamName 
-              team={{ id: tie.team_b_id, name: tie.team_b?.name || "Team B", short_name: tie.team_b?.short_name, tournament_id: tournament?.id }} 
-              className="text-xl font-black"
-            />
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Review secret lineups, compare proposed playing orders, arbitrate differences, and reveal rubbers.
-          </p>
-        </div>
-
-        {/* Global Controls */}
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <Button
-            onClick={() => setShowAddDeciderModal(true)}
-            variant="outline"
-            size="sm"
-            className="rounded-xl font-bold text-xs flex items-center gap-1.5 border-warning/40 text-warning hover:bg-warning/10"
-          >
-            <ShieldAlert className="w-3.5 h-3.5 text-warning" />
-            + Add Tiebreaker Decider (XD2/MS2)
-          </Button>
-
-          <Button
-            onClick={() => setIsEditingPlayingOrder(prev => !prev)}
-            variant="outline"
-            size="sm"
-            className="rounded-xl font-bold text-xs flex items-center gap-1.5"
-          >
-            <ArrowUpDown className="w-3.5 h-3.5" />
-            {isEditingPlayingOrder ? "Close Order Editor" : "Arbitrate Playing Order"}
-          </Button>
-
-          <Button
-            onClick={() => handleReveal(null)}
-            disabled={revealMutation.isPending}
-            className="rounded-xl font-bold bg-primary hover:bg-primary/90 text-primary-foreground text-xs flex items-center gap-1.5"
-          >
-            <Eye className="w-4 h-4" /> Reveal All Rubbers
-          </Button>
-        </div>
-      </div>
+      <ConsoleHeader
+        tie={tie}
+        tournament={tournament}
+        isBothCaptainsLocked={isBothCaptainsLocked}
+        isEditingPlayingOrder={isEditingPlayingOrder}
+        setIsEditingPlayingOrder={setIsEditingPlayingOrder}
+        setShowAddDeciderModal={setShowAddDeciderModal}
+        handleReveal={handleReveal}
+        revealMutation={revealMutation}
+      />
 
       {/* Official Lineup Submission Status Banner */}
-      {(!tie.lineup_locked_a || !tie.lineup_locked_b) ? (
-        <div className="p-4 rounded-2xl border bg-warning/10 border-warning/35 text-warning">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
-            <div>
-              <h4 className="font-black text-sm">
-                {!tie.lineup_locked_a && !tie.lineup_locked_b
-                  ? "Lineup Submission Pending: Both Teams Are Yet to Submit Their Lineup"
-                  : !tie.lineup_locked_a
-                    ? `Lineup Submission Pending: ${tie.team_a?.name || "Team A"} Is Yet to Submit Their Lineup`
-                    : `Lineup Submission Pending: ${tie.team_b?.name || "Team B"} Is Yet to Submit Their Lineup`
-                }
-              </h4>
-              <p className="text-xs opacity-85 mt-1">
-                {!tie.lineup_locked_a && !tie.lineup_locked_b
-                  ? `Neither ${tie.team_a?.name || "Team A"} nor ${tie.team_b?.name || "Team B"} has locked their secret lineup yet. Match official can preview draft entries below, but both captains must lock before official court play.`
-                  : !tie.lineup_locked_a
-                    ? `${tie.team_b?.name || "Team B"} has locked their secret lineup. Waiting for ${tie.team_a?.name || "Team A"} captain to lock.`
-                    : `${tie.team_a?.name || "Team A"} has locked their secret lineup. Waiting for ${tie.team_b?.name || "Team B"} captain to lock.`
-                }
-              </p>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="p-3.5 rounded-2xl border bg-success/10 border-success/35 text-success flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-success shrink-0" />
-            <div>
-              <h4 className="font-black text-sm">Both Teams Have Locked Their Lineups</h4>
-              <p className="text-xs opacity-80 mt-0.5">Secret rosters are locked by both captains. Ready for official arbitration and reveal.</p>
-            </div>
-          </div>
-          <Button
-            size="sm"
-            onClick={() => handleReveal(null)}
-            disabled={revealMutation.isPending}
-            className="rounded-xl font-black text-xs bg-primary hover:bg-primary/90 text-primary-foreground shrink-0 shadow-sm"
-          >
-            <Eye className="w-3.5 h-3.5 mr-1" /> Reveal All Rubbers
-          </Button>
-        </div>
-      )}
+      <LineupStatusBanner tie={tie} handleReveal={handleReveal} revealMutation={revealMutation} />
 
       {/* Rule Violations Warning Banner for Official */}
       {totalRuleViolations > 0 && (
-        <div className="p-4 rounded-2xl border bg-danger/10 border-danger/35 text-danger">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-danger shrink-0 mt-0.5" />
-            <div className="space-y-1.5 flex-1">
-              <h4 className="font-black text-sm">
-                Lineup Rule Violations Detected ({totalRuleViolations})
-              </h4>
-              <p className="text-xs opacity-90">
-                Captain submissions conflict with tournament repetition or category rules. As an official, you may require the captain to revise or use Emergency Replace before revealing.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-xs">
-                {validationA.errors.length > 0 && (
-                  <div className="p-2.5 rounded-xl bg-card/60 border border-danger/25">
-                    <span className="font-black text-danger block mb-1">
-                      {tie.team_a?.name || "Team A"}:
-                    </span>
-                    <ul className="list-disc list-inside space-y-0.5 opacity-90">
-                      {validationA.errors.map((e, idx) => (
-                        <li key={idx}>{e.message}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {validationB.errors.length > 0 && (
-                  <div className="p-2.5 rounded-xl bg-card/60 border border-danger/25">
-                    <span className="font-black text-danger block mb-1">
-                      {tie.team_b?.name || "Team B"}:
-                    </span>
-                    <ul className="list-disc list-inside space-y-0.5 opacity-90">
-                      {validationB.errors.map((e, idx) => (
-                        <li key={idx}>{e.message}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <RuleViolationsBanner tie={tie} totalRuleViolations={totalRuleViolations} validationA={validationA} validationB={validationB} />
       )}
 
       {/* Playing Order Comparison Banner */}
 
-      <div className={`p-4 rounded-2xl border transition-all ${
-        hasOrderDiscrepancy
-          ? 'bg-warning/10 border-warning/35 text-warning'
-          : 'bg-success/10 border-success/35 text-success'
-      }`}>
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            {hasOrderDiscrepancy ? (
-              <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
-            ) : (
-              <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
-            )}
-            <div>
-              <h4 className="font-black text-sm">
-                {hasOrderDiscrepancy ? "Playing Order Difference Detected Between Teams" : "Playing Order Agreed by Both Teams"}
-              </h4>
-              <p className="text-xs opacity-80 mt-0.5">
-                {hasOrderDiscrepancy
-                  ? `${tie.team_a?.name || "Team A"} and ${tie.team_b?.name || "Team B"} proposed differing rubber orders. The referee/umpire has authority to finalize the sequence.`
-                  : `Both captains proposed matching sequences for all rubbers. Match official may confirm or adjust.`
-                }
-              </p>
-            </div>
-          </div>
-
-          <Button
-            size="sm"
-            variant={hasOrderDiscrepancy ? "default" : "outline"}
-            onClick={() => setIsEditingPlayingOrder(true)}
-            className="rounded-xl font-bold text-xs shrink-0"
-          >
-            {hasOrderDiscrepancy ? "Resolve & Set Order" : "Modify Order"}
-          </Button>
-        </div>
-      </div>
+      <PlayingOrderBanner tie={tie} hasOrderDiscrepancy={hasOrderDiscrepancy} setIsEditingPlayingOrder={setIsEditingPlayingOrder} />
 
       {/* Playing Order Arbitration Editor (when toggled) */}
       {isEditingPlayingOrder && (
-        <div className="p-4 rounded-2xl bg-muted/40 border border-border-strong space-y-4 animate-in fade-in">
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
-            <div>
-              <h4 className="font-black text-sm text-foreground flex items-center gap-1.5">
-                <ArrowUpDown className="w-4 h-4 text-primary" /> Arbitrate Official Playing Order
-              </h4>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                <GripVertical className="w-3.5 h-3.5 inline-block mr-1 text-muted-foreground" />
-                Drag the rows to reorder the match sequence. The numbers update automatically.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 self-end sm:self-auto">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setIsEditingPlayingOrder(false)}
-                className="rounded-xl font-bold text-xs"
-              >
-                <X className="w-3.5 h-3.5" /> Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  const payload = Object.entries(customPlayingOrders).map(([rOrder, pOrder]) => ({
-                    rubber_order: parseInt(rOrder, 10),
-                    playing_order: pOrder
-                  }));
-                  setPlayingOrderMutation.mutate(payload);
-                }}
-                disabled={setPlayingOrderMutation.isPending}
-                className="rounded-xl font-bold text-xs bg-primary text-primary-foreground flex items-center gap-1"
-              >
-                {setPlayingOrderMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                Save Official Sequence
-              </Button>
-            </div>
-          </div>
-
-          {/* Drag-to-reorder list */}
-          <div className="flex flex-col gap-2">
-            {dragOrderList.map((rubberOrder, idx) => {
-              const rubber = rubbers.find((r) => r.order === rubberOrder);
-              if (!rubber) return null;
-              const item = rubberComparison.find((c) => c.rubber.order === rubberOrder);
-              const playingPos = idx + 1;
-              const isDraggingOver = dragOverIdx === idx;
-
-              return (
-                <div
-                  key={rubberOrder}
-                  draggable
-                  onDragStart={() => handleDragStart(idx)}
-                  onDragOver={(e) => handleDragOver(e, idx)}
-                  onDrop={() => handleDrop(idx)}
-                  onDragEnd={handleDragEnd}
-                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-card rounded-xl border transition-all cursor-grab active:cursor-grabbing select-none ${
-                    isDraggingOver
-                      ? 'border-primary/60 ring-2 ring-primary/20 shadow-md bg-primary/5'
-                      : 'border-border hover:border-border-strong hover:shadow-sm'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    {/* Drag handle */}
-                    <div className="text-muted-foreground hover:text-muted-foreground/80 transition-colors shrink-0">
-                      <GripVertical className="w-4 h-4" />
-                    </div>
-
-                    {/* Position badge */}
-                    <span className="font-black text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full min-w-[2.5rem] text-center">
-                      #{playingPos}
-                    </span>
-
-                    <span className="font-black text-xs text-soft">{rubber.label}</span>
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase px-1.5 py-0.5 rounded bg-muted">{rubber.category}</span>
-
-                    {/* Proposed order comparison */}
-                    <div className="hidden sm:flex items-center gap-1.5 text-xs ml-1">
-                      {(() => {
-                        const colorA = getPlayingOrderColor(item?.orderA);
-                        const colorB = getPlayingOrderColor(item?.orderB);
-                        return (
-                          <>
-                            <span className={`px-2.5 py-0.5 rounded-full font-mono font-black border text-[11px] shadow-2xs ${colorA.bg} ${colorA.text} ${colorA.border}`}>
-                              {tie.team_a?.short_name || 'A'}: #{item?.orderA}
-                            </span>
-                            <span className={`px-2.5 py-0.5 rounded-full font-mono font-black border text-[11px] shadow-2xs ${colorB.bg} ${colorB.text} ${colorB.border}`}>
-                              {tie.team_b?.short_name || 'B'}: #{item?.orderB}
-                            </span>
-                          </>
-                        );
-                      })()}
-                      {item?.isDiscrepant && (
-                        <span className="text-[10px] font-black uppercase text-warning bg-warning/25 border border-warning/40 px-2 py-0.5 rounded-full">
-                          Differs
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Official order indicator (read-only, driven by position) */}
-                  <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                    <span className="text-[10px] font-bold text-muted-foreground">Official Match:</span>
-                    <span className="px-2.5 py-1 text-xs font-mono font-black border border-primary/30 rounded-lg bg-primary/5 text-primary">
-                      #{playingPos}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <p className="text-[11px] text-muted-foreground text-center">
-            Drag rows up or down to reorder · Click <strong>Save Official Sequence</strong> to confirm
-          </p>
-        </div>
+        <PlayingOrderEditor
+          tie={tie}
+          rubbers={rubbers}
+          rubberComparison={rubberComparison}
+          customPlayingOrders={customPlayingOrders}
+          setIsEditingPlayingOrder={setIsEditingPlayingOrder}
+          setPlayingOrderMutation={setPlayingOrderMutation}
+          dragOrderList={dragOrderList}
+          dragOverIdx={dragOverIdx}
+          handleDragStart={handleDragStart}
+          handleDragOver={handleDragOver}
+          handleDrop={handleDrop}
+          handleDragEnd={handleDragEnd}
+        />
       )}
 
       {/* Side-by-Side Rubbers Comparison & Granular Reveal */}
-      <div className="space-y-4">
-        {sortedRubbers.map((item) => {
-          const { rubber, lineupA, lineupB, match, isRevealed, matchOrder } = item;
-          const isDoubles = rubber.category.includes('D') || rubber.category.includes('Doubles');
-          const revealerName = lineupA?.revealer?.full_name || match?.revealer?.full_name;
-          const revealTimestamp = lineupA?.revealed_at || match?.revealed_at;
-
-          return (
-            <div 
-              key={rubber.order}
-              className={`p-4 rounded-2xl border transition-all ${
-                isRevealed 
-                  ? 'bg-success/5 border-success/40' 
-                  : 'bg-muted/40 border-border'
-              }`}
-            >
-              {/* Rubber Title bar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-lg bg-muted-strong font-mono font-black text-xs">
-                    Match #{matchOrder}
-                  </span>
-                  <span className="font-black text-sm text-primary">{rubber.label}</span>
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground px-2 py-0.5 rounded bg-card border border-border">
-                    {rubber.category}
-                  </span>
-
-                  {(rubber.is_decider_tiebreaker || match?.is_decider_tiebreaker) && (
-                    <span className="text-[10px] uppercase font-black text-gold bg-gold/20 px-2 py-0.5 rounded-full border border-gold/40">
-                      Golden Decider
-                    </span>
-                  )}
-
-                  {/* Proposed order summary */}
-                  <div className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono ml-2">
-                    <span className="text-muted-foreground">Proposed:</span>
-                    {(() => {
-                      const colorA = getPlayingOrderColor(item.orderA);
-                      const colorB = getPlayingOrderColor(item.orderB);
-                      return (
-                        <>
-                          <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold border ${colorA.bg} ${colorA.text} ${colorA.border}`}>
-                            {tie.team_a?.short_name || 'A'} #{item.orderA}
-                          </span>
-                          <span className="text-muted-foreground">/</span>
-                          <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold border ${colorB.bg} ${colorB.text} ${colorB.border}`}>
-                            {tie.team_b?.short_name || 'B'} #{item.orderB}
-                          </span>
-                        </>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {isRevealed ? (
-                    <span className="text-xs font-black text-success bg-success/20 px-2.5 py-1 rounded-full flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Revealed
-                    </span>
-                  ) : (rubber.is_decider_tiebreaker || match?.is_decider_tiebreaker) ? (
-                    (lineupA && lineupB) ? (
-                      <Button
-                        size="sm"
-                        onClick={() => revealDeciderMutation.mutate()}
-                        disabled={revealDeciderMutation.isPending}
-                        className="rounded-lg text-xs font-black flex items-center gap-1 h-7 px-3 bg-warning hover:bg-warning/90 text-warning-foreground shadow-sm transition"
-                      >
-                        <Eye className="w-3.5 h-3.5" /> Reveal Decider Rubber
-                      </Button>
-                    ) : (
-                      <span className="text-[11px] font-bold text-warning bg-warning/15 px-2.5 py-1 rounded-lg">
-                        Awaiting Captains Lineup
-                      </span>
-                    )
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleReveal(rubber.order)}
-                      disabled={revealMutation.isPending}
-                      className="rounded-lg text-xs font-bold flex items-center gap-1 h-7 px-3 bg-card hover:bg-primary hover:text-primary-foreground transition"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> Reveal Rubber #{rubber.order}
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* Grid: Side A vs Side B (Officials can see both sides!) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
-                {/* Team A */}
-                <div className="p-3 bg-card rounded-xl border border-border space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-muted-foreground">{tie.team_a?.name || "Team A"}</span>
-                    {(() => {
-                      const colorA = getPlayingOrderColor(item.orderA);
-                      return (
-                        <span className={`text-[10px] font-mono font-black px-2 py-0.5 rounded-md border ${colorA.bg} ${colorA.text} ${colorA.border}`}>
-                          Proposed #{item.orderA}
-                        </span>
-                      );
-                    })()}
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center text-sm font-bold">
-                      <span>{lineupA?.player1?.full_name || "Unassigned"}</span>
-                      {lineupA?.player1 && (
-                        <button
-                          type="button"
-                          onClick={() => setModifyingRubber({ rubber, side: 'A', pos: 1 })}
-                          className="text-[10px] text-danger hover:underline font-bold flex items-center gap-0.5"
-                        >
-                          <Edit3 className="w-3 h-3" /> Emergency Replace
-                        </button>
-                      )}
-                    </div>
-                    {isDoubles && (
-                      <div className="flex justify-between items-center text-sm font-bold">
-                        <span>{lineupA?.player2?.full_name || "Unassigned"}</span>
-                        {lineupA?.player2 && (
-                          <button
-                            type="button"
-                            onClick={() => setModifyingRubber({ rubber, side: 'A', pos: 2 })}
-                            className="text-[10px] text-danger hover:underline font-bold flex items-center gap-0.5"
-                          >
-                            <Edit3 className="w-3 h-3" /> Emergency Replace
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Team B */}
-                <div className="p-3 bg-card rounded-xl border border-border space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-muted-foreground">{tie.team_b?.name || "Team B"}</span>
-                    {(() => {
-                      const colorB = getPlayingOrderColor(item.orderB);
-                      return (
-                        <span className={`text-[10px] font-mono font-black px-2 py-0.5 rounded-md border ${colorB.bg} ${colorB.text} ${colorB.border}`}>
-                          Proposed #{item.orderB}
-                        </span>
-                      );
-                    })()}
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center text-sm font-bold">
-                      <span>{lineupB?.player1?.full_name || "Unassigned"}</span>
-                      {lineupB?.player1 && (
-                        <button
-                          type="button"
-                          onClick={() => setModifyingRubber({ rubber, side: 'B', pos: 1 })}
-                          className="text-[10px] text-danger hover:underline font-bold flex items-center gap-0.5"
-                        >
-                          <Edit3 className="w-3 h-3" /> Emergency Replace
-                        </button>
-                      )}
-                    </div>
-                    {isDoubles && (
-                      <div className="flex justify-between items-center text-sm font-bold">
-                        <span>{lineupB?.player2?.full_name || "Unassigned"}</span>
-                        {lineupB?.player2 && (
-                          <button
-                            type="button"
-                            onClick={() => setModifyingRubber({ rubber, side: 'B', pos: 2 })}
-                            className="text-[10px] text-danger hover:underline font-bold flex items-center gap-0.5"
-                          >
-                            <Edit3 className="w-3 h-3" /> Emergency Replace
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Revealer Metadata footer */}
-              {isRevealed && (revealerName || revealTimestamp) && (
-                <div className="mt-2.5 pt-2 border-t border-border text-[11px] text-muted-foreground flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span>
-                    Revealed by Official <strong className="text-soft">{revealerName || "Referee / Umpire"}</strong>
-                    {revealTimestamp && ` at ${format(new Date(revealTimestamp), 'hh:mm a, MMM d')}`}
-                  </span>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <RubberRevealList
+        tie={tie}
+        sortedRubbers={sortedRubbers}
+        handleReveal={handleReveal}
+        revealMutation={revealMutation}
+        revealDeciderMutation={revealDeciderMutation}
+        setModifyingRubber={setModifyingRubber}
+      />
 
       {/* Emergency Modification Modal with Dual-Captain Agreement */}
       {modifyingRubber && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-media/75 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-card w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-border shadow-2xl p-5 space-y-4">
-            <div>
-              <h3 className="font-black text-base flex items-center gap-2 text-danger">
-                <AlertTriangle className="w-5 h-5" /> Emergency Player Substitution
-              </h3>
-              <p className="text-xs text-muted-foreground mt-1">
-                Replacing player in {modifyingRubber.rubber.label} ({modifyingRubber.side === 'A' ? tie.team_a?.name : tie.team_b?.name}). Permitted only in extreme conditions (acute injury/illness) with mandatory consent from both captains.
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-bold text-muted-foreground block mb-1">
-                  Select Substitute Player (Active Roster)
-                </label>
-                <select
-                  value={replacementPlayerId}
-                  onChange={(e) => setReplacementPlayerId(e.target.value)}
-                  className="w-full bg-muted border border-border-strong rounded-xl px-3 py-2 text-sm font-bold"
-                >
-                  <option value="">Choose an active roster member</option>
-                  {(modifyingRubber.side === 'A' ? teamAMembers : teamBMembers).map((m) => (
-                    <option key={m.player_id} value={m.player_id}>
-                      {m.players?.full_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-muted-foreground block mb-1">
-                  Reason for Emergency Replacement <span className="text-danger">*</span>
-                </label>
-                <textarea
-                  value={modificationReason}
-                  onChange={(e) => setModificationReason(e.target.value)}
-                  placeholder="e.g. Player sustained ankle sprain during warm-up; both team captains notified and agreed."
-                  className="w-full bg-muted border border-border-strong rounded-xl p-3 text-xs font-medium resize-none h-20 outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-
-              {/* Dual Captain Agreement Verification Checkbox */}
-              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-warning/10 border border-warning/30">
-                <input
-                  type="checkbox"
-                  id="bothCaptainsAgreed"
-                  checked={bothCaptainsAgreed}
-                  onChange={(e) => setBothCaptainsAgreed(e.target.checked)}
-                  className="mt-0.5 rounded text-primary focus:ring-primary h-4 w-4"
-                />
-                <label htmlFor="bothCaptainsAgreed" className="text-xs text-warning font-bold leading-snug cursor-pointer">
-                  Both Captains Agreed: I confirm that both Captain of {tie.team_a?.name || "Team A"} and Captain of {tie.team_b?.name || "Team B"} have formally agreed to this emergency substitution.
-                </label>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setModifyingRubber(null);
-                  setBothCaptainsAgreed(false);
-                }}
-                disabled={isModifying}
-                className="rounded-xl font-bold text-xs"
-              >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleEmergencyModify}
-                disabled={isModifying || !bothCaptainsAgreed || !replacementPlayerId || !modificationReason.trim()}
-                className="rounded-xl font-bold text-xs bg-danger hover:bg-danger/90 text-danger-foreground disabled:opacity-50"
-              >
-                {isModifying ? "Submitting..." : "Authorize & Log Substitution"}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <EmergencySubstitutionModal
+          tie={tie}
+          modifyingRubber={modifyingRubber}
+          setModifyingRubber={setModifyingRubber}
+          replacementPlayerId={replacementPlayerId}
+          setReplacementPlayerId={setReplacementPlayerId}
+          teamAMembers={teamAMembers}
+          teamBMembers={teamBMembers}
+          modificationReason={modificationReason}
+          setModificationReason={setModificationReason}
+          bothCaptainsAgreed={bothCaptainsAgreed}
+          setBothCaptainsAgreed={setBothCaptainsAgreed}
+          isModifying={isModifying}
+          handleEmergencyModify={handleEmergencyModify}
+        />
       )}
 
       {/* Audit Trail Section */}
       {audits.length > 0 && (
-        <div className="p-4 rounded-2xl bg-muted/40 border border-border space-y-3">
-          <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-            <History className="w-4 h-4 text-primary" />
-            Lineup, Reveal &amp; Substitution Audit Trail
-          </h4>
-
-          <div className="space-y-2">
-            {audits.map((a) => (
-              <div key={a.id} className="p-2.5 rounded-xl bg-card border border-border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${
-                    a.action_type === 'PLAYER_SUBSTITUTED' 
-                      ? 'bg-danger' 
-                      : a.action_type === 'ORDER_CHANGED'
-                        ? 'bg-info'
-                        : 'bg-success'
-                  }`} />
-                  <div>
-                    {a.action_type === 'PLAYER_SUBSTITUTED' ? (
-                      <div>
-                        <span>
-                          <strong className="text-soft">{a.orig_player?.full_name || "Player"}</strong> was replaced by <strong className="text-primary">{a.repl_player?.full_name || "Substitute"}</strong> in Rubber #{a.rubber_order}
-                        </span>
-                        <div className="text-[10px] text-warning font-bold mt-0.5">
-                          ✓ Both captains agreed · Authorized by {a.referee?.full_name || "Official"}
-                        </div>
-                      </div>
-                    ) : a.action_type === 'ORDER_CHANGED' ? (
-                      <div>
-                        <span>Playing order arbitrated and updated</span>
-                        <div className="text-[10px] text-info font-bold mt-0.5">
-                          Authorized by {a.referee?.full_name || "Official"}
-                        </div>
-                      </div>
-                    ) : (
-                      <span>Rubber #{a.rubber_order || "All"} revealed by {a.referee?.full_name || "Official"}</span>
-                    )}
-                    {a.reason && <div className="text-[10px] text-muted-foreground italic mt-0.5">Reason: {a.reason}</div>}
-                  </div>
-                </div>
-
-                <div className="text-[10px] text-muted-foreground text-right shrink-0">
-                  <div className="font-mono">{format(new Date(a.created_at), 'hh:mm a, MMM d')}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <TieAuditTrail audits={audits} />
       )}
 
       {/* Add Decider Modal */}
       {showAddDeciderModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-media/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-card w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl border border-border p-6 space-y-4 shadow-2xl">
-            <div className="flex justify-between items-center pb-2 border-b border-border">
-              <h3 className="text-base font-black flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-warning" />
-                Add Tiebreaker Decider Rubber
-              </h3>
-              <button onClick={() => setShowAddDeciderModal(false)} className="p-1 text-muted-foreground hover:text-faint rounded-full">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Introduce a sudden death decider rubber (e.g. XD2 or MS2) to break a tie. Both captains will submit their lineups for this rubber.
-            </p>
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-bold text-muted-foreground block mb-1">Category</label>
-                <select
-                  value={newDeciderCategory}
-                  onChange={(e) => {
-                    const cat = e.target.value;
-                    setNewDeciderCategory(cat);
-                    setNewDeciderLabel(`${cat} 2 (Decider)`);
-                  }}
-                  className="w-full bg-muted border border-border-strong rounded-xl px-3 py-2 text-xs font-bold"
-                >
-                  <option value="XD">XD (Mixed Doubles)</option>
-                  <option value="MS">MS (Men's Singles)</option>
-                  <option value="WS">WS (Women's Singles)</option>
-                  <option value="MD">MD (Men's Doubles)</option>
-                  <option value="WD">WD (Women's Doubles)</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-bold text-muted-foreground block mb-1">Rubber Label</label>
-                <input
-                  type="text"
-                  value={newDeciderLabel}
-                  onChange={(e) => setNewDeciderLabel(e.target.value)}
-                  className="w-full bg-muted border border-border-strong rounded-xl px-3 py-2 text-xs font-bold"
-                  placeholder="e.g. XD 2 (Decider)"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-muted-foreground block mb-1">Sets</label>
-                  <select
-                    value={newDeciderSets}
-                    onChange={(e) => setNewDeciderSets(parseInt(e.target.value))}
-                    className="w-full bg-muted border border-border-strong rounded-xl px-3 py-2 text-xs font-bold"
-                  >
-                    <option value={1}>1 Set (Sudden Death)</option>
-                    <option value={3}>Best of 3 Sets</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-muted-foreground block mb-1">Points to Win</label>
-                  <select
-                    value={newDeciderPoints}
-                    onChange={(e) => setNewDeciderPoints(parseInt(e.target.value))}
-                    className="w-full bg-muted border border-border-strong rounded-xl px-3 py-2 text-xs font-bold"
-                  >
-                    <option value={11}>11 Points (Sprint)</option>
-                    <option value={15}>15 Points</option>
-                    <option value={21}>21 Points (Standard)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-border">
-              <Button variant="outline" size="sm" onClick={() => setShowAddDeciderModal(false)} className="rounded-xl font-bold text-xs">
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => addDeciderMutation.mutate()}
-                disabled={addDeciderMutation.isPending}
-                className="rounded-xl font-bold text-xs bg-warning hover:bg-warning/90 text-warning-foreground flex items-center gap-1.5"
-              >
-                {addDeciderMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldAlert className="w-3.5 h-3.5" />}
-                Add Decider Rubber
-              </Button>
-            </div>
-          </div>
-        </div>
+        <AddDeciderModal
+          setShowAddDeciderModal={setShowAddDeciderModal}
+          newDeciderCategory={newDeciderCategory}
+          setNewDeciderCategory={setNewDeciderCategory}
+          newDeciderLabel={newDeciderLabel}
+          setNewDeciderLabel={setNewDeciderLabel}
+          newDeciderSets={newDeciderSets}
+          setNewDeciderSets={setNewDeciderSets}
+          newDeciderPoints={newDeciderPoints}
+          setNewDeciderPoints={setNewDeciderPoints}
+          addDeciderMutation={addDeciderMutation}
+        />
       )}
 
     </div>

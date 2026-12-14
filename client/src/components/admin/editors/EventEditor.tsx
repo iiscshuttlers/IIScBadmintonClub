@@ -10,6 +10,7 @@ import {
   inputCls, labelCls, cardCls, colorSwatchCls, toHex, parseTime, fmtTime
 } from "./shared";
 import { FileUploader } from './FileUploader';
+import { toDateInputValue } from "@/lib/dates";
 
 export function EventEditor({
   data,
@@ -57,7 +58,7 @@ export function EventEditor({
             <label className={labelCls}>Start Date</label>
             <input
               type="date"
-              value={e.date}
+              value={toDateInputValue(e.date)}
               onChange={(ev) => update(i, "date", ev.target.value)}
               className={inputCls}
             />
@@ -66,7 +67,7 @@ export function EventEditor({
             <label className={labelCls}>End Date</label>
             <input
               type="date"
-              value={e.endDate || ""}
+              value={toDateInputValue(e.endDate)}
               onChange={(ev) => update(i, "endDate", ev.target.value)}
               className={inputCls}
               placeholder="Optional"
@@ -99,7 +100,7 @@ export function EventEditor({
             <label className={labelCls}>Reg. Deadline</label>
             <input
               type="date"
-              value={e.registrationDeadline || ""}
+              value={toDateInputValue(e.registrationDeadline)}
               onChange={(ev) => update(i, "registrationDeadline", ev.target.value)}
               className={inputCls}
             />

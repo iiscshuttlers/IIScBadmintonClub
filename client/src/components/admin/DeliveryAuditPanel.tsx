@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Radio, Clock, AlertTriangle, CheckCircle2, Inbox, RefreshCw } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/lib/supabase";
 import { AdminPanel, AdminLoading, AdminEmptyState } from "./AdminPanel";
+import { formatNumber } from "@/lib/utils";
+import { formatRelative } from "@/lib/dates";
 
 // RPCs / columns are new; generated types regenerate after the migration is
 // applied (npx supabase db push). Cast until then.
@@ -50,11 +51,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 function relative(ts: string | null) {
   if (!ts) return "never";
-  try {
-    return formatDistanceToNow(new Date(ts), { addSuffix: true });
-  } catch {
-    return "—";
-  }
+  return formatRelative(ts) || "—";
 }
 
 export function DeliveryAuditPanel() {
@@ -235,7 +232,7 @@ export function DeliveryAuditPanel() {
                       STATUS_STYLES[d.status] || "bg-muted text-muted-foreground"
                     }`}
                   >
-                    <span className="text-xl font-black tabular-nums">{Number(d.count).toLocaleString()}</span>
+                    <span className="text-xl font-black tabular-nums">{formatNumber(d.count)}</span>
                     <span className="text-xs font-bold capitalize">{d.status}</span>
                   </div>
                 ))}

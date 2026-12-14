@@ -17,7 +17,8 @@ import {
   Video,
 } from "lucide-react";
 import { safeGetSearchParams, safeReplaceState, isCapacitor } from "@/lib/navUtils";
-import { buildHomeBanners, isoDay, todayIST } from "@/lib/homeBanners";
+import { buildHomeBanners, isoDay } from "@/lib/homeBanners";
+import { todayIST } from "@/lib/dates";
 import type { Announcement, EventItem } from "./editors/shared";
 import { AnnouncementEditor } from "./editors/AnnouncementEditor";
 import { EventEditor } from "./editors/EventEditor";

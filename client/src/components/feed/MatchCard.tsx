@@ -17,6 +17,7 @@ import { MatchReminderModal } from "@/components/tournament/MatchReminderModal";
 import { courtLabel, matchOutcome } from "@/lib/matchView";
 import { MatchStatusBadge, MatchTimes } from "@/components/match/MatchPrimitives";
 import { matchPath } from "@/lib/tournamentRoutes";
+import { formatDateTime, formatTime, toTimestamp } from "@/lib/dates";
 
 const isApp = Capacitor.isNativePlatform();
 
@@ -303,7 +304,7 @@ export function MatchCard({
             <div className="flex flex-col gap-1 flex-1 min-w-0">
               {/* Row 1: Tournament label + match code on left, category + round on right */}
               <div className="flex flex-row items-center justify-between w-full min-w-0">
-                <div className={`flex items-center gap-1.5 font-black uppercase tracking-widest text-[9px] sm:text-[10px] min-w-0 ${match.status === "finished" || hasWinner ? "text-muted-foreground" : "text-primary"}`}>
+                <div className={`flex items-center gap-1.5 font-black uppercase tracking-widest text-[10px] sm:text-[10px] min-w-0 ${match.status === "finished" || hasWinner ? "text-muted-foreground" : "text-primary"}`}>
                   {match.status === "finished" || hasWinner ? <Trophy className="w-3 h-3 shrink-0" /> : <Swords className="w-3 h-3 shrink-0" />}
                   <span className="truncate">Tournament</span>
                   {(match.match_code || match.match_number != null) && (
@@ -313,7 +314,7 @@ export function MatchCard({
                     </>
                   )}
                 </div>
-                <div className="text-[9px] sm:text-[10px] text-muted-foreground font-bold shrink-0 ml-2 flex items-center gap-2">
+                <div className="text-[10px] sm:text-[10px] text-muted-foreground font-bold shrink-0 ml-2 flex items-center gap-2">
                   {highlightUrl && (
                     <button 
                       onClick={(e) => { e.stopPropagation(); setIsVideoPlayerOpen(true); }}
@@ -332,13 +333,13 @@ export function MatchCard({
               {(match.scheduled_at || match.court_number) && (
                 <div className="flex flex-row items-center justify-start gap-3 w-full min-w-0 mb-0.5">
                   {match.scheduled_at && (
-                    <span className="text-[9px] sm:text-[10px] text-muted-foreground font-bold flex items-center gap-1">
+                    <span className="text-[10px] sm:text-[10px] text-muted-foreground font-bold flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      {new Date(match.scheduled_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                      {formatDateTime(match.scheduled_at, { year: "never" })}
                     </span>
                   )}
                   {match.court_number && (
-                    <span className="text-[9px] sm:text-[10px] text-muted-foreground font-bold flex items-center gap-1">
+                    <span className="text-[10px] sm:text-[10px] text-muted-foreground font-bold flex items-center gap-1">
                       <MapPin className="w-3 h-3" />
                       {courtText}
                     </span>
@@ -429,7 +430,7 @@ export function MatchCard({
             <div className="flex flex-row items-center justify-center gap-4 text-[10px] text-muted-foreground font-bold uppercase tracking-widest text-center mb-2 mt-1">
               <span className="flex items-center gap-1">
                 <Clock className="w-3 h-3" />
-                {new Date(match.scheduled_at || match.created_at).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                {formatDateTime(match.scheduled_at || match.created_at)}
               </span>
               {match.court_number && (
                 <span className="flex items-center gap-1 text-primary">
@@ -593,10 +594,9 @@ export function MatchCard({
                 (() => {
                   const alert = matchAlerts.find(a => a.match_id === match.id);
                   if (alert && match.scheduled_at) {
-                    const notifyDate = new Date(match.scheduled_at);
-                    if (!isNaN(notifyDate.getTime())) {
-                      notifyDate.setMinutes(notifyDate.getMinutes() - alert.remind_before_mins);
-                      const timeStr = notifyDate.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+                    const scheduled = toTimestamp(match.scheduled_at);
+                    if (!isNaN(scheduled)) {
+                      const timeStr = formatTime(scheduled - alert.remind_before_mins * 60_000);
                       return (
                         <div className="flex items-center justify-end gap-1 px-2 py-1 rounded-full text-[10px] font-bold text-accent bg-accent/10 border border-accent/20 max-w-full">
                           <span className="truncate">At {timeStr}</span>

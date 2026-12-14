@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { fetchSiteDataEntry } from "@/services/playerService";
+import { daysInMonth, formatDate, formatMonthYear, istDayKey, istParts, istWeekday, todayIST } from "@/lib/dates";
 
 interface Holiday {
   date: string;
@@ -11,7 +12,11 @@ interface Holiday {
 export function HolidayCalendarModal({ onClose }: { onClose: () => void }) {
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentDate, setCurrentDate] = useState(new Date());
+  // The month shown, as IST calendar numbers (month 1–12).
+  const [view, setView] = useState(() => {
+    const { year, month } = istParts(new Date())!;
+    return { year, month };
+  });
 
   useEffect(() => {
     fetchSiteDataEntry("holidays")
@@ -24,23 +29,28 @@ export function HolidayCalendarModal({ onClose }: { onClose: () => void }) {
       });
   }, []);
 
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
-  const firstDay = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const today = new Date();
+  const { year, month } = view;
+  const monthKey = (d: number) => `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const firstDay = istWeekday(monthKey(1)) ?? 0;
+  const monthDays = daysInMonth(year, month);
+  const today = todayIST();
+  const shiftMonth = (delta: number) =>
+    setView(({ year: y, month: m }) => {
+      const index = y * 12 + (m - 1) + delta;
+      return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+    });
 
   const holidayMap: Record<string, string> = {};
   holidays.forEach(h => { if (h.date) holidayMap[h.date] = h.name; });
 
   const cells: (number | null)[] = [
     ...Array(firstDay).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+    ...Array.from({ length: monthDays }, (_, i) => i + 1),
   ];
 
-  const monthStr = currentDate.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const monthStr = formatMonthYear(monthKey(1));
   const upcomingHolidays = holidays
-    .filter(h => h.date && new Date(h.date) >= new Date(today.toDateString()))
+    .filter(h => h.date && (istDayKey(h.date) ?? "") >= today)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 5);
 
@@ -69,14 +79,14 @@ export function HolidayCalendarModal({ onClose }: { onClose: () => void }) {
           {/* Month navigation */}
           <div className="flex items-center justify-between mb-3">
             <button
-              onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
+              onClick={() => shiftMonth(-1)}
               className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <span className="text-sm font-black text-foreground">{monthStr}</span>
             <button
-              onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
+              onClick={() => shiftMonth(1)}
               className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition"
             >
               <ChevronRight className="w-4 h-4" />
@@ -99,10 +109,10 @@ export function HolidayCalendarModal({ onClose }: { onClose: () => void }) {
             <div className="grid grid-cols-7 gap-0.5">
               {cells.map((day, idx) => {
                 if (!day) return <div key={idx} />;
-                const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                const dateStr = monthKey(day);
                 const holidayName = holidayMap[dateStr];
-                const isToday = today.getDate() === day && today.getMonth() === month && today.getFullYear() === year;
-                const isSunday = new Date(year, month, day).getDay() === 0;
+                const isToday = dateStr === today;
+                const isSunday = (firstDay + day - 1) % 7 === 0;
                 return (
                   <div
                     key={idx}
@@ -132,7 +142,7 @@ export function HolidayCalendarModal({ onClose }: { onClose: () => void }) {
                   <div className="w-1.5 h-1.5 rounded-full bg-danger shrink-0" />
                   <span className="text-xs font-bold text-soft flex-1">{h.name}</span>
                   <span className="text-[10px] font-black text-muted-foreground">
-                    {new Date(h.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                    {formatDate(h.date, { year: "never" })}
                   </span>
                 </div>
               ))}

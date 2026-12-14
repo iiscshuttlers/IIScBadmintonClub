@@ -5,6 +5,7 @@ import { useConfirm } from "@/contexts/ConfirmContext";
 import { Loader2, Archive, RotateCcw } from "lucide-react";
 import { MatchScoreDisplay } from "@/components/tournament/MatchScoreDisplay";
 import { groupByStageDesc } from "@/lib/roundOrder";
+import { formatDate } from "@/lib/dates";
 
 interface Tournament {
   id: string;
@@ -59,7 +60,7 @@ export function TournamentArchiveTab({
   const archive = async () => {
     const ok = await confirm({
       title: "Archive Tournament",
-      description: `Archive "${tournament.name}"? This cannot be undone.`,
+      description: `Archive "${tournament.name}"? It moves to the archive with its results and report. You can bring it back with Restore in the Archived list.`,
       confirmLabel: "Archive",
       confirmVariant: "danger",
     });
@@ -110,7 +111,7 @@ export function TournamentArchiveTab({
       {tournament.status === "archived" && (
         <div className="flex flex-col items-center gap-3 py-2">
           <span className="text-xs font-black text-warning uppercase tracking-widest px-3 py-1.5 bg-warning/15 border border-warning/30 rounded-full">
-            Archived {tournament.archived_at ? new Date(tournament.archived_at).toLocaleDateString() : ""}
+            Archived {formatDate(tournament.archived_at)}
           </span>
           {isMasterAdmin && (
             <button
@@ -172,6 +173,7 @@ export function TournamentArchiveTab({
                           </div>
                           <MatchScoreDisplay
                             sets_history={m.sets_history}
+                            result_note={(m as { result_note?: string | null }).result_note}
                             team1_label={m.team1_label ?? "TBD"}
                             team2_label={m.team2_label ?? "TBD"}
                             winner_side={m.winner_side}

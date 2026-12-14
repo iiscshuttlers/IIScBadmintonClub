@@ -3,6 +3,7 @@ import { Quote, Trophy, Calendar, BookOpen, Medal, Swords } from "lucide-react";
 import type { PlayerRow } from "@/types";
 import { PlayerEndorsementsWidget } from "../PlayerEndorsementsWidget";
 import type { TournamentRun } from "@/hooks/useTournamentMatchHistory";
+import { currentYearIST } from "@/lib/dates";
 
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
@@ -90,7 +91,7 @@ export function ProfileOverviewTabRight({
                     Years Playing
                   </span>
                   <span className="font-bold text-foreground/90">
-                    {new Date().getFullYear() - player.started_playing_year} yrs
+                    {currentYearIST() - player.started_playing_year} yrs
                   </span>
                 </div>
               )}
@@ -123,7 +124,7 @@ export function ProfileOverviewTabRight({
         <div className="mb-6 p-5 bg-muted/60 rounded-xl relative overflow-hidden border border-border">
           <div className="absolute inset-0 bg-gradient-to-r from-warning/[0.08] to-transparent" />
           <div className="relative z-10">
-            <div className="text-[9px] font-black uppercase tracking-[0.2em] text-warning mb-2">
+            <div className="text-[10px] font-black uppercase tracking-[0.2em] text-warning mb-2">
               Overall W/L
             </div>
             <div className="text-2xl font-black text-foreground">
@@ -135,7 +136,7 @@ export function ProfileOverviewTabRight({
         {/* Bracket Record */}
         {tournamentRuns && tournamentRuns.length > 0 && (
           <div className="mb-6">
-            <h3 className="text-[9px] uppercase tracking-[0.18em] font-black text-foreground/60 mb-3 flex items-center gap-1.5">
+            <h3 className="text-[10px] uppercase tracking-[0.18em] font-black text-foreground/60 mb-3 flex items-center gap-1.5">
               <Swords className="w-3 h-3 text-primary" /> Bracket Record
             </h3>
             <div className="space-y-2">
@@ -155,11 +156,11 @@ export function ProfileOverviewTabRight({
                         <p className="text-[11px] font-bold text-foreground/85 truncate leading-tight">
                           {run.tournament_name}
                         </p>
-                        <p className="text-[9px] text-foreground/60 uppercase tracking-wider">
+                        <p className="text-[10px] text-foreground/60 uppercase tracking-wider">
                           {run.category}
                         </p>
                       </div>
-                      <span className={`text-[9px] font-bold shrink-0 px-2 py-0.5 rounded-full ${run.eliminated ? "bg-foreground/8 text-foreground/60" : "bg-primary/15 text-primary"}`}>
+                      <span className={`text-[10px] font-bold shrink-0 px-2 py-0.5 rounded-full ${run.eliminated ? "bg-foreground/8 text-foreground/60" : "bg-primary/15 text-primary"}`}>
                         {resultLabel}
                       </span>
                     </div>
@@ -170,7 +171,7 @@ export function ProfileOverviewTabRight({
                           style={{ width: `${winPct}%` }}
                         />
                       </div>
-                      <span className="text-[9px] font-mono text-foreground/60 shrink-0">
+                      <span className="text-[10px] font-mono text-foreground/60 shrink-0">
                         {run.wins}W – {run.losses}L
                       </span>
                     </div>
@@ -184,7 +185,7 @@ export function ProfileOverviewTabRight({
         {/* Achievements */}
         {validAchievements.length > 0 && (
           <div className="mb-5">
-            <h3 className="text-[9px] uppercase tracking-[0.18em] font-black text-foreground/60 mb-4 flex items-center gap-1.5">
+            <h3 className="text-[10px] uppercase tracking-[0.18em] font-black text-foreground/60 mb-4 flex items-center gap-1.5">
               <Medal className="w-3 h-3 text-gold" />{" "}
               Achievements
             </h3>
@@ -253,7 +254,7 @@ export function ProfileOverviewTabRight({
                 : ""
             }
           >
-            <h3 className="text-[9px] uppercase tracking-[0.18em] font-black text-foreground/60 mb-4 flex items-center gap-1.5">
+            <h3 className="text-[10px] uppercase tracking-[0.18em] font-black text-foreground/60 mb-4 flex items-center gap-1.5">
               <Calendar className="w-3 h-3 text-info" /> Tournaments
             </h3>
             <div className="relative ml-5 space-y-2.5">

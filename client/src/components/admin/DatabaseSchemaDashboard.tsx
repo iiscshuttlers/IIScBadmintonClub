@@ -41,7 +41,7 @@ export function DatabaseSchemaDashboard() {
         {/* Header Section */}
         <div>
           <div className="text-[0.72rem] font-bold tracking-[0.14em] uppercase text-accent mb-2 flex items-center gap-2">
-            <Database className="w-4 h-4" /> IISc Shuttlers Database Architecture
+            <Database className="w-4 h-4" /> IISc Badminton Club Database Architecture
           </div>
           <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight mb-4 text-foreground flex items-center gap-2">
             Postgres Schema & RLS

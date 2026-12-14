@@ -4,6 +4,7 @@
  * ("Winner of Play-in #7"), court and time, and the result once known.
  */
 import { friendlySlotLabel } from "./slotLabel";
+import { formatTime, formatWeekday } from "@/lib/dates";
 
 export interface SheetMatch {
   category: string;
@@ -29,10 +30,8 @@ function court(c: string | null | undefined): string {
 }
 
 function when(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("en-IN", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  const time = formatTime(iso);
+  return time ? `${formatWeekday(iso)} ${time}` : "";
 }
 
 function result(m: SheetMatch): string {

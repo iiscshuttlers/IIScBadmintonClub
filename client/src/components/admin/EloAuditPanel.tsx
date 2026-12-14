@@ -13,6 +13,7 @@ import { exportToExcel, exportToPDF, exportToImage } from "@/utils/exportUtils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { formatDate, formatDateTime, generatedAtLabel } from "@/lib/dates";
 
 interface AuditEntry {
   id: number;
@@ -402,7 +403,7 @@ export function EloAuditPanel() {
                       vs {entry.opponent_name || "Unknown"}
                     </p>
                     <p className="text-[10px] text-muted-foreground">
-                      {entry.match_date ? new Date(entry.match_date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—"}
+                      {entry.match_date ? formatDate(entry.match_date) || "—" : "—"}
                       {entry.match_score && <span className="ml-2 font-mono">{entry.match_score}</span>}
                     </p>
                   </div>
@@ -494,7 +495,7 @@ export function EloAuditPanel() {
                         {entry.match_category || entry.category}
                       </span>
                       <span className="text-[10px] text-muted-foreground font-medium">
-                        {entry.match_date || entry.created_at ? new Date(entry.match_date || entry.created_at).toLocaleString() : "—"}
+                        {formatDateTime(entry.match_date || entry.created_at) || "—"}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-xs font-bold text-soft">
@@ -543,7 +544,7 @@ export function EloAuditPanel() {
                     <span className="text-xs font-bold text-soft">{log.action.replace(/_/g, " ")}</span>
                   </div>
                   {log.details && <p className="text-xs text-muted-foreground">{log.details}</p>}
-                  <p className="text-[10px] text-muted-foreground mt-1">{new Date(log.created_at).toLocaleString()}</p>
+                  <p className="text-[10px] text-muted-foreground mt-1">{formatDateTime(log.created_at)}</p>
                 </div>
               </div>
             );
@@ -655,7 +656,7 @@ function SnapshotTab({
     if (formatSort !== "overall") filterInfo.push(`Sorted by: ${formatLabel}`);
     if (searchQuery.trim()) filterInfo.push(`Search: ${searchQuery}`);
     const title = [`IISc Badminton Club — ELO Rankings${filterInfo.length ? ` (${filterInfo.join(", ")})` : ""}`];
-    const date = [`Generated: ${new Date().toLocaleString()}`];
+    const date = [`Generated: ${generatedAtLabel()}`];
     return [{ name: "ELO Rankings", data: [title, date, [], headers, ...rows] }];
   };
 

@@ -2,6 +2,7 @@
  * Pure helpers behind the /tournaments hub: which tournament takes the hero
  * spot, the status counts, filtering and sorting, and live-score formatting.
  */
+import { daysBetween, todayIST } from "@/lib/dates";
 
 export type HubStatusFilter = "all" | "active" | "upcoming" | "completed";
 export type HubTypeFilter = "all" | "open" | "team";
@@ -144,34 +145,12 @@ export function formatScoreLine(score: unknown): string {
   return typeof score === "string" ? score : "";
 }
 
-/** "Starts in 5 days" / "Starts tomorrow" / "Starts today" for an upcoming tournament; null otherwise. */
+/** "Starts in 5 days" / "Starts tomorrow" / "Starts today" for an upcoming tournament; null otherwise. Days are IST. */
 export function startsInLabel(t: { status?: string | null; startDate?: string | null }, now: Date = new Date()): string | null {
   if (t.status !== "upcoming" || !t.startDate) return null;
-  const today = new Date(now).setHours(0, 0, 0, 0);
-  const start = new Date(t.startDate).setHours(0, 0, 0, 0);
-  const days = Math.ceil((start - today) / 86400000);
+  const days = daysBetween(todayIST(now), t.startDate);
+  if (Number.isNaN(days)) return null;
   if (days <= 0) return "Starts today";
   if (days === 1) return "Starts tomorrow";
   return `Starts in ${days} days`;
-}
-
-const fullDate = (d: Date) =>
-  d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
-/**
- * Short date range without repeats: "16–18 Oct 2026", "28 Nov – 2 Dec 2026",
- * "30 Dec 2026 – 2 Jan 2027". Dates are `YYYY-MM-DD` columns, read in UTC so
- * the day never shifts with the viewer's time zone.
- */
-export function formatDateRange(start?: string | null, end?: string | null): string | null {
-  const s = start ? new Date(start) : null;
-  const e = end ? new Date(end) : null;
-  const valid = (d: Date | null): d is Date => !!d && !Number.isNaN(d.getTime());
-  if (!valid(s) || !valid(e)) return valid(s) ? fullDate(s) : valid(e) ? fullDate(e) : null;
-  if (fullDate(s) === fullDate(e)) return fullDate(s);
-  if (s.getUTCFullYear() === e.getUTCFullYear()) {
-    if (s.getUTCMonth() === e.getUTCMonth()) return `${s.getUTCDate()}–${fullDate(e)}`;
-    return `${s.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })} – ${fullDate(e)}`;
-  }
-  return `${fullDate(s)} – ${fullDate(e)}`;
 }

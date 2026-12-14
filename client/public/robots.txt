@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://iiscbadminton.com/sitemap.xml
+# Crawlers only read robots.txt at the domain root (iiscshuttlers.github.io),
+# which lives in the separate root-site repository; this copy documents the
+# sitemap for the app folder.
+Sitemap: https://iiscshuttlers.github.io/IIScBadmintonClub/sitemap.xml

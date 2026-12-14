@@ -114,7 +114,7 @@ export function ThemePicker({ compact = false }: { compact?: boolean }) {
 
             <div className="mt-3 rounded-xl bg-card border border-border p-2.5 space-y-2" aria-hidden="true">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 rounded-md bg-live px-1.5 py-0.5 text-[9px] font-black tracking-wider text-live-foreground">
+                <span className="inline-flex items-center gap-1 rounded-md bg-live px-1.5 py-0.5 text-[10px] font-black tracking-wider text-live-foreground">
                   <span className="w-1.5 h-1.5 rounded-full bg-live-foreground" />
                   LIVE
                 </span>

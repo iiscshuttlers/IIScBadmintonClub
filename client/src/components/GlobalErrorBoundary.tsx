@@ -1,5 +1,6 @@
-import React, { ErrorInfo, ReactNode } from "react";
+import React, { ReactNode } from "react";
 import { AlertTriangle, RefreshCcw } from "lucide-react";
+import { isChunkLoadError, reloadForNewBuild } from "@/lib/chunkRecovery";
 
 interface Props {
   children?: ReactNode;
@@ -8,8 +9,13 @@ interface Props {
 interface State {
   hasError: boolean;
   error?: Error;
+  reloading?: boolean;
 }
 
+/**
+ * Last-resort screen for errors outside any page. Reporting to Sentry happens
+ * in main.tsx (root onCaughtError), so this only renders the fallback.
+ */
 export class GlobalErrorBoundary extends React.Component<Props, State> {
   public state: State = {
     hasError: false
@@ -19,11 +25,18 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
     return { hasError: true, error };
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("Uncaught error:", error, errorInfo);
+  public componentDidCatch(error: Error) {
+    if (isChunkLoadError(error) && reloadForNewBuild()) this.setState({ reloading: true });
   }
 
   public render() {
+    if (this.state.reloading) {
+      return (
+        <div className="min-h-screen bg-background flex items-center justify-center" role="status" aria-label="Loading the latest version">
+          <div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+        </div>
+      );
+    }
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-background flex flex-col items-center justify-center text-soft p-6">
@@ -39,11 +52,13 @@ export class GlobalErrorBoundary extends React.Component<Props, State> {
               </p>
             </div>
 
-            <div className="w-full bg-background rounded-xl p-4 overflow-x-auto text-left border border-border">
-              <code className="text-xs text-danger font-mono">
-                {this.state.error?.message || "Unknown error"}
-              </code>
-            </div>
+            {import.meta.env.DEV && (
+              <div className="w-full bg-background rounded-xl p-4 overflow-x-auto text-left border border-border">
+                <code className="text-xs text-danger font-mono">
+                  {this.state.error?.message || "Unknown error"}
+                </code>
+              </div>
+            )}
 
             <button
               onClick={() => window.location.reload()}

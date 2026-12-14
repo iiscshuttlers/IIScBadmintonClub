@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import {
-  Trash2, Plus, Loader2, UserCheck, UserX, Activity, Search, RefreshCw, Download, AlertTriangle, Play, Pencil, Clock, CheckCircle2, Ban, Shield, History, FileDown, ArrowRight, ExternalLink, Youtube, Eye, EyeOff
-} from "lucide-react";
-import { format } from "date-fns";
+import { Trash2, Plus, Loader2, UserCheck, UserX, Activity, Search, RefreshCw, Download, AlertTriangle, Play, Pencil, Clock, CheckCircle2, Ban, Shield, History, FileDown, ArrowRight, ExternalLink, Eye, EyeOff } from "lucide-react";
+import { Youtube } from "@/components/ui/brandIcons";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { useAdminHistory } from "@/contexts/AdminHistoryContext";
@@ -10,6 +8,7 @@ import {
   Holiday, Announcement, EventItem, Chapter, VideoItem, Player, FlyerItem, DynamicFlyer, AuthUser,
   inputCls, labelCls, cardCls, colorSwatchCls, toHex, parseTime, fmtTime
 } from "./shared";
+import { formatDateTime } from "@/lib/dates";
 
 /** site_data "youtube_sync", written by the sync-youtube-videos edge function. */
 type YoutubeSyncStatus = {
@@ -21,8 +20,7 @@ type YoutubeSyncStatus = {
 };
 
 const fmtWhen = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : format(d, "d MMM, h:mm a");
+  return formatDateTime(iso, { year: "auto" });
 };
 
 function YoutubeSyncPanel({ reload, isDirty }: { reload?: () => Promise<void>; isDirty?: boolean }) {
