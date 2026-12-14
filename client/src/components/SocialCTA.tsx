@@ -3,7 +3,7 @@
  * Used on Announcements, Gallery, and Contact pages.
  * Pass variant="compact" for the small inline layout (Gallery bottom).
  */
-import { Instagram, Youtube } from "lucide-react";
+import { Instagram, Youtube } from "@/components/ui/brandIcons";
 
 interface SocialCTAProps {
   variant?: "card" | "compact";

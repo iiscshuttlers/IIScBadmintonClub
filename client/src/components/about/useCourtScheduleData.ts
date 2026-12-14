@@ -5,6 +5,7 @@ import { hubService } from "@/services/hubService";
 import { fetchCourtMatchesBetween } from "@/services/tournamentService";
 import { fetchSiteData } from "@/lib/siteData";
 import type { Holiday, CourtReservation, ScheduledMatch } from "./courtSchedule.types";
+import { istDayEnd, istDayStart } from "@/lib/dates";
 
 /**
  * Owns the Court Schedule data layer: tournament matches for the selected date,
@@ -54,8 +55,10 @@ export function useCourtScheduleData(selectedDate: string) {
 
     const fetchMatches = async () => {
       try {
-        const startOfDay = `${selectedDate}T00:00:00.000Z`;
-        const endOfDay = `${selectedDate}T23:59:59.999Z`;
+        // The selected IST day: 00:00 to 23:59:59.999 IST.
+        const startOfDay = istDayStart(selectedDate)?.toISOString();
+        const endOfDay = istDayEnd(selectedDate)?.toISOString();
+        if (!startOfDay || !endOfDay) return;
 
         const matchData = await fetchCourtMatchesBetween(startOfDay, endOfDay);
 

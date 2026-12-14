@@ -18,6 +18,7 @@ import {
 } from "@/services/tournament/registrationEntries";
 import { isDoublesCategory } from "@/lib/registration/partners";
 import { myEntryPath, tournamentPath } from "@/lib/tournamentRoutes";
+import { AlertsNudge } from "@/components/notifications/AlertsNudge";
 import { rememberReturnUrl } from "@/lib/returnUrl";
 import type { EntryRowData, RegistrationTournament, SaveEntryInput, SaveResult } from "@/types/registration";
 import { PartnerPicker } from "./PartnerPicker";
@@ -114,6 +115,9 @@ export function MyEntryPanel({ tournament: t, playerId, playerGender, signedIn, 
 
   return (
     <div className="space-y-4" data-testid="my-entry">
+      {entries.length > 0 && (
+        <AlertsNudge context="entry" signedIn={signedIn} text="Get your match times and court calls on this device." />
+      )}
       {incoming.length > 0 && (
         <section className="rounded-3xl border border-primary/40 bg-primary/5 p-4" aria-label="Partner requests">
           <h3 className="text-sm font-black text-foreground">Partner requests</h3>

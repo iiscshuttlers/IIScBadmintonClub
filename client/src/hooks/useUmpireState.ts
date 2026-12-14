@@ -1,16 +1,21 @@
-import { playTimerEndEffect, playPointEffect, playMilestoneEffect, playMatchWonEffect } from "@/lib/umpire/umpireEffects";
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { playPointEffect, playMilestoneEffect, playMatchWonEffect } from "@/lib/umpire/umpireEffects";
+import { useState, useEffect, useRef, useMemo } from "react";
 import type { TournamentMatchForUmpire } from "@/components/umpire/UmpireTournamentTab";
 import { useUmpireStore } from "@/store/umpireStore";
 import { isMasterAdminEmail as isAdminEmail } from "@/lib/admin";
 import { supabase } from "@/lib/supabase";
-import { MatchService } from "@/services/matchService";
+import {
+  MatchService,
+  getLiveMatchesFromSiteData,
+  requestLiveMatchTakeover,
+  transferMatchScorer,
+} from "@/services/matchService";
 import {
   startTournamentMatchChecked,
   submitTournamentMatch,
   fetchTournamentMatchConflictContext,
-  applyTournamentMatchCorrection,
 } from "@/services/tournamentService";
+import { setTournamentMatchResultNote } from "@/services/matchService";
 import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
 import { ScoringLogic, type MatchFormat } from "@/lib/umpire/scoringLogic";
@@ -24,7 +29,7 @@ import {
   ScoreConflictState,
 } from "@/types/umpire";
 import { usePlayers, usePlayerBuddies } from "@/hooks/usePlayers";
-import { computeAddPoint, computeDeductPoint, computeForceEndSet, computeEditSet } from "@/lib/umpire/umpireMutations";
+import { computeAddPoint, computeDeductPoint, computeForceEndSet, computeEditSet, undoLastRallyPlan } from "@/lib/umpire/umpireMutations";
 import { useUmpireHelpers } from "@/hooks/useUmpireHelpers";
 import { useAuth } from "@/contexts/AuthContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
@@ -41,6 +46,18 @@ import {
   startingRightCourts,
   undoLastSetUpdates,
 } from "@/lib/umpire/umpireStateLogic";
+import { runTournamentResultSideEffects } from "@/lib/umpire/tournamentResultSideEffects";
+import { useBreakTimer } from "@/hooks/umpire/useBreakTimer";
+import { useLiveMatchGuards } from "@/hooks/umpire/useLiveMatchGuards";
+import { useScoreConflictResolution } from "@/hooks/umpire/useScoreConflictResolution";
+
+const newEngineId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : Math.random().toString(36).slice(2);
+
+const errorText = (err: unknown) =>
+  String((err instanceof Error && err.message) || (err as { message?: string })?.message || err || "");
 
 export interface UmpireStateProps {
   userId: string;
@@ -67,8 +84,8 @@ export function useUmpireState({
   onMatchSaved,
   onClearOfflineQueue,
 }: UmpireStateProps) {
-  const isAdmin = isAdminEmail(userEmail);
-  const { isUmpire: isRoleUmpire } = useAuth();
+  const { isUmpire: isRoleUmpire, isAdmin: isRoleAdmin } = useAuth();
+  const isAdmin = isAdminEmail(userEmail) || Boolean(isRoleAdmin);
   const { confirm } = useConfirm();
   // Use Zustand store instead
   const {
@@ -93,63 +110,96 @@ export function useUmpireState({
     breakLabel, setBreakLabel
   } = useUmpireStore();
 
-  const [hasSaved, setHasSaved] = useState(false);
+  const hasSaved = useUmpireStore((s) => s.hasSaved);
+  const setHasSaved = useUmpireStore((s) => s.setHasSaved);
+  const storeKey = useUmpireStore((s) => s.matchKey);
   const [conflictState, setConflictState] = useState<ScoreConflictState | null>(null);
   const [isResolvingConflict, setIsResolvingConflict] = useState(false);
+  /** Someone else holds the single-scorer lock on this match: their name. */
+  const [scorerLock, setScorerLock] = useState<{ name: string } | null>(null);
+  const [handoverRequested, setHandoverRequested] = useState(false);
 
   useEffect(() => {
     if (storeMatch?.status === "playing") {
       setHasSaved(false);
     }
-  }, [storeMatch?.status]);
+  }, [storeMatch?.status, setHasSaved]);
 
-  const match = storeMatch || buildInitialUmpireMatch({ initialMatchState, tournamentMatch, userId, userName });
+  // The store is shared by every engine; it belongs to one match at a time.
+  // Tournament matches are keyed by their row id, friendlies by their own id.
+  const [engineKey] = useState(() => {
+    const fromProps = tournamentMatch?.id
+      ?? (initialMatchState && "id" in initialMatchState ? (initialMatchState as { id?: string }).id : undefined);
+    return fromProps || `local-${newEngineId()}`;
+  });
+  const freshMatch = useMemo(
+    () => buildInitialUmpireMatch({ initialMatchState, tournamentMatch, userId, userName }),
+    // Built once per engine: later prop changes must not replace a match in play.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [engineKey],
+  );
+  const ownsStore = Boolean(storeMatch) && storeKey === engineKey;
+  const match = ownsStore ? storeMatch! : freshMatch;
 
   useEffect(() => {
-    if (!storeMatch) {
-      setMatch(match);
-      if (initialMatchState && 'is_edit_mode' in initialMatchState && initialMatchState.is_edit_mode) {
-        setDirectSetsText(match.setsHistory.join(","));
-        setDirectWinner(match.winner || null);
-        setIsDirectScoreOpen(true);
-      }
+    if (ownsStore) return;
+    // Another match (or nothing) is in the store: start clean from the props.
+    const store = useUmpireStore.getState();
+    store.reset();
+    store.setMatchKey(engineKey);
+    store.setMatch(freshMatch);
+    if (initialMatchState && 'is_edit_mode' in initialMatchState && initialMatchState.is_edit_mode) {
+      setDirectSetsText(freshMatch.setsHistory.join(","));
+      setDirectWinner(freshMatch.winner || null);
+      setIsDirectScoreOpen(true);
     }
-  }, [storeMatch, setMatch, match, initialMatchState, setDirectSetsText, setDirectWinner, setIsDirectScoreOpen]);
+  }, [ownsStore, engineKey, freshMatch, initialMatchState, setDirectSetsText, setDirectWinner, setIsDirectScoreOpen]);
 
-  useEffect(() => {
-    if (!match.id || match.status === "finished") return;
+  const scorerLockRef = useRef(scorerLock);
+  scorerLockRef.current = scorerLock;
 
-    // Listen to site_data changes for live_matches
-    const sub = supabase.channel(`umpire_engine_${match.id}_${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "site_data", filter: "key=eq.live_matches" }, (payload) => {
-        if (payload.new && (payload.new as { value?: Record<string, BwfMatchState> }).value) {
-          const newMatches = (payload.new as { value?: Record<string, BwfMatchState> }).value;
-          // The key in live_matches is now the match's id
-          const remoteMatch = newMatches[match.id];
-          if (remoteMatch) {
-            // Check for new takeover request
-            if (remoteMatch.takeoverRequest?.status === "pending" && useUmpireStore.getState().match?.takeoverRequest?.status !== "pending") {
-              setMatch({ ...useUmpireStore.getState().match!, takeoverRequest: remoteMatch.takeoverRequest });
-            }
-          }
-        }
-      }).subscribe();
-      
-    return () => { supabase.removeChannel(sub); };
-  }, [match.id, match.status]);
-
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      // A finished match is still unsaved work until Save Result is tapped.
-      if (match.status === "playing" || (match.status === "finished" && !hasSaved)) {
-        e.preventDefault();
-        e.returnValue = "";
+  useLiveMatchGuards({
+    match,
+    userId,
+    setMatch,
+    hasSaved,
+    // Scorer handover: the server moved the single-scorer lock (transfer_match_scorer).
+    onRemoteChange: (remoteMatch, local) => {
+      const isTournament = !local.isFriendly && (local.isTournamentMatch || !!tournamentMatch);
+      if (!isTournament || !remoteMatch.umpireId) return false;
+      if (remoteMatch.umpireId === userId && scorerLockRef.current) {
+        // The match was handed to us: carry on from the live snapshot.
+        setScorerLock(null);
+        setHandoverRequested(false);
+        setMatch({ ...remoteMatch, takeoverRequest: undefined });
+        toast.success("You're now scoring this match");
+        return true;
       }
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [match.status, hasSaved]);
+      if (remoteMatch.umpireId !== userId && !scorerLockRef.current && local.status === "playing") {
+        // Handed to someone else (by us, the referee or an organiser): stop scoring here.
+        setScorerLock({ name: remoteMatch.umpireName || "another official" });
+        toast.info(`${remoteMatch.umpireName || "Another official"} is scoring this match now`);
+        return true;
+      }
+      if (remoteMatch.umpireId !== userId && scorerLockRef.current) {
+        // Read-only view: follow the real scorer's score.
+        setMatch({ ...remoteMatch, takeoverRequest: local.takeoverRequest });
+        return true;
+      }
+      return false;
+    },
+  });
 
+  // Opened on a match someone else is scoring (a live snapshot with their
+  // name on it): start read-only instead of letting every tap be refused.
+  useEffect(() => {
+    const isTournament = !freshMatch.isFriendly && (freshMatch.isTournamentMatch || !!tournamentMatch);
+    if (isTournament && freshMatch.status === "playing" && freshMatch.umpireId && freshMatch.umpireId !== userId) {
+      setScorerLock({ name: freshMatch.umpireName || "another official" });
+    }
+    // Once per engine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineKey]);
   
     // Discipline cards: per player slot, array of card types issued
     // cards now in Zustand
@@ -183,90 +233,91 @@ export function useUmpireState({
       || selectedPlayerIds.length === 0
       || selectedPlayerIds.some(id => myBuddies.includes(id));
   
-    // Break timer
-    // breakSecondsLeft now in Zustand
-    // breakLabel now in Zustand
-    const breakIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  
-    const startBreak = (seconds: number, label = "") => {
-      if (breakIntervalRef.current) clearInterval(breakIntervalRef.current);
-      setBreakLabel(label);
-      setBreakSecondsLeft(seconds);
-      setBreakTotalSeconds(seconds);
-      setShowFullTimer(false);
-      breakIntervalRef.current = setInterval(() => {
-        const prev = useUmpireStore.getState().breakSecondsLeft;
-        if (prev === null) {
-          clearInterval(breakIntervalRef.current!);
-          breakIntervalRef.current = null;
-        } else {
-          if (prev === 1) playTimerEndEffect();
-          setBreakSecondsLeft(prev - 1);
-        }
-      }, 1000);
-    };
-  
-    const endBreak = () => {
-      if (breakIntervalRef.current) clearInterval(breakIntervalRef.current);
-      breakIntervalRef.current = null;
-      setBreakSecondsLeft(null);
-      setBreakTotalSeconds(null);
-      setBreakLabel("");
-      setShowFullTimer(false);
-    };
-  
-    useEffect(() => {
-    if (breakSecondsLeft !== null && !breakIntervalRef.current) {
-      breakIntervalRef.current = setInterval(() => {
-        const prev = useUmpireStore.getState().breakSecondsLeft;
-        if (prev === null) {
-          clearInterval(breakIntervalRef.current!);
-          breakIntervalRef.current = null;
-        } else {
-          if (prev === 1) playTimerEndEffect();
-          setBreakSecondsLeft(prev - 1);
-        }
-      }, 1000);
-    }
-    return () => {
-      if (breakIntervalRef.current) {
-        clearInterval(breakIntervalRef.current);
-        breakIntervalRef.current = null;
-      }
-    };
-  }, [breakSecondsLeft]);
+    const { startBreak, endBreak } = useBreakTimer({
+      breakSecondsLeft,
+      setBreakSecondsLeft,
+      setBreakTotalSeconds,
+      setBreakLabel,
+      setShowFullTimer,
+    });
   
     const { data: playersData } = usePlayers();
   const players = useMemo(() => (playersData as unknown as Player[]) || [], [playersData]);
   
     const { getName, getGender, getInferredCategory, deduceCategory } = useUmpireHelpers(players, match);
+    /** Look up who holds the scorer lock, for the read-only banner. */
+    const showScorerLock = async () => {
+      let name = "another official";
+      try {
+        const live = await getLiveMatchesFromSiteData();
+        const entry = live?.[match.id] as BwfMatchState | undefined;
+        if (entry?.umpireName && entry.umpireId !== userId) name = entry.umpireName;
+      } catch { /* the banner works without a name */ }
+      setScorerLock({ name });
+    };
+
     const updateMatch = async (updates: Partial<BwfMatchState>) => {
       const next = { ...match, ...updates };
       next.inferredCategory = getInferredCategory(next.category, next.t1, next.t2);
       setMatch(next);
-      await MatchService.upsertLiveMatch(next.id, next).catch(err => { toast.error("Broadcast sync failed — check your connection"); });
-      
-      if (tournamentMatch || next.isTournamentMatch) {
-        const matchId = tournamentMatch?.id || next.id || next.dbId;
-        if (matchId) {
-          const currentScore = `${next.t1.score}-${next.t2.score}`;
-          const setsArr = [...(next.setsHistory || [])];
-          if (currentScore !== "0-0") setsArr.push(currentScore);
-
-          try {
-            const { error } = await supabase
-              .from("tournament_matches")
-              .update({
-                score: currentScore,
-                sets_history: setsArr,
-                status: "in_progress"
-              })
-              .eq("id", matchId);
-            if (error) throw error;
-          } catch (e) {
-            console.warn("Failed to sync tournament match score", e);
-          }
+      if (scorerLockRef.current) return; // read-only: someone else is scoring
+      // The live snapshot is the only write: for tournament matches the server
+      // also mirrors the running score onto the match row (upsert_live_match_by_id).
+      // The old direct UPDATE here was filtered to 0 rows by RLS for tournament
+      // officials, so their lists and the referee desk never saw the score.
+      await MatchService.upsertLiveMatch(next.id, next).catch((err) => {
+        const msg = errorText(err);
+        if (msg.includes("scorer_locked")) {
+          void showScorerLock();
+          toast.error("Another official is scoring this match", {
+            id: "scorer-locked",
+            description: "Your taps aren't saved. Ask them, the referee or an organiser to hand it over.",
+          });
+        } else if (msg.includes("match_not_live")) {
+          toast.error("This match isn't live any more", {
+            id: "match-not-live",
+            description: "It may have been finished, reset or corrected elsewhere. Go back and reload the list.",
+          });
+        } else if (msg.includes("Not authorized") || msg.includes("42501")) {
+          toast.error("You're not an official for this match", { id: "not-official" });
+        } else {
+          toast.error("Live score didn't reach the server: check your connection", { id: "broadcast-failed" });
         }
+      });
+    };
+
+    /**
+     * Take the match over without the scorer's OK: allowed for the referee,
+     * organisers and admins (the server decides), e.g. when the scorer's
+     * phone died.
+     */
+    const takeOverNow = async () => {
+      try {
+        await transferMatchScorer(tournamentMatch?.id || match.dbId || match.id, userId);
+        const live = await getLiveMatchesFromSiteData().catch(() => ({} as Record<string, unknown>));
+        const entry = live?.[match.id] as BwfMatchState | undefined;
+        setScorerLock(null);
+        setHandoverRequested(false);
+        if (entry?.t1 && entry?.t2) setMatch({ ...entry, takeoverRequest: undefined, umpireId: userId, umpireName: userName });
+        toast.success("You're scoring this match now");
+      } catch (err) {
+        const msg = errorText(err);
+        toast.error(
+          msg.includes("not_allowed")
+            ? "Only the referee or an organiser can take over without the scorer's OK. Ask for a handover instead."
+            : "Could not take over: " + msg,
+        );
+      }
+    };
+
+    /** Ask the current scorer to hand the match over (they approve on their phone). */
+    const requestHandover = async () => {
+      try {
+        await requestLiveMatchTakeover(match.id);
+        setHandoverRequested(true);
+        toast.success("Request sent", { description: "Scoring opens here as soon as it's handed over." });
+      } catch (err) {
+        toast.error("Could not ask for the match: " + errorText(err));
       }
     };
   
@@ -308,11 +359,24 @@ export function useUmpireState({
       const cat = tournamentMatch ? (FORMAT_BY_CATEGORY[tournamentMatch.category] ?? "Singles") : match.category;
       if (tournamentMatch) {
         try {
-          await startTournamentMatchChecked({
+          const receipt = await startTournamentMatchChecked({
             p_match_id: tournamentMatch.id,
             p_expected_court: tournamentMatch.court_number,
             p_expected_scheduled_at: tournamentMatch.scheduled_at,
           });
+          // Already started by someone else: don't open a second scoreboard
+          // over theirs (every point would be refused as scorer_locked).
+          if (receipt?.reason === "already_started" && tournamentMatch.umpired_by && tournamentMatch.umpired_by !== userId) {
+            // Show their live score read-only (with "ask to take over").
+            const live = await getLiveMatchesFromSiteData().catch(() => ({} as Record<string, unknown>));
+            const entry = live?.[tournamentMatch.id] as BwfMatchState | undefined;
+            if (entry?.t1 && entry?.t2) setMatch({ ...entry, id: tournamentMatch.id });
+            await showScorerLock();
+            toast.info("This match is already being scored", {
+              description: "Ask for it to be handed over, or go back to the list.",
+            });
+            return;
+          }
         } catch (error) {
           const message = (error instanceof Error ? error.message : undefined) ?? "Could not start the tournament match";
           const refusal = startErrorToast(message);
@@ -382,12 +446,16 @@ export function useUmpireState({
       }
     };
   
-    const addPoint = (team: 1 | 2, note?: string) => {
+    const addPoint = (team: 1 | 2, note?: string, extra?: Partial<BwfMatchState>) => {
+      if (scorerLockRef.current) {
+        toast.error("Another official is scoring this match", { id: "scorer-locked" });
+        return;
+      }
       const updates = computeAddPoint(match, team, note);
       if (!updates) return;
-      
+
       const { _changeEnds, _reason, _break, _title, ...stateUpdates } = updates;
-      updateMatch(stateUpdates);
+      updateMatch({ ...stateUpdates, ...extra });
 
       // ── Score-tap feedback: haptics + sound (#33) ──────────────────────────
       const feedback = pointFeedback(match, stateUpdates);
@@ -418,6 +486,64 @@ export function useUmpireState({
     const deductPoint = (team: 1 | 2) => {
       const updates = computeDeductPoint(match, team);
       if (updates) updateMatch(updates);
+    };
+
+    /**
+     * Undo the last thing that happened, whichever side it went to: a rally
+     * (score and serve restored), a let, or — at 0-0 right after a game — the
+     * game finish itself. The per-side minus buttons only correct a score.
+     */
+    const undoLastRally = () => {
+      if (match.status !== "playing") return;
+      const plan = undoLastRallyPlan(match);
+      if (plan.kind === "none") {
+        toast.info("Nothing to undo yet");
+        return;
+      }
+      if (plan.kind === "let") {
+        updateMatch({ pointLog: match.pointLog.slice(0, -1) });
+        toast.success("Let removed");
+        return;
+      }
+      if (plan.kind === "game") {
+        undoSetFinish();
+        return;
+      }
+      const updates = computeDeductPoint(match, plan.team);
+      if (updates) {
+        updateMatch(updates);
+        const side = plan.team === 1 ? match.t1 : match.t2;
+        toast.success(`Undid the last rally (point to ${side.teamName || side.p1Name || `side ${plan.team}`})`, { id: "undo-rally" });
+      }
+    };
+
+    /** Hand the match to whoever asked for it (approve on the scorer's phone). */
+    const approveHandover = async () => {
+      const req = match.takeoverRequest;
+      if (!req?.requesterId) return;
+      const isTournament = !match.isFriendly && (match.isTournamentMatch || !!tournamentMatch);
+      if (!isTournament) {
+        updateMatch({ takeoverRequest: { ...req, status: "approved" } });
+        toast.success("Handover approved. You can close this match now.");
+        return;
+      }
+      try {
+        await MatchService.flushLiveMatches().catch(() => {});
+        await transferMatchScorer(tournamentMatch?.id || match.dbId || match.id, req.requesterId);
+        setScorerLock({ name: req.requesterName || "the new scorer" });
+        setMatch({ ...useUmpireStore.getState().match!, takeoverRequest: undefined });
+        toast.success(`Handed over to ${req.requesterName || "the new scorer"}`, {
+          description: "They carry on from this score. You can close this screen.",
+        });
+      } catch (err) {
+        toast.error("Could not hand the match over: " + errorText(err));
+      }
+    };
+
+    const rejectHandover = () => {
+      const req = match.takeoverRequest;
+      if (!req) return;
+      updateMatch({ takeoverRequest: { ...req, status: "rejected" } });
     };
   
     // ── Dismiss change ends overlay ─────────────────────────────────────────────
@@ -468,13 +594,18 @@ export function useUmpireState({
         toast.error(`🟥 Red card — Point awarded to opponent of ${playerName}`);
         // Red card: point to opponent team
         const opponentTeam = target.startsWith("t1") ? 2 : 1;
-        addPoint(opponentTeam);
+        addPoint(opponentTeam, `Red card — ${playerName}`, { cards: newCards });
       } else if (cardType === "black") {
         toast.error(`⬛ Black card — ${playerName} DISQUALIFIED`);
         // Match awarded to opponent
         const opponentTeam = target.startsWith("t1") ? 2 : 1;
-        updateMatch({ status: "finished", winner: opponentTeam });
+        updateMatch({ status: "finished", winner: opponentTeam, disqualifiedTeam: target.startsWith("t1") ? 1 : 2, cards: newCards });
+        setShowCardPanel(false);
+        setCardTarget(null);
+        return;
       }
+      // Cards ride along in the live snapshot so the referee desk sees them.
+      if (cardType !== "red") updateMatch({ cards: newCards });
       setShowCardPanel(false);
       setCardTarget(null);
     };
@@ -485,7 +616,7 @@ export function useUmpireState({
       const loserName = team === 1
         ? match.t1.p1Name + (match.t1.p2Name ? ` / ${match.t1.p2Name}` : "")
         : match.t2.p1Name + (match.t2.p2Name ? ` / ${match.t2.p2Name}` : "");
-      updateMatch({ status: "finished", winner, retiredTeam: team });
+      updateMatch({ status: "finished", winner, retiredTeam: team, disqualifiedTeam: undefined });
       toast.error(`${loserName} has retired from the match`);
       setShowRetireModal(false);
     };
@@ -532,47 +663,12 @@ export function useUmpireState({
             await MatchService.removeLiveMatch(match.id).catch(console.error);
 
             // Background tasks: Notifications, edge functions, start/end times
-            (async () => {
-              // Best-effort: a failure here shouldn't block the match result itself from saving.
-              await supabase.rpc("set_tournament_match_times", {
-                p_match_id: matchId,
-                p_started_at: new Date(matchStartTs).toISOString(),
-                p_ended_at: new Date(matchEndTs).toISOString(),
-              }).then(({ error: timesError }) => {
-                if (timesError) console.error("Failed to persist match start/end times", timesError);
-              });
-              if (!submission.applied) return;
-              const notifMsg = `🏆 Tournament: ${match.t1.p1Name}${match.t1.p2Name ? ` & ${match.t1.p2Name}` : ""} vs ${match.t2.p1Name}${match.t2.p2Name ? ` & ${match.t2.p2Name}` : ""} — ${scoreStr}`;
-              try {
-                await supabase.from("site_data").upsert({
-                  key: "match_alert",
-                  value: { message: notifMsg, time: Date.now() },
-                });
-                await supabase.rpc("push_match_alert", { p_message: notifMsg });
-                await supabase.functions.invoke("push-live-score", {
-                  body: { message: notifMsg, match_id: matchId },
-                });
-                const authUser = (await supabase.auth.getUser()).data.user;
-                const isUuid = (s?: string) => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
-                const pIds = Array.from(new Set([match.t1.p1Id, match.t1.p2Id, match.t2.p1Id, match.t2.p2Id, userId, authUser?.id].filter(isUuid)));
-                if (pIds.length > 0) {
-                  const rows = pIds.map(pid => ({
-                    user_id: pid,
-                    title: "🏆 Tournament Match Result",
-                    message: notifMsg,
-                    type: "match_result",
-                    link: "/tournaments",
-                    is_read: false,
-                  }));
-                  const { error: notifErr } = await supabase.from("notifications").insert(rows);
-                  if (notifErr) console.error("Failed to insert notification rows:", notifErr);
-                  window.dispatchEvent(new Event("notifications_changed"));
-                }
-              } catch (e) {
-                console.error("Notification push error:", e);
-              }
-            })();
-
+            // "ret." / "DQ" next to the score, so a retirement doesn't read as a normal win.
+            const resultNote = match.disqualifiedTeam ? "disqualified" : match.retiredTeam ? "retired" : null;
+            void setTournamentMatchResultNote(matchId, resultNote).catch((noteError) => {
+              console.error("Failed to record the retirement/DQ note", noteError);
+            });
+            void runTournamentResultSideEffects({ matchId, matchStartTs, matchEndTs, submission, match, scoreStr, userId });
           } catch (err) {
             const message = String((err instanceof Error && err.message) || err);
             if (message.includes("result_conflict") || message.includes("result_revision_conflict")) {
@@ -639,10 +735,17 @@ export function useUmpireState({
       const liveMatchId = tournamentMatch?.id || match.dbId || match.id || userId;
       const unrecorded =
         match.status === "playing" || (match.status === "finished" && !hasSaved);
-      const keepAlive = unrecorded && opts?.endBroadcast !== true;
+      // A read-only view (someone else is scoring) leaves their broadcast alone.
+      const keepAlive = unrecorded && opts?.endBroadcast !== true && !scorerLockRef.current;
 
-      if (liveMatchId && !keepAlive) {
+      if (liveMatchId && !keepAlive && !scorerLockRef.current) {
         MatchService.removeLiveMatch(liveMatchId).catch(console.error);
+      }
+      if (!keepAlive || scorerLockRef.current) {
+        // Nothing left to resume on this device: the next match opens clean.
+        queueMicrotask(() => {
+          if (useUmpireStore.getState().matchKey === engineKey) useUmpireStore.getState().reset();
+        });
       }
       if (keepAlive) {
         // Make sure the last point actually reached the database before the
@@ -662,7 +765,7 @@ export function useUmpireState({
               title: "⚠️ Match Result Unsaved",
               message: `${t1Name} vs ${t2Name}: Score completed but not submitted yet. Return to umpire desk to save.`,
               type: "ping",
-              link: "/hub?tab=umpire",
+              link: "/officiate",
               is_read: false,
             }).then(() => {
               window.dispatchEvent(new Event("notifications_changed"));
@@ -675,82 +778,17 @@ export function useUmpireState({
       onClose();
     };
 
-    const resolveConflictKeepServer = useCallback(async () => {
-      if (!conflictState) return;
-      setIsResolvingConflict(true);
-      try {
-        if (conflictState.matchId) {
-          await onClearOfflineQueue?.(conflictState.matchId);
-          await MatchService.removeLiveMatch(match.id).catch(console.error);
-        }
-        setConflictState(null);
-        toast.info("Retained server result.");
-        handleClose();
-      } catch (err) {
-        toast.error("Failed to dismiss conflict: " + ((err instanceof Error && err.message) || err));
-      } finally {
-        setIsResolvingConflict(false);
-      }
-    }, [conflictState, onClearOfflineQueue, match.id, handleClose]);
-
-    const resolveConflictApplyCorrection = useCallback(async (reason: string) => {
-      if (!conflictState) return;
-      setIsResolvingConflict(true);
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) throw new Error("Authentication required. Please sign in again.");
-
-        const correctionOperationId = conflictState.correctionOperationId ?? crypto.randomUUID();
-        if (!conflictState.correctionOperationId) {
-          setConflictState((current) => current ? { ...current, correctionOperationId } : current);
-        }
-
-        await applyTournamentMatchCorrection({
-          matchId: conflictState.matchId,
-          winnerSide: conflictState.localWinnerSide,
-          score: conflictState.localScore,
-          sets: conflictState.localSets,
-          expectedRevision: conflictState.serverRevision,
-          reason,
-          operationId: correctionOperationId,
-        });
-
-        if (conflictState.matchId) {
-          await onClearOfflineQueue?.(conflictState.matchId);
-          await MatchService.removeLiveMatch(match.id).catch(console.error);
-        }
-
-        setConflictState(null);
-        setHasSaved(true);
-        toast.success("Tournament match score corrected and audited!");
-        onMatchSaved?.(conflictState.matchId, "tournament");
-        handleClose();
-      } catch (err) {
-        const msg = String((err instanceof Error && err.message) || err);
-        if (msg.includes("result_revision_conflict")) {
-          try {
-            const refreshed = await fetchTournamentMatchConflictContext({
-              matchId: conflictState.matchId,
-              localRevision: conflictState.localRevision,
-              localWinnerSide: conflictState.localWinnerSide,
-              localScore: conflictState.localScore,
-              localSets: conflictState.localSets,
-              team1Label: conflictState.team1Label,
-              team2Label: conflictState.team2Label,
-            });
-            setConflictState(refreshed);
-            toast.error("The server score was updated again by another official. Review the latest version.");
-          } catch {
-            toast.error("Result conflict changed on server. Please refresh.");
-          }
-        } else {
-          toast.error("Failed to apply correction: " + msg);
-          throw err;
-        }
-      } finally {
-        setIsResolvingConflict(false);
-      }
-    }, [conflictState, onClearOfflineQueue, match.id, userId, onMatchSaved, handleClose]);
+    const { resolveConflictKeepServer, resolveConflictApplyCorrection } = useScoreConflictResolution({
+      conflictState,
+      setConflictState,
+      setIsResolvingConflict,
+      setHasSaved,
+      match,
+      userId,
+      onClearOfflineQueue,
+      onMatchSaved,
+      handleClose,
+    });
 
   
     // ── Helpers ────────────────────────────────────────────────────────────────
@@ -841,5 +879,12 @@ export function useUmpireState({
     resolveConflictKeepServer,
     resolveConflictApplyCorrection,
     canCorrectMatch: isAdmin || isRoleUmpire || isTournamentUmpire || Boolean(tournamentMatch?.umpired_by === userId),
+    undoLastRally,
+    scorerLock,
+    handoverRequested,
+    requestHandover,
+    takeOverNow,
+    approveHandover,
+    rejectHandover,
   };
 }

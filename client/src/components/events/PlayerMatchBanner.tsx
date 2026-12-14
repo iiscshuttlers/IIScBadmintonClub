@@ -4,7 +4,7 @@ import { teamService } from '@/services/teamService';
 import { useAuth } from '@/contexts/AuthContext';
 import { Swords, Clock, AlertCircle, MapPin, User, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { format } from 'date-fns';
+import { formatDate, formatTime } from "@/lib/dates";
 
 interface PlayerMatchBannerProps {
   tournamentId?: string;
@@ -98,7 +98,7 @@ export function PlayerMatchBanner({ tournamentId, onNavigateToTie }: PlayerMatch
                 {item.tie?.scheduled_at && (
                   <div className="flex items-center gap-1.5 font-medium text-[11px] text-muted-foreground">
                     <Clock className="w-3.5 h-3.5" />
-                    <span>{format(new Date(item.tie.scheduled_at), 'EEE, d MMM · h:mm a')}</span>
+                    <span>{formatDate(item.tie.scheduled_at, { weekday: "short", year: "never" })} · {formatTime(item.tie.scheduled_at)}</span>
                   </div>
                 )}
               </div>

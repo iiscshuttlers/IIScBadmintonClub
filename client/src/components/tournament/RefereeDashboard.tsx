@@ -14,6 +14,12 @@ import { isReadyNow } from "@/components/tournament/AllMatchesList";
 import {
   Loader2, Gavel, Radio, Clock, CheckCircle2, AlertTriangle, MapPin, Bell, Search, RefreshCw, Swords, Eye,
 } from "lucide-react";
+import { formatDateTime } from "@/lib/dates";
+import { MoreHorizontal } from "lucide-react";
+import { MatchActionSheet, type ActionSheetMatch } from "@/components/tournament/MatchActionSheet";
+import { getLiveMatchesFromSiteData, subscribeToLiveMatches } from "@/services/matchService";
+import { useManagedTournaments } from "@/hooks/useManagedTournaments";
+import type { BwfMatchState, CardType } from "@/types/umpire";
 
 const CAT_LABELS: Record<string, string> = {
   MS: "Men's Singles", WS: "Women's Singles", MD: "Men's Doubles",
@@ -41,6 +47,8 @@ interface MatchRow {
   /** Rubbers of a team tie: their courts and players say where the tie is and whether it was revealed. */
   tie_id: string | null;
   is_decider_tiebreaker: boolean | null;
+  tournament_id?: string;
+  umpired_by?: string | null;
 }
 
 interface RefTournament extends TournamentThemeInput {
@@ -60,8 +68,7 @@ const roundShort = (name: string | null | undefined, round: number | null | unde
     .replace(/^Semi-?finals?$/i, "SF")
     .replace(/^Round (\d+)$/i, "R$1");
 
-const timeLabel = (iso: string) =>
-  new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const timeLabel = (iso: string) => formatDateTime(iso, { year: "never" });
 
 const chipBase = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black whitespace-nowrap";
 
@@ -85,6 +92,19 @@ export function RefereeDashboard({ tournament }: { tournament: RefTournament }) 
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyMatchId, setNotifyMatchId] = useState<string | null>(null);
   const [selectedTieForConsole, setSelectedTieForConsole] = useState<any | null>(null);
+  const [sheetFor, setSheetFor] = useState<ActionSheetMatch | null>(null);
+  const managed = useManagedTournaments();
+  // Live scoring snapshots (site_data.live_matches): the running score, who is
+  // scoring and the cards given, straight from the umpire's phone.
+  const [live, setLive] = useState<Record<string, BwfMatchState>>({});
+  useEffect(() => {
+    let cancelled = false;
+    getLiveMatchesFromSiteData()
+      .then((v) => { if (!cancelled) setLive((v ?? {}) as Record<string, BwfMatchState>); })
+      .catch(() => {});
+    const unsub = subscribeToLiveMatches((v) => setLive((v ?? {}) as Record<string, BwfMatchState>));
+    return () => { cancelled = true; unsub(); };
+  }, []);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -167,10 +187,12 @@ export function RefereeDashboard({ tournament }: { tournament: RefTournament }) 
     [matches],
   );
 
+  // A live match only needs the referee when nobody is scoring it (no live snapshot).
+  const unscored = (m: MatchRow) => m.status === "in_progress" && !live[m.id];
   const attentionItems = useMemo(
-    () => matches.filter((m) => isOverdue(m) || needsCourt(m) || m.status === "in_progress"),
+    () => matches.filter((m) => isOverdue(m) || needsCourt(m) || unscored(m)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [matches],
+    [matches, live],
   );
   const attentionTies = useMemo(
     () => ties.filter((t: any) => t.state !== "COMPLETED" && (canReveal(t) || !lineupsLocked(t) || t.state === "IN_PROGRESS" || isTieOverdue(t))),
@@ -476,8 +498,14 @@ export function RefereeDashboard({ tournament }: { tournament: RefTournament }) 
                 )}
                 <ul className="divide-y divide-border">
                   {filteredMatches.map((m) => {
-                    const canRemind = m.status === "scheduled" && !!m.player1_id;
-                    const done = m.status === "completed";
+                    const canRemind = m.status === "scheduled" && !!(m.player1_id || m.player2_id);
+                    const done = m.status === "completed" || m.status === "walkover";
+                    const snap = m.status === "in_progress" ? live[m.id] : undefined;
+                    const cardsOf = (side: 1 | 2): CardType[] => {
+                      const c = snap?.cards;
+                      if (!c) return [];
+                      return side === 1 ? [...(c.t1p1 ?? []), ...(c.t1p2 ?? [])] : [...(c.t2p1 ?? []), ...(c.t2p2 ?? [])];
+                    };
                     const court = courtKey(m.court_number);
                     const name = (side: 1 | 2) => {
                       const label = (side === 1 ? m.team1_label : m.team2_label) ?? "TBD";
@@ -486,6 +514,13 @@ export function RefereeDashboard({ tournament }: { tournament: RefTournament }) 
                         <span className={`min-w-0 truncate text-sm ${won ? "font-black text-foreground" : done ? "font-bold text-muted-foreground" : "font-black text-foreground"}`}>
                           {label}
                           {won && <span className="sr-only"> (won)</span>}
+                          {cardsOf(side).map((c, i) => (
+                            <span
+                              key={i}
+                              className={`ml-1 inline-block h-3 w-2 rounded-sm align-middle ${c === "yellow" ? "bg-warning" : c === "red" ? "bg-danger" : "border border-foreground bg-card"}`}
+                              title={`${c} card`}
+                            />
+                          ))}
                         </span>
                       );
                     };
@@ -516,7 +551,11 @@ export function RefereeDashboard({ tournament }: { tournament: RefTournament }) 
                         <div className="mt-1.5 flex items-center gap-2">
                           <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                             <span className="flex min-w-0 justify-end">{name(1)}</span>
-                            <span className="shrink-0 text-[11px] font-black text-muted-foreground">{done && m.score ? m.score : "vs"}</span>
+                            <span className={`shrink-0 text-[11px] font-black ${snap ? "text-live tabular-nums" : "text-muted-foreground"}`}>
+                              {snap
+                                ? [...(snap.setsHistory ?? []), `${snap.t1.score}-${snap.t2.score}`].join(", ")
+                                : (done || m.status === "in_progress") && m.score ? m.score : "vs"}
+                            </span>
                             <span className="flex min-w-0">{name(2)}</span>
                           </div>
                           {canRemind && (
@@ -530,7 +569,21 @@ export function RefereeDashboard({ tournament }: { tournament: RefTournament }) 
                               {notifyMatchId === m.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Bell className="w-3 h-3" />} Remind
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setSheetFor({ ...m, tournament_id: m.tournament_id ?? tournament.id })}
+                            aria-label={`Actions for ${m.match_code}`}
+                            className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                            data-testid="referee-match-actions"
+                          >
+                            <MoreHorizontal className="h-4 w-4" aria-hidden />
+                          </button>
                         </div>
+                        {(snap || unscored(m)) && (
+                          <p className={`mt-1 text-[11px] ${snap ? "text-muted-foreground" : "font-bold text-warning"}`}>
+                            {snap ? `Scored by ${snap.umpireName || "an official"}` : "Live, but nobody is scoring it: hand it to an umpire"}
+                          </p>
+                        )}
                       </li>
                     );
                   })}
@@ -546,6 +599,16 @@ export function RefereeDashboard({ tournament }: { tournament: RefTournament }) 
           open={notifyOpen}
           onClose={() => setNotifyOpen(false)}
           tournament={{ id: tournament.id, name: tournament.name, slug: tournament.slug }}
+        />
+      )}
+
+      {sheetFor && (
+        <MatchActionSheet
+          match={sheetFor}
+          open
+          onClose={() => setSheetFor(null)}
+          onChanged={() => load(true)}
+          canUndo={managed.canManage(tournament.id)}
         />
       )}
 

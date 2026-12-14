@@ -2,24 +2,15 @@ import { useState, useEffect, useRef } from "react";
 import { useHashTab } from "@/hooks/useHashTab";
 import {
   X,
-  Youtube,
-  Play,
-  PlayCircle,
   ChevronLeft,
   ChevronRight,
-  Camera,
   Tag,
   UserPlus,
   Search,
-  CheckCircle2,
   Check,
   Heart,
-  Bell,
   BellOff,
-  BellRing,
   Download,
-  Megaphone,
-  MegaphoneOff,
 } from "lucide-react";
 import { useGalleryAlerts } from "@/hooks/useGalleryAlerts";
 import { Button } from "@/components/ui/button";
@@ -35,65 +26,20 @@ const VideoPlayerModal = lazy(() => import("@/components/VideoPlayerModal").then
 import { useAuth } from "@/contexts/AuthContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { useLocation } from "wouter";
-import { fetchRemoteGalleryImages, saveRemoteGalleryImages, deleteRemoteGalleryImage, deleteRemoteGalleryImages, type RemoteGalleryItem } from "@/lib/galleryStorage";
+import { fetchRemoteGalleryImages, saveRemoteGalleryImages, deleteRemoteGalleryImage, type RemoteGalleryItem } from "@/lib/galleryStorage";
 import { GalleryUploader } from "@/components/admin/GalleryUploader";
 import { useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { GalleryLightboxTags, type TagEntry } from "@/components/gallery/GalleryLightboxTags";
 import { TeaserOverlay } from "@/components/TeaserOverlay";
-
-// ─── Lazy Image Component ───────────────────────────────────────────────────
-function LazyImage({
-  moduleLoader,
-  url,
-  alt,
-  className,
-  onClick,
-}: {
-  moduleLoader?: () => Promise<{ default: string }>;
-  url?: string;
-  alt: string;
-  className?: string;
-  onClick?: () => void;
-}) {
-  const [src, setSrc] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          if (url) {
-            setSrc(url);
-          } else if (moduleLoader) {
-            moduleLoader().then((mod) => setSrc(mod.default));
-          }
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "300px" },
-    );
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [moduleLoader, url]);
-
-  return (
-    <div ref={ref} className={className} onClick={onClick}>
-      {src ? (
-        <img
-          loading="lazy"
-          src={src}
-          alt={alt}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <div className="w-full h-full bg-soft animate-pulse" />
-      )}
-    </div>
-  );
-}
-
-
+import { formatText, type UnifiedGalleryItem } from "@/components/gallery/galleryItems";
+import { GalleryTabs } from "@/components/gallery/GalleryTabs";
+import { CategoryFilter } from "@/components/gallery/CategoryFilter";
+import { AlbumFilterPills } from "@/components/gallery/AlbumFilterPills";
+import { GalleryMasonryGrid } from "@/components/gallery/GalleryMasonryGrid";
+import { AlbumVideos } from "@/components/gallery/AlbumVideos";
+import { VideosTabSection } from "@/components/gallery/VideosTabSection";
+import { GallerySelectionToolbar } from "@/components/gallery/GallerySelectionToolbar";
 
 /**
  * The club gallery: albums, photos and videos. Rendered inside Club →
@@ -421,9 +367,6 @@ export default function Gallery() {
     eager: false,
   }) as Record<string, () => Promise<{ default: string }>>;
 
-  const formatText = (text: string) =>
-    text.replace(/[-_]/g, " ").replace(/\//g, " > ").replace(/\b\w/g, (c) => c.toUpperCase());
-
   const localGalleryItems = Object.entries(imageModules).map(
     ([path, loader], index) => {
       const cleanPath = path.replace("/src/assets/gallery/", "");
@@ -436,16 +379,6 @@ export default function Gallery() {
       return { id: index + 1, title, category, subfolder, loader, path: cleanPath };
     },
   );
-
-  type UnifiedGalleryItem = {
-    id: number;
-    title: string;
-    category: string;
-    subfolder: string;
-    path: string;
-    url?: string;
-    loader?: () => Promise<{ default: string }>;
-  };
 
   // Merge remote items with local items, formatting remote items to match structure
   const galleryItems: UnifiedGalleryItem[] = [
@@ -586,42 +519,7 @@ export default function Gallery() {
   return (
     <div className="min-h-screen font-sans">
       {/* Albums · Photos · Videos */}
-        <section className="pt-6 pb-2 bg-background/50 relative border-b border-border">
-          <div className="container mx-auto px-4 flex justify-center">
-            <div className="bg-card p-1.5 rounded-2xl flex gap-1 border border-border w-full sm:w-auto shadow-inner">
-              <button
-                onClick={() => setActiveTab("albums")}
-                className={`flex-1 flex items-center justify-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${
-                  activeTab === "albums"
-                    ? "bg-muted text-info shadow-md ring-1 ring-foreground/10 scale-[1.02]"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                }`}
-              >
-                <Camera className="w-4 h-4" /> Albums
-              </button>
-              <button
-                onClick={() => setActiveTab("photos")}
-                className={`flex-1 flex items-center justify-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${
-                  activeTab === "photos"
-                    ? "bg-muted text-info shadow-md ring-1 ring-foreground/10 scale-[1.02]"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                }`}
-              >
-                <Camera className="w-4 h-4" /> Photos
-              </button>
-              <button
-                onClick={() => setActiveTab("videos")}
-                className={`flex-1 flex items-center justify-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${
-                  activeTab === "videos"
-                    ? "bg-muted text-info shadow-md ring-1 ring-foreground/10 scale-[1.02]"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                }`}
-              >
-                <PlayCircle className="w-4 h-4" /> Videos
-              </button>
-            </div>
-          </div>
-        </section>
+        <GalleryTabs activeTab={activeTab} setActiveTab={setActiveTab} />
 
       {(activeTab === "albums" || activeTab === "photos") && (
       <section className="py-8 bg-background relative">
@@ -629,212 +527,43 @@ export default function Gallery() {
         <div className="container mx-auto px-4">
           {/* Main Category Filter */}
           {(activeTab === "albums" || activeTab === "photos") && categories.length > 2 && (
-            <div className="flex flex-wrap gap-3 justify-center mb-8">
-              {categories.map((cat) => {
-                const count =
-                  cat.id === "all"
-                    ? galleryItems.length
-                    : galleryItems.filter((i) => i.category === cat.id).length;
-                return (
-                  <button
-                    key={cat.id}
-                    onClick={() => {
-                      setSelectedCategory(cat.id);
-                      setSelectedSubfolder("all");
-                      updateUrlFilter(cat.id, false);
-                    }}
-                    className={`px-6 py-2 rounded-full font-bold transition-all duration-300 flex items-center gap-2 ${
-                      selectedCategory === cat.id
-                        ? "bg-primary text-primary-foreground shadow-lg scale-105"
-                        : "bg-muted text-soft hover:bg-muted-strong"
-                    }`}
-                  >
-                    {cat.label}
-                    <span
-                      className={`text-xs font-black px-1.5 py-0.5 rounded-full ${selectedCategory === cat.id ? "bg-current/15" : "bg-muted-strong text-current"}`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <CategoryFilter
+              categories={categories}
+              galleryItems={galleryItems}
+              selectedCategory={selectedCategory}
+              setSelectedCategory={setSelectedCategory}
+              setSelectedSubfolder={setSelectedSubfolder}
+              updateUrlFilter={updateUrlFilter}
+            />
           )}
 
           {/* Sub-folder Filter */}
           {(activeTab === "albums" || activeTab === "photos") && subfolders.length > 0 && (
-            <div className="grid grid-cols-2 gap-2 sm:gap-3 justify-center mb-12 animate-in fade-in slide-in-from-top-4 w-full sm:max-w-2xl sm:mx-auto">
-              <button
-                onClick={() => {
-                  setSelectedSubfolder("all");
-                  updateUrlFilter(selectedCategory, false);
-                }}
-                className={`col-span-2 w-full px-5 py-2.5 sm:py-2 rounded-xl sm:rounded-full text-sm font-semibold transition ${
-                  selectedSubfolder === "all"
-                    ? "bg-info text-on-accent"
-                    : "bg-muted text-muted-foreground hover:bg-muted-strong"
-                }`}
-              >
-                {activeTab === "photos" ? "Photos" : "Albums"}
-              </button>
-              {subfolders.map((sub, i) => {
-                const isOddLast = (subfolders.length % 2 !== 0) && (i === subfolders.length - 1);
-                const label = formatText(sub);
-                const canAlert = alertAlbums.has(sub);
-                const showMute = canAlert && isAdmin;
-                const alertOn = alerts.signedIn && alerts.isOn(sub);
-                const mutedForEveryone = alerts.isMutedForEveryone(sub);
-                // On the selected (accent) pill, icons take the pill's text colour for contrast.
-                const selected = selectedSubfolder === sub;
-                const bellTitle = !alerts.signedIn
-                  ? `Sign in to get alerts for new photos in ${label}`
-                  : !alerts.enabled
-                    ? "Gallery photo alerts are off in Notification settings"
-                    : alertOn
-                      ? `Alerts on: you'll be notified about new photos in ${label}. Click to turn off.`
-                      : alerts.isMutedForMe(sub)
-                        ? `Muted for everyone by admins. Click to get alerts for ${label} anyway.`
-                        : `Alerts off for ${label}. Click to turn on.`;
-                return (
-                  <div key={sub} className={`flex items-center gap-1 group relative w-full ${isOddLast ? 'col-span-2' : 'col-span-1'}`}>
-                    <button
-                      onClick={() => {
-                        setSelectedSubfolder(sub);
-                        updateUrlFilter(sub, true);
-                      }}
-                      className={`w-full px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-full text-[13px] sm:text-sm font-semibold transition truncate ${
-                        showMute ? "pr-[4.5rem]" : canAlert ? "pr-10" : ""
-                      } ${
-                        selectedSubfolder === sub
-                          ? "bg-info text-on-accent shadow-md"
-                          : "bg-muted text-muted-foreground hover:bg-muted-strong"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                    {showMute && (
-                      <button
-                        onClick={(e) => handleAlbumMute(e, sub)}
-                        className={`absolute right-9 p-1.5 rounded-full transition-colors ${
-                          selected
-                            ? mutedForEveryone
-                              ? "text-on-accent/70 hover:text-on-accent hover:bg-on-accent/15"
-                              : "text-on-accent bg-on-accent/15 hover:bg-on-accent/25"
-                            : mutedForEveryone
-                              ? "text-muted-foreground hover:text-danger hover:bg-danger/10"
-                              : "text-danger hover:text-danger/80 bg-danger/10"
-                        }`}
-                        title={mutedForEveryone
-                          ? `Muted for everyone: new photos in ${label} don't alert members. Click to alert everyone.`
-                          : `New photos in ${label} alert everyone. Click to mute this album for everyone.`}
-                        aria-label={mutedForEveryone ? `Alert everyone about ${label}` : `Mute ${label} for everyone`}
-                        aria-pressed={!mutedForEveryone}
-                      >
-                        {mutedForEveryone ? <MegaphoneOff className="w-3.5 h-3.5" /> : <Megaphone className="w-3.5 h-3.5" />}
-                      </button>
-                    )}
-                    {canAlert && (
-                      <button
-                        onClick={(e) => handleAlbumAlert(e, sub)}
-                        className={`absolute right-1.5 p-1.5 rounded-full transition-colors ${
-                          selected
-                            ? alertOn
-                              ? "text-on-accent bg-on-accent/15 hover:bg-on-accent/25"
-                              : "text-on-accent/70 hover:text-on-accent hover:bg-on-accent/15"
-                            : alertOn
-                              ? "text-primary hover:text-primary bg-primary/10"
-                              : "text-muted-foreground hover:text-primary hover:bg-primary/10"
-                        }`}
-                        title={bellTitle}
-                        aria-label={alertOn ? `Turn off alerts for ${label}` : `Turn on alerts for ${label}`}
-                        aria-pressed={alertOn}
-                      >
-                        {alertOn
-                          ? <BellRing className="w-3.5 h-3.5" />
-                          : alerts.signedIn
-                            ? <BellOff className="w-3.5 h-3.5" />
-                            : <Bell className="w-3.5 h-3.5" />}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <AlbumFilterPills
+              activeTab={activeTab}
+              subfolders={subfolders}
+              selectedSubfolder={selectedSubfolder}
+              setSelectedSubfolder={setSelectedSubfolder}
+              selectedCategory={selectedCategory}
+              updateUrlFilter={updateUrlFilter}
+              alertAlbums={alertAlbums}
+              isAdmin={isAdmin}
+              alerts={alerts}
+              handleAlbumMute={handleAlbumMute}
+              handleAlbumAlert={handleAlbumAlert}
+            />
           )}
 
           {/* ── Masonry Gallery ── */}
-          <div className="columns-2 md:columns-3 lg:columns-4 gap-4">
-            {visibleItems.map((item, idx) => {
-              // Vary aspect ratio for true masonry feel
-              const aspectClass =
-                idx % 5 === 0
-                  ? "aspect-[3/4]"
-                  : idx % 5 === 3
-                    ? "aspect-[4/3]"
-                    : "aspect-square";
-              return (
-                <div
-                  key={item.id}
-                  className={`group relative ${aspectClass} overflow-hidden rounded-2xl cursor-pointer shadow-sm hover:shadow-xl transition-all duration-500 opacity-0 mb-4 break-inside-avoid ${isSelectionMode && selectedPaths.has(item.path) ? "ring-4 ring-danger scale-[0.98]" : ""}`}
-                  style={{
-                    animation: `fadeSlideUp 0.4s ease forwards`,
-                    animationDelay: `${Math.min(idx * 40, 800)}ms`,
-                  }}
-                  onClick={() => openLightbox(idx)}
-                >
-                  {/* Selection Checkbox */}
-                  {isSelectionMode && session && item.url && (
-                    <div className="absolute top-3 left-3 z-20">
-                      {selectedPaths.has(item.path) ? (
-                        <div className="w-6 h-6 rounded-full bg-danger text-on-accent flex items-center justify-center shadow-lg">
-                          <CheckCircle2 className="w-4 h-4" />
-                        </div>
-                      ) : (
-                        <div className="w-6 h-6 rounded-full bg-media/40 border-2 border-on-media/80 text-transparent flex items-center justify-center shadow-lg backdrop-blur-sm" />
-                      )}
-                    </div>
-                  )}
-
-                  {/* Lazy image */}
-                  <LazyImage
-                    moduleLoader={item.loader}
-                    url={item.url}
-                    alt={item.title}
-                    className="w-full h-full"
-                  />
-
-                  {/* Hover overlay */}
-                  <div className="absolute inset-0 bg-media/40 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col items-center justify-center p-4 text-center">
-                    <div className="flex items-center gap-2">
-                      {!/^\d+$/.test(item.title) ? (
-                        <h3 className="text-foreground font-black text-base tracking-wide drop-shadow-md line-clamp-2">
-                          {item.title}
-                        </h3>
-                      ) : isAdmin ? (
-                        <h3 className="text-foreground/50 italic text-sm tracking-wide drop-shadow-md line-clamp-2">
-                          No caption
-                        </h3>
-                      ) : <div />}
-                      {isAdmin && item.url && (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleEditTitle(item); }}
-                          className="p-1.5 hover:bg-foreground/20 text-foreground/70 hover:text-foreground rounded-full transition-all shrink-0"
-                          title="Edit Title"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-                        </button>
-                      )}
-                    </div>
-                    {item.subfolder && (
-                      <p className="text-primary/70 font-bold text-xs mt-1 uppercase tracking-widest drop-shadow">
-                        {formatText(item.subfolder)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <GalleryMasonryGrid
+            visibleItems={visibleItems}
+            isSelectionMode={isSelectionMode}
+            selectedPaths={selectedPaths}
+            session={session}
+            isAdmin={isAdmin}
+            openLightbox={openLightbox}
+            handleEditTitle={handleEditTitle}
+          />
 
           {visibleCount < filteredItems.length && (
             <div ref={observerRef} className="h-20 w-full flex items-center justify-center mt-8">
@@ -859,50 +588,12 @@ export default function Gallery() {
             if (selectedSubfolder !== "all" && (!v.tournament || !v.tournament.toLowerCase().includes(selectedSubfolder.toLowerCase().replace(/[-_]/g, ' ')))) return false;
             return true;
           }).length > 0 && (
-            <div className="mt-12 animate-in fade-in slide-in-from-bottom-4">
-              <div className="flex items-center gap-3 mb-8">
-                <div className="w-2 h-8 bg-gradient-to-b from-danger to-secondary rounded-full" />
-                <h2 className="text-3xl font-black text-foreground">
-                  Match Videos
-                </h2>
-              </div>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {videos.filter(v => {
-                  if (selectedCategory !== "all" && (!v.tournament || !v.tournament.toLowerCase().includes(selectedCategory.toLowerCase().replace(/[-_]/g, ' ')))) return false;
-                  if (selectedSubfolder !== "all" && (!v.tournament || !v.tournament.toLowerCase().includes(selectedSubfolder.toLowerCase().replace(/[-_]/g, ' ')))) return false;
-                  return true;
-                }).map((video) => (
-                  <button
-                    key={video.id}
-                    className="group text-left bg-muted rounded-3xl overflow-hidden shadow-xl hover:shadow-2xl border border-border-strong transition duration-500"
-                    onClick={() => setActiveVideo(video)}
-                  >
-                    <div className="relative aspect-video">
-                      <img
-                        src={`https://img.youtube.com/vi/${video.videoId}/hqdefault.jpg`}
-                        alt={video.title}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                      {video.tournament && (
-                        <div className="absolute top-4 left-4 z-10 px-3 py-1 bg-on-media/20 hover:bg-on-media/30 backdrop-blur-md border border-on-media/30 text-on-media text-[10px] sm:text-xs font-black uppercase tracking-wider rounded-full shadow-[0_0_15px_color-mix(in_srgb,var(--color-on-media)_30%,transparent)] transition-all">
-                          {video.tournament}
-                        </div>
-                      )}
-                      <div className="absolute inset-0 bg-media/20 group-hover:bg-media/10 transition-colors flex items-center justify-center">
-                        <div className="w-16 h-16 bg-danger/90 text-on-accent rounded-full flex items-center justify-center backdrop-blur-sm shadow-lg group-hover:scale-110 group-hover:bg-danger transition-all duration-300">
-                          <Play className="w-8 h-8 ml-1" fill="currentColor" stroke="none" />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="p-5 sm:p-7">
-                      <h3 className="text-lg sm:text-xl font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2">
-                        {video.title}
-                      </h3>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <AlbumVideos
+              videos={videos}
+              selectedCategory={selectedCategory}
+              selectedSubfolder={selectedSubfolder}
+              setActiveVideo={setActiveVideo}
+            />
           )}
         </div>
         </TeaserOverlay>
@@ -910,110 +601,7 @@ export default function Gallery() {
       )}
 
       {activeTab === "videos" && (
-      <section className="py-16 bg-background relative">
-        <TeaserOverlay isLocked={!session}>
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-12">
-            <div className="flex items-center justify-center gap-3 mb-3">
-              <div className="w-2 h-8 bg-gradient-to-b from-danger to-secondary rounded-full" />
-              <h2
-                className="text-3xl font-black text-foreground font-display"
-              >
-                Match Videos
-              </h2>
-            </div>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              Championship points, finals and highlights from our YouTube
-              channel.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {videos.map((video) => (
-              <button
-                key={video.id}
-                className="group text-left bg-muted rounded-3xl overflow-hidden shadow-xl hover:shadow-2xl border border-border-strong transition duration-500"
-                onClick={() => setActiveVideo(video)}
-              >
-                <div className="relative aspect-video">
-                  <img
-                    src={`https://img.youtube.com/vi/${video.videoId}/hqdefault.jpg`}
-                    alt={video.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    onError={(e) => {
-                      if (!e.currentTarget.src.includes("mqdefault")) {
-                        e.currentTarget.src = `https://img.youtube.com/vi/${video.videoId}/mqdefault.jpg`;
-                      }
-                    }}
-                  />
-                  {video.tournament && (
-                    <div className="absolute top-4 left-4 z-10 px-3 py-1 bg-on-media/20 hover:bg-on-media/30 backdrop-blur-md border border-on-media/30 text-on-media text-[10px] sm:text-xs font-black uppercase tracking-wider rounded-full shadow-[0_0_15px_color-mix(in_srgb,var(--color-on-media)_30%,transparent)] transition-all">
-                      {video.tournament}
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-media/20 group-hover:bg-media/10 transition-colors flex items-center justify-center">
-                    <div className="w-16 h-16 bg-danger/90 text-on-accent rounded-full flex items-center justify-center backdrop-blur-sm shadow-lg group-hover:scale-110 group-hover:bg-danger transition-all duration-300">
-                      <Play
-                        className="w-8 h-8 ml-1"
-                        fill="currentColor"
-                        stroke="none"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="p-7">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2 text-primary font-bold text-xs uppercase tracking-widest">
-                      <PlayCircle className="w-4 h-4" />
-                      {video.category || "Match Highlight"}
-                    </div>
-                    <a
-                      href={`https://youtube.com/watch?v=${video.videoId}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex items-center gap-1.5 text-muted-foreground hover:text-danger transition-colors bg-muted/50 hover:bg-danger/10 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider"
-                    >
-                      <Youtube className="w-3.5 h-3.5" />
-                      <span>YouTube</span>
-                    </a>
-                  </div>
-                  <h3 className="text-xl font-bold text-foreground group-hover:text-primary transition-colors">
-                    {video.title}
-                  </h3>
-                  {(video.chapters?.length ?? 0) > 0 && (
-                    <p className="text-muted-foreground text-xs mt-2">
-                      {video.chapters.length} chapter
-                      {video.chapters.length !== 1 ? "s" : ""}
-                    </p>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-
-          {videos.length === 0 && (
-            <div className="text-center py-12 rounded-2xl border-2 border-dashed border-border-strong">
-              <p className="text-muted-foreground italic">
-                New videos are being processed. Stay tuned!
-              </p>
-            </div>
-          )}
-
-          <div className="mt-12 text-center">
-            <a
-              href="https://youtube.com/@iiscbadmintonclub?si=tr_GtVnxXZpyg4T7"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-3 text-danger font-bold hover:text-danger/80 transition-colors text-lg"
-            >
-              <Youtube className="w-7 h-7" />
-              Visit our YouTube Channel
-            </a>
-          </div>
-        </div>
-        </TeaserOverlay>
-      </section>
+      <VideosTabSection session={session} videos={videos} setActiveVideo={setActiveVideo} />
       )}
 
       {/* Social Media */}
@@ -1233,68 +821,18 @@ export default function Gallery() {
 
       {/* Admin Bulk Selection Toolbar */}
       {session && (activeTab === "albums" || activeTab === "photos") && (
-        <div className="fixed bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3">
-          {isSelectionMode ? (
-            <div className="bg-card text-foreground px-6 py-3 rounded-full shadow-2xl flex items-center gap-4 animate-in slide-in-from-bottom-5">
-              <span className="font-bold">{selectedPaths.size} selected</span>
-              <button
-                className="text-primary hover:text-primary/70 font-bold transition flex items-center gap-2 text-sm whitespace-nowrap"
-                onClick={() => {
-                  const remotePaths = filteredItems.filter(i => i.url).map(i => i.path);
-                  if (selectedPaths.size === remotePaths.length && remotePaths.length > 0) {
-                    setSelectedPaths(new Set());
-                  } else {
-                    setSelectedPaths(new Set(remotePaths));
-                  }
-                }}
-              >
-                {selectedPaths.size > 0 && selectedPaths.size === filteredItems.filter(i => i.url).length ? "Deselect All" : "Select All"}
-              </button>
-              <div className="w-px h-6 bg-muted-strong" />
-              <button
-                className="text-danger hover:text-danger/80 font-bold transition flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
-                disabled={selectedPaths.size === 0 || isDeleting}
-                onClick={async () => {
-                  const ok = await confirm({
-                    title: "Delete Images?",
-                    description: `Are you sure you want to permanently delete ${selectedPaths.size} selected images? This cannot be undone.`,
-                    confirmLabel: "Delete Images",
-                    confirmVariant: "danger"
-                  });
-                  if (ok) {
-                    setIsDeleting(true);
-                    try {
-                      await deleteRemoteGalleryImages(Array.from(selectedPaths));
-                      toast.success(`Deleted ${selectedPaths.size} images!`);
-                      setIsSelectionMode(false);
-                      setSelectedPaths(new Set());
-                      queryClient.invalidateQueries({ queryKey: ["gallery-remote-photos"] });
-                    } catch (err) {
-                      toast.error("Failed to delete images.");
-                    } finally {
-                      setIsDeleting(false);
-                    }
-                  }
-                }}
-              >
-                {isDeleting ? "Deleting..." : "Delete Selected"}
-              </button>
-              <button
-                className="text-muted-foreground hover:text-foreground transition font-medium ml-2"
-                onClick={toggleSelectionMode}
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              className="bg-card/80 hover:bg-card backdrop-blur-md text-foreground px-6 py-3 rounded-full shadow-2xl font-bold transition-all hover:scale-105 active:scale-95"
-              onClick={toggleSelectionMode}
-            >
-              Select Photos
-            </button>
-          )}
-        </div>
+        <GallerySelectionToolbar
+          isSelectionMode={isSelectionMode}
+          selectedPaths={selectedPaths}
+          setSelectedPaths={setSelectedPaths}
+          filteredItems={filteredItems}
+          isDeleting={isDeleting}
+          setIsDeleting={setIsDeleting}
+          setIsSelectionMode={setIsSelectionMode}
+          toggleSelectionMode={toggleSelectionMode}
+          confirm={confirm}
+          queryClient={queryClient}
+        />
       )}
     </div>
   );

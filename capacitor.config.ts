@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "shuttlers.iisc.com",
-  appName: "IISc Shuttlers",
+  appName: "IISc Badminton Club",
   webDir: "dist",
   server: {
     androidScheme: "https",

@@ -29,6 +29,7 @@ import type { EntriesVisibility, EntryRowData, RegistrationTournament, ReminderK
 import { BACKUP_CSV_HEADER, closingTomorrowText, csvRow, shareText } from "../../../../supabase/functions/_shared/registrationMessages";
 import { RegistrationReminderSheet, type ReminderRecipient } from "./RegistrationReminderSheet";
 import { categoryLabel, formatIST, refusalText, stateText, stateTone } from "./registrationText";
+import { fromDateTimeInputValue, toDateTimeInputValue } from "@/lib/dates";
 
 type Filter = "all" | "no_partner" | "shared" | "guest" | "gender";
 
@@ -40,15 +41,10 @@ const VIS_OPTIONS: { value: EntriesVisibility | ""; label: string }[] = [
   { value: "hidden", label: "Hidden" },
 ];
 
-/** ISO -> value for <input type="datetime-local"> (local time). */
-function toLocalInput(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
+/** ISO -> value for <input type="datetime-local">, in IST whatever the device's zone. */
+const toLocalInput = (iso: string | null | undefined): string => toDateTimeInputValue(iso);
+/** datetime-local value typed as IST -> ISO instant. */
+const fromLocalInput = (v: string) => fromDateTimeInputValue(v);
 
 const names = (r: EntryRowData) =>
   [r.player?.full_name, r.partner?.full_name].filter(Boolean).join(" & ") || r.display_name || "Entry";
@@ -201,10 +197,10 @@ export function RegistrationView({ tournament: t }: { tournament: RegistrationTo
       <section className="rounded-3xl border border-border bg-card p-4" aria-label="Timeline">
         <h3 className="text-sm font-black text-foreground">Timeline</h3>
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="text-xs font-bold text-muted-foreground">Entries open
+          <label className="text-xs font-bold text-muted-foreground">Entries open (IST)
             <input type="datetime-local" value={opens} onChange={(e) => setOpens(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-card px-2 py-1.5 text-sm text-foreground" />
           </label>
-          <label className="text-xs font-bold text-muted-foreground">Entries close
+          <label className="text-xs font-bold text-muted-foreground">Entries close (IST)
             <input type="datetime-local" value={closes} onChange={(e) => setCloses(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-card px-2 py-1.5 text-sm text-foreground" />
           </label>
         </div>
@@ -257,9 +253,11 @@ export function RegistrationView({ tournament: t }: { tournament: RegistrationTo
                     <button type="button" disabled={write.isPending || w?.lockReason === "draw"} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 font-bold text-soft disabled:opacity-50"
                       onClick={() => {
                         const needDate = w?.lockReason === "deadline";
-                        const v = needDate ? window.prompt("New deadline (YYYY-MM-DD HH:MM, your time)") : null;
+                        const v = needDate ? window.prompt("New deadline (YYYY-MM-DD HH:MM, IST)") : null;
                         if (needDate && !v) return;
-                        run(() => setCategoryLock(t.id, cat, false, v ? new Date(v.replace(" ", "T")).toISOString() : null), `${categoryLabel(cat)} reopened`);
+                        const deadline = v ? fromDateTimeInputValue(v.trim()) : null;
+                        if (v && !deadline) return void toast.error("Use YYYY-MM-DD HH:MM, e.g. 2026-12-05 18:30");
+                        run(() => setCategoryLock(t.id, cat, false, deadline), `${categoryLabel(cat)} reopened`);
                       }}><Unlock className="h-3 w-3" aria-hidden /> Unlock</button>
                   ) : (
                     <button type="button" disabled={write.isPending} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 font-bold text-soft"

@@ -5,8 +5,9 @@
  * - Target selection: who gets push / email. Registration notices email
  *   everyone with an address (they ignore pref_receive_email and the category
  *   pref); every other kind keeps today's behaviour.
- * - Retry: only registration rows retry (5 min, 30 min, 2 h; then failed), and a
- *   retry sends only the channels not yet delivered.
+ * - Retry: registration rows (and any row whose recipient lookup failed) retry
+ *   (5 min, 30 min, 2 h; then failed), and a retry sends only the channels not
+ *   yet delivered.
  * - Stuck rows: a row left in "sending" for over 10 minutes goes back to pending.
  */
 
@@ -62,11 +63,19 @@ export type RetryDecision =
 
 /**
  * What to do with a row whose delivery failed. `attempts` is the count BEFORE
- * this failure. Only registration rows retry; others fail at once (today's flow).
+ * this failure. Registration rows retry; others fail at once (today's flow),
+ * unless the failure was `transient` (our own database lookup failed, so
+ * nobody was reached because of us): those retry like registration rows.
  */
-export function retryDecision(eventType: string | null | undefined, attempts: number, now: Date = new Date()): RetryDecision {
+export function retryDecision(
+  eventType: string | null | undefined,
+  attempts: number,
+  now: Date = new Date(),
+  opts: { transient?: boolean } = {},
+): RetryDecision {
   const next = (attempts ?? 0) + 1;
-  if (eventType !== "registration" || next >= MAX_ATTEMPTS) return { status: "failed", attempts: next };
+  const retries = eventType === "registration" || opts.transient === true;
+  if (!retries || next >= MAX_ATTEMPTS) return { status: "failed", attempts: next };
   const mins = RETRY_BACKOFF_MINUTES[Math.min(next - 1, RETRY_BACKOFF_MINUTES.length - 1)];
   return { status: "pending", attempts: next, nextAttemptAt: new Date(now.getTime() + mins * 60_000).toISOString() };
 }

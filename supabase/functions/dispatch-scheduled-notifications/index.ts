@@ -8,15 +8,21 @@
 //
 // Reuses the club's existing conventions:
 //   • in-app  → insert rows into `notifications`
-//   • email   → nodemailer over SMTP_* env (same transport as match-notifier)
-//   • push    → FCM v1 using FIREBASE_SERVICE_ACCOUNT (same as send-announcement)
+//   • email   → nodemailer over SMTP_* env (_shared/mailer.ts, with timeouts)
+//   • push    → FCM v1 via _shared/fcm.ts (cached OAuth token, 10 s timeout)
 //   • channel/preference gating → getNotificationTargets(_shared/notifications)
+//
+// Scheduled callers only (_shared/cronAuth.ts: x-cron-secret or service role).
+// Every row records the channels it delivered (delivered_channels), so a row
+// that goes back to pending (retry, or a crashed run's stuck row) never
+// repeats an in-app row, email or push it already sent.
 // ─────────────────────────────────────────────────────────────────────────────
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { SignJWT, importPKCS8 } from "https://esm.sh/jose@5.2.2";
-import nodemailer from "npm:nodemailer";
-import { getNotificationTargets, type PreferenceColumn } from "../_shared/notifications.ts";
-import { isDeadToken } from "../_shared/fcm.ts";
+import { getNotificationTargets, NotificationTargetsError, type PreferenceColumn } from "../_shared/notifications.ts";
+import { buildPushMessage, fcmConfigured, isDeadToken, removeDeadToken, sendFcm } from "../_shared/fcm.ts";
+import { ANDROID_CHANNELS, type AndroidChannel } from "../_shared/channels.ts";
+import { createTransporter, mailFrom } from "../_shared/mailer.ts";
+import { authorizeScheduled, cronUnauthorized } from "../_shared/cronAuth.ts";
 import { emailOutcome, escapeHtml, rejectionMessage } from "../_shared/emailOutcome.ts";
 import {
   backupRetryAt, channelsToSend, dueFilter, isGroupKeyCollision, isStuck, retryDecision, STUCK_AFTER_MS,
@@ -44,6 +50,11 @@ interface DeliveryRule {
    */
   pushOptional: boolean;
   action?: string;
+  /**
+   * Android notification channel. Defaults to match alerts (high importance,
+   * so it pops up); background news uses the quieter news channel.
+   */
+  androidChannel?: AndroidChannel;
   /** Registration notices: email ignores pref_receive_email and the category pref. */
   emailIgnoresPrefs?: boolean;
   /** Text built from payload (registrationMessages.ts) instead of title/body. */
@@ -55,7 +66,7 @@ const DEFAULT_RULE: DeliveryRule = { inAppType: "tournament_reminder", pref: "pr
 
 const EVENT_RULES: Record<string, DeliveryRule> = {
   // Queued by the site_data trigger in migration 20261121150000_gallery_album_alerts.
-  gallery_photos: { inAppType: "gallery_photos", pref: "pref_notify_gallery", pushOptional: true, action: "view_gallery" },
+  gallery_photos: { inAppType: "gallery_photos", pref: "pref_notify_gallery", pushOptional: true, action: "view_gallery", androidChannel: ANDROID_CHANNELS.news },
   // Queued by enqueue_registration_notice (migration 20261123150100): in-app, push AND email.
   registration: {
     inAppType: "tournament_registration", pref: "pref_notify_whistle", pushOptional: true,
@@ -84,7 +95,7 @@ async function drainBackupOutbox(supabase: any): Promise<{ sent: number; failed:
     .order("created_at", { ascending: true })
     .limit(20);
   if (!rows?.length) return { sent: 0, failed: 0 };
-  const transporter = createTransporter();
+  const transporter = createTransporter("dispatch");
   let sent = 0;
   let failed = 0;
   for (const r of rows) {
@@ -112,7 +123,7 @@ async function drainBackupOutbox(supabase: any): Promise<{ sent: number; failed:
     try {
       if (!transporter) throw new Error("SMTP credentials unavailable");
       await transporter.sendMail({
-        from: `"IISc Badminton Club" <${Deno.env.get("SMTP_USER")}>`,
+        from: mailFrom(),
         to,
         subject: backupEmailSubject(r.tournament?.name ?? "Tournament", name, action),
         text: body,
@@ -149,7 +160,7 @@ async function drainBackupDigest(supabase: any): Promise<{ sent: number; failed:
     .order("digest_date", { ascending: true })
     .limit(2);
   if (!digests?.length) return { sent: 0, failed: 0 };
-  const transporter = createTransporter();
+  const transporter = createTransporter("dispatch");
   let sent = 0;
   let failed = 0;
   for (const d of digests) {
@@ -204,7 +215,7 @@ async function drainBackupDigest(supabase: any): Promise<{ sent: number; failed:
       });
       if (!transporter) throw new Error("SMTP credentials unavailable");
       await transporter.sendMail({
-        from: `"IISc Badminton Club" <${Deno.env.get("SMTP_USER")}>`,
+        from: mailFrom(),
         to,
         subject: digestSubject(d.digest_date, events.length),
         text: digestBody(d.digest_date, perTournament),
@@ -228,51 +239,6 @@ function httpsImage(payload: unknown): string | null {
   return typeof image === "string" && image.startsWith("https://") ? image : null;
 }
 
-async function getFirebaseAccessToken(): Promise<{ token: string; projectId: string } | null> {
-  const serviceAccountStr = Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
-  if (!serviceAccountStr) {
-    console.warn("[dispatch] FIREBASE_SERVICE_ACCOUNT missing — push skipped");
-    return null;
-  }
-  try {
-    const sa = JSON.parse(serviceAccountStr);
-    const privateKey = await importPKCS8(sa.private_key, "RS256");
-    const jwt = await new SignJWT({
-      iss: sa.client_email,
-      sub: sa.client_email,
-      aud: "https://oauth2.googleapis.com/token",
-      scope: "https://www.googleapis.com/auth/firebase.messaging",
-    })
-      .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-      .setIssuedAt()
-      .setExpirationTime("1h")
-      .sign(privateKey);
-    const res = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error_description || "OAuth error");
-    return { token: data.access_token, projectId: sa.project_id };
-  } catch (e) {
-    console.error("[dispatch] Firebase token error:", e);
-    return null;
-  }
-}
-
-function createTransporter() {
-  const host = Deno.env.get("SMTP_HOST");
-  const port = parseInt(Deno.env.get("SMTP_PORT") || "465", 10);
-  const user = Deno.env.get("SMTP_USER");
-  const pass = Deno.env.get("SMTP_PASS");
-  if (!host || !user || !pass) {
-    console.warn("[dispatch] SMTP credentials missing — email skipped");
-    return null;
-  }
-  return nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
-}
-
 function emailHtml(title: string, body: string) {
   return `
     <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; background: #f9fafb; border-radius: 8px;">
@@ -285,6 +251,7 @@ function emailHtml(title: string, body: string) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (!(await authorizeScheduled(req, { name: "dispatch-scheduled-notifications" }))) return cronUnauthorized(corsHeaders);
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
@@ -356,8 +323,9 @@ Deno.serve(async (req) => {
   // Lazily initialise the shared push/email transports (only if any row needs them).
   const needsPush = due.some((r: any) => r.channels?.includes("push"));
   const needsEmail = due.some((r: any) => r.channels?.includes("email"));
-  const fcm = needsPush ? await getFirebaseAccessToken() : null;
-  const transporter = needsEmail ? createTransporter() : null;
+  const fcm = needsPush && fcmConfigured();
+  if (needsPush && !fcm) console.warn("[dispatch] FIREBASE_SERVICE_ACCOUNT missing — push skipped");
+  const transporter = needsEmail ? createTransporter("dispatch") : null;
 
   let processed = 0;
   for (const row of due) {
@@ -366,11 +334,12 @@ Deno.serve(async (req) => {
     let emailNote: string | null = null;
     let emailAllFailed = false;
     const rule = (row.event_type && EVENT_RULES[row.event_type]) || DEFAULT_RULE;
-    // Registration rows record each delivered channel so a retry never repeats one.
+    // Every row records each delivered channel so a retry (or a stuck row
+    // requeued after a crash) never repeats one.
     const delivered: string[] = [...(row.delivered_channels ?? [])];
     try {
       const recipients: string[] = Array.from(new Set((row.recipient_ids ?? []).filter(Boolean)));
-      const channels: string[] = rule.registrationText ? channelsToSend(row.channels, delivered) : (row.channels ?? []);
+      const channels: string[] = channelsToSend(row.channels, delivered);
       const link = row.link ?? (row.tournament_id ? `/tournaments/${encodeURIComponent(row.tournament_id)}` : "/club?tab=news");
       const image = httpsImage(row.payload);
       if (rule.registrationText && row.payload) {
@@ -379,7 +348,7 @@ Deno.serve(async (req) => {
         row.body = n.body;
       }
       const markDelivered = async (ch: string) => {
-        if (!rule.registrationText || delivered.includes(ch)) return;
+        if (delivered.includes(ch)) return;
         delivered.push(ch);
         await supabase.from("scheduled_notifications").update({ delivered_channels: delivered }).eq("id", row.id);
       };
@@ -415,7 +384,7 @@ Deno.serve(async (req) => {
             const results = await Promise.allSettled(
               addresses.map((to) =>
                 transporter.sendMail({
-                  from: `"IISc Badminton Club" <${Deno.env.get("SMTP_USER")}>`,
+                  from: mailFrom(),
                   to,
                   subject: mail?.subject ?? row.title,
                   html: emailHtml(row.title, mail?.text ?? row.body),
@@ -439,31 +408,26 @@ Deno.serve(async (req) => {
             throw new Error("push: no eligible device tokens");
           }
           const sends = uniqueTokens.map(async (t) => {
-              const response = await fetch(`https://fcm.googleapis.com/v1/projects/${fcm.projectId}/messages:send`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${fcm.token}` },
-                body: JSON.stringify({
-                  message: {
-                    token: t.token,
-                    notification: { title: row.title, body: row.body, ...(image ? { image } : {}) },
-                    android: { priority: "high", notification: { channel_id: "notify_whistle" } },
-                    webpush: { headers: { Urgency: "high" }, notification: { icon: "icon-192.png", badge: "icon-192.png" } },
-                    data: {
-                      type: row.event_type ?? "tournament_reminder",
-                      action: row.match_id ? "view_match" : "view_announcements",
-                      ...(rule.action ? { action: rule.action } : {}),
-                      link,
-                      ...(row.tournament_id ? { tournament_id: String(row.tournament_id) } : {}),
-                      ...(row.match_id ? { match_id: String(row.match_id) } : {}),
-                      ...(row.event_version != null ? { event_version: String(row.event_version) } : {}),
-                    },
-                  },
-                }),
-              });
+              const response = await sendFcm(buildPushMessage({
+                token: t.token,
+                title: row.title,
+                body: row.body,
+                image,
+                channel: rule.androidChannel ?? ANDROID_CHANNELS.matchAlerts,
+                data: {
+                  type: row.event_type ?? "tournament_reminder",
+                  action: row.match_id ? "view_match" : "view_announcements",
+                  ...(rule.action ? { action: rule.action } : {}),
+                  link,
+                  ...(row.tournament_id ? { tournament_id: String(row.tournament_id) } : {}),
+                  ...(row.match_id ? { match_id: String(row.match_id) } : {}),
+                  ...(row.event_version != null ? { event_version: String(row.event_version) } : {}),
+                },
+              }));
               if (!response.ok) {
-                const responseText = await response.text();
+                const responseText = response.body;
                 if (isDeadToken(response.status, responseText)) {
-                  await supabase.from("user_push_tokens").delete().eq("token", t.token);
+                  await removeDeadToken(supabase, t.token);
                 }
                 throw new Error(`push: FCM ${response.status}: ${responseText.slice(0, 200)}`);
               }
@@ -478,6 +442,7 @@ Deno.serve(async (req) => {
           } else {
             // Only record delivery after FCM accepts every request.
             await Promise.all(sends);
+            await markDelivered("push");
           }
         } else if (channels.includes("push") && recipients.length && !rule.pushOptional) {
           throw new Error("push: Firebase credentials unavailable");
@@ -499,9 +464,10 @@ Deno.serve(async (req) => {
       const message = String(e?.message ?? e);
       const error = emailNote && !message.startsWith("email:") ? `${message} · ${emailNote}` : message;
       console.error(`[dispatch] row ${row.id} failed:`, error);
-      // Registration rows retry with backoff (only the missing channels);
-      // every other kind fails at once, as before.
-      const next = retryDecision(row.event_type, row.attempts ?? 0);
+      // Registration rows retry with backoff (only the missing channels); so
+      // does any row whose recipient lookup failed (our database, not the
+      // providers). Every other failure fails the row at once, as before.
+      const next = retryDecision(row.event_type, row.attempts ?? 0, new Date(), { transient: e instanceof NotificationTargetsError });
       const { error: updErr } = await supabase
         .from("scheduled_notifications")
         .update(next.status === "pending"

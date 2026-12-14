@@ -24,6 +24,7 @@ import HealthConnect from "@/lib/healthConnect";
 import { supabase } from "@/lib/supabase";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import type { PersonalMatch, MotionMatch } from "@/hooks/usePlayerPersonal";
+import { formatDate } from "@/lib/dates";
 
 export function MotionStatBar({ label, pct, color }: { label: string; pct: number; color: string }) {
   return (
@@ -44,7 +45,7 @@ export function IntensityTrendChart({ motionMatches }: { motionMatches: MotionMa
     () =>
       motionMatches.map((m) => ({
         date: m.scoredAt
-          ? new Date(m.scoredAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+          ? formatDate(m.scoredAt, { year: "never" })
           : "—",
         workRate: Math.round(m.workRate * 10) / 10,
         tournamentName: m.tournamentName,

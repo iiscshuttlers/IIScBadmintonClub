@@ -1,5 +1,17 @@
+/**
+ * admin-users: list auth users (GET), confirm an email (POST verify), delete a
+ * user (DELETE). Site admins only, except that anyone may delete their own
+ * account. Deployed with verify_jwt = false: the caller is checked here, and
+ * "admin" is the database's rule (is_admin_or_master(), run as the caller),
+ * the same one RLS uses.
+ */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { getCaller, isAdmin as callerIsAdmin } from "../_shared/auth.ts";
+
+/** auth.admin.listUsers page size, and a stop so a bad answer can't loop forever. */
+const PER_PAGE = 1000;
+const MAX_PAGES = 100;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,46 +28,17 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const authHeader = req.headers.get("Authorization");
-
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Missing auth header" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
-    const token = authHeader.replace("Bearer ", "");
-    const {
-      data: { user },
-      error: userError,
-    } = await supabaseAdmin.auth.getUser(token);
-
-    if (userError || !user) {
+    const user = await getCaller(req);
+    if (!user) {
       return new Response(JSON.stringify({ error: "Invalid token" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Resolve admin status (used by GET, POST, and non-self DELETE)
-    const adminEmails = [
-      "janmejayk18@gmail.com",
-      "admin@iiscshuttlers.com",
-      "shuttlersiisc@gmail.com",
-      "paras@iiscshuttlers.com",
-      "raja79sharma@gmail.com",
-    ];
-    let isAdmin = adminEmails.includes(user.email ?? "");
-    if (!isAdmin) {
-      const { data: playerData } = await supabaseAdmin
-        .from("players")
-        .select("role")
-        .eq("id", user.id)
-        .single();
-      isAdmin = playerData?.role === "admin" || playerData?.role === "master_admin";
-    }
+    // Admin status (GET, POST and non-self DELETE): the database's rule.
+    const isAdmin = await callerIsAdmin(user);
 
     const method = req.method;
 
@@ -68,10 +51,20 @@ serve(async (req) => {
     }
 
     if (method === "GET") {
-      const { data, error } = await supabaseAdmin.auth.admin.listUsers();
-      if (error) throw error;
+      // listUsers() alone returns the first 50 only: page through all of them.
+      const users: unknown[] = [];
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: PER_PAGE });
+        if (error) throw error;
+        users.push(...data.users);
+        // GoTrue says where the next page is (nextPage null on the last one);
+        // without that, a short page is the last one.
+        const nextPage = (data as { nextPage?: number | null }).nextPage;
+        if (data.users.length === 0) break;
+        if (nextPage === undefined ? data.users.length < PER_PAGE : !nextPage) break;
+      }
 
-      return new Response(JSON.stringify({ users: data.users }), {
+      return new Response(JSON.stringify({ users }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -130,7 +123,7 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: (error as Error)?.message ?? String(error) }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

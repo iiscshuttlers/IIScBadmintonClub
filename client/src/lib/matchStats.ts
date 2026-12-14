@@ -1,4 +1,5 @@
 import type { MatchView } from "@/lib/matchView";
+import { istDayKey } from "@/lib/dates";
 
 /**
  * Per-match facts shared by the tournament Stats tab and the all-time
@@ -32,8 +33,7 @@ export const MIN_TRUSTED_MIN = 10;
 export const MAX_TRUSTED_MIN = 120;
 
 function localDay(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  return istDayKey(iso) ?? "";
 }
 
 /**

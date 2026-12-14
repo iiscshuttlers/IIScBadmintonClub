@@ -3,7 +3,7 @@
  * status flip, and the bulk order-of-play parser. Kept free of React so it can
  * be tested directly.
  */
-import { toLocalDateTimeInput } from "@/lib/umpire/schedule";
+import { fromDateAndTimeInputs, toDateTimeInputValue } from "@/lib/dates";
 import { courtKey } from "@/lib/matchView";
 import { checkMatchScore, type Game, type MatchRules } from "@/lib/badmintonScore";
 
@@ -128,16 +128,16 @@ interface ScheduleMatch {
 
 /**
  * Rows (no header) of the CSV schedule template: one per non-bye match of the
- * category, in draw order. Date and time are local, because that is how the
- * upload (parseBulkSchedule) reads them back; slicing the stored UTC string
- * shifted every time by the UTC offset on a download → upload round trip.
+ * category, in draw order. Date and time are IST wall time, because that is how
+ * the upload (parseBulkSchedule) reads them back; slicing the stored UTC string
+ * shifted every time by 5h30 on a download → upload round trip.
  */
 export function scheduleTemplateRows(matches: ScheduleMatch[], category: string): string[][] {
   return matches
     .filter((m) => m.category === category && m.team1_label !== "BYE" && m.team2_label !== "BYE")
     .sort((a, b) => a.round - b.round || a.match_number - b.match_number)
     .map((m) => {
-      const local = toLocalDateTimeInput(m.scheduled_at); // "YYYY-MM-DDTHH:mm" or ""
+      const local = toDateTimeInputValue(m.scheduled_at); // "YYYY-MM-DDTHH:mm" or ""
       return [
         m.match_code,
         m.court_number ?? "",
@@ -182,8 +182,14 @@ export interface BulkScheduleRow {
  *   MS_QF_02 court=4 date=2026-06-30 time=11:30
  *   MS_SF_01, Court 1, 30/06/2026 14:00
  * Lines starting with # or // are comments. A repeated code updates the
- * earlier row. Times are local and stored as ISO.
+ * earlier row. Times are IST wall time (whatever the device's zone) and stored
+ * as ISO instants.
  */
+/** Date + time typed by an organiser, read as IST; an unreadable pair passes through as typed (shown as not a date). */
+function istIso(date: string, time: string): string {
+  return fromDateAndTimeInputs(date.replace(/\//g, "-"), time) ?? `${date}T${time}`;
+}
+
 export function parseBulkSchedule(
   text: string,
   matches: Pick<ScheduleMatch, "match_code" | "category">[],
@@ -211,12 +217,7 @@ export function parseBulkSchedule(
       }
       let t = kvTime[1].padStart(2, "0");
       t += kvTime[2] ? kvTime[2] : ":00";
-      try {
-        at = new Date(`${d}T${t}`).toISOString();
-      } catch {
-        /* intentional — fallback to local datetime string */
-        at = `${d}T${t}`;
-      }
+      at = istIso(d, t);
     }
 
     if (!court || !at) {
@@ -226,9 +227,9 @@ export function parseBulkSchedule(
       const isoDate = line.match(/(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2})/i);
       const dmy = line.match(/(\d{2})[\/\-](\d{2})[\/\-](\d{4})\s+(\d{2}:\d{2})/i);
       if (isoDate) {
-        try { at = new Date(`${isoDate[1]}T${isoDate[2]}`).toISOString(); } catch { /* intentional */ at = `${isoDate[1]}T${isoDate[2]}`; }
+        at = istIso(isoDate[1], isoDate[2]);
       } else if (dmy) {
-        try { at = new Date(`${dmy[3]}-${dmy[2]}-${dmy[1]}T${dmy[4]}`).toISOString(); } catch { /* intentional */ at = `${dmy[3]}-${dmy[2]}-${dmy[1]}T${dmy[4]}`; }
+        at = istIso(`${dmy[3]}-${dmy[2]}-${dmy[1]}`, dmy[4]);
       }
     }
 

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Info, TrendingDown, TrendingUp, Minus } from "lucide-react";
 import { BUCKET_LABEL, RATING_POLICY_TEXT, buildRatingStory, type EloLogRow, type RatingBucket } from "@/lib/ratingStory";
+import { formatDate } from "@/lib/dates";
 
 /**
  * Ranking story (WP8): movement, recent contributing results and career best,
@@ -14,7 +15,7 @@ export function RatingStory({
   current: Partial<Record<RatingBucket, number | null>>;
 }) {
   const stories = useMemo(() => buildRatingStory(logs ?? [], current), [logs, current]);
-  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const fmtDate = (iso: string) => formatDate(iso);
 
   return (
     <section aria-labelledby="rating-story-heading" className="rounded-2xl border border-border-strong/50 bg-muted/50 p-4 space-y-4">

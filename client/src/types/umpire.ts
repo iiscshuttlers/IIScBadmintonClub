@@ -88,12 +88,17 @@ export type BwfMatchState = {
   status: "setup" | "playing" | "finished";
   winner?: 1 | 2;
   retiredTeam?: 1 | 2;
+  /** The side shown a black card (disqualified); the other side won. */
+  disqualifiedTeam?: 1 | 2;
+  /** Cards issued so far, carried in the live snapshot for the referee desk. */
+  cards?: Record<CardTarget, CardType[]>;
   setsHistory: string[];
   tournament?: string;
   takeoverRequest?: {
     requesterId: string;
     requesterName: string;
     status: "pending" | "approved" | "rejected";
+    requestedAt?: number;
   };
 };
 

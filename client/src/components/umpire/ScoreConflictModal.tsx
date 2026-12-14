@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { AlertTriangle, ShieldAlert, CheckCircle2, RefreshCw, X, ArrowRight, UserCheck } from "lucide-react";
 import type { ScoreConflictState } from "@/types/umpire";
+import { formatTime } from "@/lib/dates";
 
 export interface ScoreConflictModalProps {
   conflict: ScoreConflictState | null;
@@ -235,7 +236,7 @@ export function ScoreConflictModal({
                   <UserCheck className="w-3.5 h-3.5 text-warning" />
                   <span>
                     Updated {conflict.lastActorName ? `by ${conflict.lastActorName}` : ""}
-                    {conflict.lastUpdatedAt ? ` at ${new Date(conflict.lastUpdatedAt).toLocaleTimeString()}` : ""}
+                    {conflict.lastUpdatedAt ? ` at ${formatTime(conflict.lastUpdatedAt, { seconds: true })}` : ""}
                   </span>
                 </div>
               )}

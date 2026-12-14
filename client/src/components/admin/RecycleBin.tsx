@@ -5,6 +5,7 @@ import { adminService } from "@/services/adminService";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdminHistory } from "@/contexts/AdminHistoryContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
+import { formatDate } from "@/lib/dates";
 
 interface RecycleBinItem {
   id: string;
@@ -199,11 +200,7 @@ export function RecycleBin() {
                       </span>
                       <span className="text-xs text-muted-foreground">
                         Deleted{" "}
-                        {new Date(item.deleted_at).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {formatDate(item.deleted_at)}
                       </span>
                       <span
                         className={`flex items-center gap-1 text-xs font-medium ${

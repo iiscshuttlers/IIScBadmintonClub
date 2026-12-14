@@ -6,6 +6,7 @@ import { tournamentService } from "@/services/tournamentService";
 import { headToHead, recentForm, type HistMatch } from "@/lib/headToHead";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { friendlySlotLabel } from "@/lib/slotLabel";
+import { formatTime } from "@/lib/dates";
 
 /**
  * TV "between matches" card for one court: who's on next, their ratings,
@@ -157,7 +158,7 @@ export default function TvNextUp() {
           </p>
           <p className="text-center text-soft font-bold mt-1">
             {CAT[next.category ?? ""] ?? next.category} · {next.round_name}
-            {next.scheduled_at ? ` · ${new Date(next.scheduled_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : ""}
+            {next.scheduled_at ? ` · ${formatTime(next.scheduled_at)}` : ""}
           </p>
 
           <div className="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-4 sm:gap-10">

@@ -1,6 +1,6 @@
 import { expect, afterEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 
 // Node 26 exposes an incomplete experimental global localStorage unless it is
 // started with --localstorage-file. Keep tests deterministic with an in-memory

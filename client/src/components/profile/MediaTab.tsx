@@ -225,7 +225,7 @@ export function MediaTab({
                       setMediaVideos(updated);
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-border-strong bg-card text-foreground text-xs outline-none focus:ring-2 focus:ring-primary"
-                    placeholder="e.g. IISc Shuttlers Open 2024"
+                    placeholder="e.g. IISc Badminton Club Open 2024"
                   />
                 </div>
               </div>

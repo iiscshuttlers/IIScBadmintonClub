@@ -2,6 +2,7 @@ import { playerWon } from "@/lib/matchResult";
 import { useMemo } from "react";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { cssVar } from "@/lib/themeColors";
+import { toTimestamp } from "@/lib/dates";
 
 interface Match {
   id: string;
@@ -47,8 +48,8 @@ export function PerformanceTrends({ matches, playerId }: Props) {
     const confirmed = matches
       .filter((m) => m.status === "confirmed" && (m.date || m.created_at))
       .sort((a, b) => {
-        const timeA = new Date(a.date || a.created_at!).getTime();
-        const timeB = new Date(b.date || b.created_at!).getTime();
+        const timeA = toTimestamp(a.date || a.created_at) || 0;
+        const timeB = toTimestamp(b.date || b.created_at) || 0;
         return timeB - timeA; // Descending (newest first)
       })
       .slice(0, 20)

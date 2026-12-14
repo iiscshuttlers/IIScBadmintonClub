@@ -2,6 +2,7 @@ import React from "react";
 import { UserCircle, Upload } from "lucide-react";
 import { motion } from "framer-motion";
 import { PREDEFINED_DEPARTMENTS } from "@/data/departments";
+import { currentYearIST } from "@/lib/dates";
 
 interface BasicInfoTabProps {
   avatarUrl: string;
@@ -212,7 +213,7 @@ export function BasicInfoTab({
             required
             type="number"
             min="1900"
-            max={new Date().getFullYear() + 5}
+            max={currentYearIST() + 5}
             value={joinedYear}
             onChange={(e) => setJoinedYear(e.target.value)}
             className="w-full px-4 py-3 rounded-xl border border-border-strong bg-muted text-foreground focus:ring-2 focus:ring-primary outline-none transition-all"

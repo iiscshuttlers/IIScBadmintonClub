@@ -7,6 +7,7 @@ import {
   reversePlayerIdentityMerge,
   type ReversiblePlayerMerge,
 } from "@/services/identityService";
+import { formatDateTime } from "@/lib/dates";
 
 export function MergeReversalPanel({ onReversed }: { onReversed?: () => void }) {
   const qc = useQueryClient();
@@ -54,7 +55,7 @@ export function MergeReversalPanel({ onReversed }: { onReversed?: () => void }) 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-bold">{merge.guest_name ?? "Guest"} → {merge.target_name ?? "Member"}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(merge.merged_at).toLocaleString("en-IN")}</p>
+                  <p className="text-xs text-muted-foreground">{formatDateTime(merge.merged_at)}</p>
                 </div>
                 <button type="button" onClick={() => { setSelected(merge); setReason(""); }} className="min-h-[44px] rounded-xl border border-warning px-4 font-bold text-warning">
                   Review reversal

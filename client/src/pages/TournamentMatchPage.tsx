@@ -27,6 +27,7 @@ import { useMatchPointLog } from "@/hooks/queries/useMatchPointLog";
 import { MatchWhosHere } from "@/components/checkin/MatchWhosHere";
 import { decodePoints, nextServer } from "@/lib/pointLog";
 import { MatchStickyHeader } from "@/components/match/MatchStickyHeader";
+import { formatTime } from "@/lib/dates";
 
 interface RouteMatchData {
   match: MatchRow & {
@@ -113,7 +114,7 @@ export default function TournamentMatchPage() {
   const summary = scoreSummary(view);
   // Whoever won the last rally serves next; only meaningful while live.
   const serving = view.state === "live" ? nextServer(rallies) : null;
-  const lastUpdated = mQuery.dataUpdatedAt ? new Date(mQuery.dataUpdatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : null;
+  const lastUpdated = mQuery.dataUpdatedAt ? formatTime(mQuery.dataUpdatedAt) : null;
 
   // Stats (route key "points"): the full point-by-point view when a stored
   // log exists, otherwise stats from the game scores. No scores at all (not

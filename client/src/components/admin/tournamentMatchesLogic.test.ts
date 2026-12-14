@@ -13,7 +13,8 @@ import {
   validateEditScore,
 } from "./tournamentMatchesLogic";
 
-const local = (s: string) => new Date(s).toISOString(); // "YYYY-MM-DDTHH:mm" read as local time
+/** "YYYY-MM-DDTHH:mm" read as IST wall time (UTC+5:30), whatever the test machine's zone. */
+const local = (s: string) => new Date(`${s}:00+05:30`).toISOString();
 const bo = (bestOfSets: number) => ({ bestOfSets, pointsToWin: 21, cap: 30 });
 
 describe("autoWinnerFromSets", () => {
@@ -261,18 +262,12 @@ describe("schedule template and CSV upload", () => {
     ]);
   });
 
-  it("writes local date and time, so a download → upload round trip keeps every slot", () => {
+  it("writes IST date and time, so a download → upload round trip keeps every slot", () => {
     const scheduled = "2026-06-30T04:30:00+00:00";
     const matches = [m({ match_code: "MS_R1_01", court_number: "C3", scheduled_at: scheduled })];
     const [row] = scheduleTemplateRows(matches, "MS");
     const d = new Date(scheduled);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    expect(row).toEqual([
-      "MS_R1_01",
-      "C3",
-      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-      `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-    ]);
+    expect(row).toEqual(["MS_R1_01", "C3", "2026-06-30", "10:00"]);
 
     const text = csvRowsToBulkLines([["MatchCode", "Court", "Date (YYYY-MM-DD)", "Time (HH:MM)"], row]).join("\n");
     const [parsed] = parseBulkSchedule(text, matches, "MS");
@@ -303,7 +298,7 @@ describe("parseBulkSchedule", () => {
     { match_code: "WS_SF_01", category: "WS" },
   ];
 
-  it("reads all three documented line formats as local times", () => {
+  it("reads all three documented line formats as IST times", () => {
     const rows = parseBulkSchedule(
       [
         "MS_QF_01: Court 3, 2026-06-30 10:00",
@@ -324,6 +319,25 @@ describe("parseBulkSchedule", () => {
     const rows = parseBulkSchedule(["MS_QF_01 court=3", "MS_QF_02: Court 7", "MS_SF_01 court=c02", "WS_SF_01 court=Centre"].join("\n"), matches, "MS");
     expect(rows.map((r) => r.court)).toEqual(["C3", "C7", "C2", "Centre"]);
     expect(parseBulkSchedule("MS_QF_01 court=TBD", matches, "MS")[0].court).toBe("");
+  });
+
+  it("reads IST whatever the device's time zone", () => {
+    const original = process.env.TZ;
+    try {
+      for (const zone of ["America/Los_Angeles", "UTC", "Pacific/Kiritimati"]) {
+        process.env.TZ = zone;
+        const [row] = parseBulkSchedule("MS_QF_01 court=3 date=2026-06-30 time=10:00", matches, "MS");
+        expect(row.at, zone).toBe("2026-06-30T04:30:00.000Z");
+        const [tpl] = scheduleTemplateRows(
+          [{ match_code: "MS_QF_01", category: "MS", round: 1, match_number: 1, team1_label: "A", team2_label: "B", court_number: "C3", scheduled_at: row.at } as Parameters<typeof scheduleTemplateRows>[0][number]],
+          "MS",
+        );
+        expect(tpl.slice(2), zone).toEqual(["2026-06-30", "10:00"]);
+      }
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
   });
 
   it("accepts day-first dates and bare hours in key=value lines", () => {

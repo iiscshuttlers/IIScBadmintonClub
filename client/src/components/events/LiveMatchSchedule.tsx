@@ -7,7 +7,7 @@ import { MatchPredictionCard } from "@/components/feed/MatchPredictions";
 import { getCourtColor, cn } from "@/lib/utils";
 import { Link } from "wouter";
 import { fetchTournamentSeedRows } from "@/services/tournamentService";
-import { buildSeedIndex, courtLabel, matchState, toMatchView, type MatchRow, type SeedIndex } from "@/lib/matchView";
+import { buildSeedIndex, courtKey, courtLabel, matchState, toMatchView, type MatchRow, type SeedIndex } from "@/lib/matchView";
 import { MatchSideRow, MatchStatusBadge, scoreSummary } from "@/components/match/MatchPrimitives";
 import { matchPath } from "@/lib/tournamentRoutes";
 import { feedService } from "@/services/feedService";
@@ -19,6 +19,7 @@ import {
   getUserTournamentRoles,
 } from "@/services/tournamentService";
 import { isTournamentFinished, type ContactsMode } from "@/lib/tournamentContacts";
+import { formatDate, formatTime, istDayKey, todayIST } from "@/lib/dates";
 
 interface ScheduledMatch {
   id: string;
@@ -58,11 +59,32 @@ const CAT_BOX_COLORS: Record<string, string> = {
   "Team": "border-team/30 bg-team/10",
 };
 
+/** Group key for matches with no court assigned yet (by-court view). */
+const NO_COURT = "__no_court__";
+
+/**
+ * Events keep their first-seen order. Courts run 1, 2, 3… (numbers before
+ * names), with unassigned matches last.
+ */
+export function orderGroups<T>(entries: [string, T][], groupBy: "event" | "court"): [string, T][] {
+  if (groupBy !== "court") return entries;
+  const rank = (k: string) => (k === NO_COURT ? 2 : /^\d+$/.test(k) ? 0 : 1);
+  return [...entries].sort(([a], [b]) => {
+    const ra = rank(a);
+    const rb = rank(b);
+    if (ra !== rb) return ra - rb;
+    return ra === 0 ? Number(a) - Number(b) : a.localeCompare(b);
+  });
+}
+
 export function LiveMatchSchedule({ tournamentId, playerName }: { tournamentId: string | null, playerName: string | null }) {
   const [schedMatches, setSchedMatches] = useState<ScheduledMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState("ALL");
   const [activeDate, setActiveDate] = useState("ALL");
+  // Order of play by event (default) or by court, and a "Live now" filter.
+  const [groupBy, setGroupBy] = useState<"event" | "court">("event");
+  const [liveOnly, setLiveOnly] = useState(false);
 
   const { profile, isAdmin } = useAuth();
   const [picks, setPicks] = useState<Record<string, 1 | 2>>({});
@@ -211,14 +233,26 @@ export function LiveMatchSchedule({ tournamentId, playerName }: { tournamentId: 
   const categories = ["ALL", ...new Set(schedMatches.map((m) => m.category))];
   
   const formatDateForPill = (dateStr: string | null) => 
-    dateStr ? new Date(dateStr).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) : "Unscheduled";
+    dateStr ? formatDate(dateStr, { weekday: "short", year: "never" }) || "Unscheduled" : "Unscheduled";
     
-  const dates = ["ALL", ...new Set(schedMatches.map((m) => formatDateForPill(m.scheduled_at)))];
+  // Day tabs run in date order (first day first), "Unscheduled" last.
+  const dayStart = new Map<string, number>();
+  for (const m of schedMatches) {
+    const label = formatDateForPill(m.scheduled_at);
+    const t = m.scheduled_at ? new Date(m.scheduled_at).getTime() : Number.POSITIVE_INFINITY;
+    if (!dayStart.has(label) || t < dayStart.get(label)!) dayStart.set(label, t);
+  }
+  const dates = ["ALL", ...[...dayStart.keys()].sort((a, b) => dayStart.get(a)! - dayStart.get(b)!)];
+
+  const liveCount = schedMatches.filter((m) => matchState(m) === "live").length;
+  // The toggle only shows while something is live; a stale "on" must not empty the list.
+  const showLiveOnly = liveOnly && liveCount > 0;
 
   const filtered = schedMatches.filter((m) => {
     const catMatch = activeCategory === "ALL" || m.category === activeCategory;
     const dateMatch = activeDate === "ALL" || formatDateForPill(m.scheduled_at) === activeDate;
-    return catMatch && dateMatch;
+    const liveMatch = !showLiveOnly || matchState(m) === "live";
+    return catMatch && dateMatch && liveMatch;
   });
 
   if (!schedMatches.length) return (
@@ -230,30 +264,27 @@ export function LiveMatchSchedule({ tournamentId, playerName }: { tournamentId: 
   );
 
   const renderMatchList = (matches: ScheduledMatch[]) => {
-    // Group by local calendar day (sortable key), label each day in words.
-    const dayKey = (iso: string) => {
-      const d = new Date(iso);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    };
+    // Group by IST calendar day (sortable key), label each day in words.
+    const dayKey = (iso: string) => istDayKey(iso) ?? "Unscheduled";
     const grouped: Record<string, Record<string, ScheduledMatch[]>> = {};
     const labels: Record<string, string> = {};
     for (const m of matches) {
       const key = m.scheduled_at ? dayKey(m.scheduled_at) : "Unscheduled";
       if (!labels[key]) {
         labels[key] = m.scheduled_at
-          ? new Date(m.scheduled_at).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })
+          ? formatDate(m.scheduled_at, { weekday: "long", month: "long", year: "never" })
           : "Unscheduled";
       }
       if (!grouped[key]) grouped[key] = {};
-      const catKey = m.category || "Other";
-      if (!grouped[key][catKey]) grouped[key][catKey] = [];
-      grouped[key][catKey].push(m);
+      const groupKey = groupBy === "court" ? (courtKey(m.court_number) ?? NO_COURT) : (m.category || "Other");
+      if (!grouped[key][groupKey]) grouped[key][groupKey] = [];
+      grouped[key][groupKey].push(m);
     }
 
     // Days run in order. With no date picked, open today (or the next day with
     // matches, or the last day once play is over); a picked date is open.
     const days = Object.keys(grouped).sort((a, b) => (a === "Unscheduled" ? 1 : b === "Unscheduled" ? -1 : a.localeCompare(b)));
-    const today = dayKey(new Date().toISOString());
+    const today = todayIST();
     const datedDays = days.filter((d) => d !== "Unscheduled");
     const focusDay = activeDate !== "ALL"
       ? null
@@ -332,10 +363,11 @@ export function LiveMatchSchedule({ tournamentId, playerName }: { tournamentId: 
                   <h2 className="text-xl text-muted-foreground">Match Schedule - {date}</h2>
                 </div>
 
-                {Object.entries(categoriesGroup).map(([cat, rawDayMatches]) => {
-                  const catCls = CAT_COLORS[cat] ?? "bg-muted text-muted-foreground border-border";
-                  const boxCls = CAT_BOX_COLORS[cat] ?? "border-border-strong bg-card";
-                  
+                {orderGroups(Object.entries(categoriesGroup), groupBy).map(([cat, rawDayMatches]) => {
+                  const groupCls = groupBy === "court"
+                    ? "bg-muted text-soft border-border-strong"
+                    : CAT_COLORS[cat] ?? "bg-muted text-muted-foreground border-border";
+
                   // Live first, then upcoming, then finished (shared status rules).
                   const priority = (m: ScheduledMatch) => {
                     const st = matchState(m);
@@ -356,10 +388,12 @@ export function LiveMatchSchedule({ tournamentId, playerName }: { tournamentId: 
 
                   return (
                     <div key={cat} className="space-y-3">
-                      <h5 className={`text-xs font-black uppercase tracking-widest px-3 py-1 rounded-lg border w-max ${catCls}`}>
-                        {cat} Matches
+                      <h5 className={`text-xs font-black uppercase tracking-widest px-3 py-1 rounded-lg border w-max ${groupCls}`}>
+                        {groupBy === "court" ? (cat === NO_COURT ? "No court yet" : courtLabel(cat)) : `${cat} Matches`}
                       </h5>
                       {dayMatches.map((m, idx) => {
+                        const catCls = CAT_COLORS[m.category] ?? "bg-muted text-muted-foreground border-border";
+                        const boxCls = CAT_BOX_COLORS[m.category] ?? "border-border-strong bg-card";
                         const view = toMatchView(m as unknown as MatchRow, seeds);
                         const isCompleted = view.state === "completed" || view.state === "walkover" || view.state === "cancelled";
                         const isLive = view.state === "live";
@@ -396,7 +430,7 @@ export function LiveMatchSchedule({ tournamentId, playerName }: { tournamentId: 
                               <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                                 <Clock className="w-3 h-3" aria-hidden />
                                 <span className="sr-only">Scheduled</span>
-                                {new Date(view.scheduledAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                                {formatTime(view.scheduledAt)}
                               </span>
                             )}
                             <MatchStatusBadge view={view} />
@@ -522,38 +556,75 @@ export function LiveMatchSchedule({ tournamentId, playerName }: { tournamentId: 
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4 mb-4">
-        {/* Date filter dropdown */}
-        <div className="relative inline-block">
-          <Calendar className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10" />
-          <select
-            value={activeDate}
-            onChange={(e) => setActiveDate(e.target.value)}
-            className="pl-9 pr-10 py-1.5 rounded-xl text-sm font-black transition-all bg-muted/80 text-soft border border-border-strong hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/50 appearance-none cursor-pointer"
-          >
+      <div className="space-y-3 mb-4">
+        {/* Day tabs: only when play runs over more than one day */}
+        {dates.length > 2 && (
+          <div role="group" aria-label="Day" className="flex gap-2 overflow-x-auto pb-1">
             {dates.map((date) => (
-              <option key={date} value={date}>
-                {date === "ALL" ? "All Dates" : date}
-              </option>
+              <button
+                key={date}
+                type="button"
+                aria-pressed={activeDate === date}
+                onClick={() => setActiveDate(date)}
+                className={cn(
+                  "shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-black transition-all border",
+                  activeDate === date
+                    ? "bg-primary text-primary-foreground border-primary shadow"
+                    : "border-border-strong text-muted-foreground hover:border-primary",
+                )}
+              >
+                {date === "ALL" && <Calendar className="w-3.5 h-3.5" aria-hidden />}
+                {date === "ALL" ? "All days" : date}
+              </button>
             ))}
-          </select>
-          <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none z-10" />
-        </div>
-        
-        <div className="h-6 w-px bg-muted hidden sm:block" />
+          </div>
+        )}
 
-        {/* Category filter pills */}
-        <div className="flex flex-wrap gap-2">
-        {categories.map((cat) => (
-          <button key={cat} onClick={() => setActiveCategory(cat)}
-            className={`px-4 py-1.5 rounded-xl text-sm font-black transition-all border ${
-              activeCategory === cat
-                ? "bg-primary text-primary-foreground border-primary shadow"
-                : "border-border-strong text-muted-foreground hover:border-primary"
-            }`}>
-            {cat}
-          </button>
-        ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Category filter pills */}
+          {categories.map((cat) => (
+            <button key={cat} type="button" aria-pressed={activeCategory === cat} onClick={() => setActiveCategory(cat)}
+              className={`px-4 py-1.5 rounded-xl text-sm font-black transition-all border ${
+                activeCategory === cat
+                  ? "bg-primary text-primary-foreground border-primary shadow"
+                  : "border-border-strong text-muted-foreground hover:border-primary"
+              }`}>
+              {cat}
+            </button>
+          ))}
+
+          <div className="ml-auto flex items-center gap-2">
+            {liveCount > 0 && (
+              <button
+                type="button"
+                aria-pressed={showLiveOnly}
+                onClick={() => setLiveOnly((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-black transition-all border",
+                  showLiveOnly ? "bg-live text-live-foreground border-live" : "border-live/50 text-live hover:bg-live/10",
+                )}
+              >
+                <span className={cn("w-2 h-2 rounded-full", showLiveOnly ? "bg-live-foreground" : "bg-live animate-pulse")} aria-hidden />
+                Live now ({liveCount})
+              </button>
+            )}
+            <div role="group" aria-label="Group matches by" className="inline-flex rounded-xl border border-border-strong p-0.5">
+              {(["event", "court"] as const).map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  aria-pressed={groupBy === g}
+                  onClick={() => setGroupBy(g)}
+                  className={cn(
+                    "px-3 py-1 rounded-lg text-xs font-black transition-colors",
+                    groupBy === g ? "bg-muted-strong text-foreground" : "text-muted-foreground hover:text-soft",
+                  )}
+                >
+                  {g === "event" ? "By event" : "By court"}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 

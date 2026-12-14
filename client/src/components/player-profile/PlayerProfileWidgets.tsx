@@ -6,6 +6,7 @@ import CalendarHeatmap from "react-calendar-heatmap";
 import "react-calendar-heatmap/dist/styles.css";
 import { lazy, Suspense } from "react";
 import { cssVar } from "@/lib/themeColors";
+import { daysInMonth, formatDate, formatTime, istDayKey, istParts, todayIST, toTimestamp } from "@/lib/dates";
 
 const ResponsiveContainer = lazy(() => import("recharts").then(m => ({ default: m.ResponsiveContainer })));
 const LineChart = lazy(() => import("recharts").then(m => ({ default: m.LineChart })));
@@ -246,8 +247,8 @@ export const Badges = ({
 
     // Night Owl: Played a match between 00:00 and 05:00
     const nightOwl = matches.some((m) => {
-      const h = new Date(m.created_at).getHours();
-      return h >= 0 && h < 5;
+      const h = istParts(m.created_at)?.hour;
+      return h != null && h >= 0 && h < 5;
     });
     if (nightOwl)
       earned.push({
@@ -260,8 +261,8 @@ export const Badges = ({
 
     // Early Bird: Played a match between 05:00 and 08:00
     const earlyBird = matches.some((m) => {
-      const h = new Date(m.created_at).getHours();
-      return h >= 5 && h < 8;
+      const h = istParts(m.created_at)?.hour;
+      return h != null && h >= 5 && h < 8;
     });
     if (earlyBird)
       earned.push({
@@ -272,11 +273,11 @@ export const Badges = ({
         color: "from-info to-info",
       });
 
-    // Ironman: 5 consecutive days of logged matches
+    // Ironman: 5 consecutive days of logged matches (IST calendar days)
     const dates = [
-      ...new Set(matches.map((m) => new Date(m.created_at).toDateString())),
+      ...new Set(matches.map((m) => istDayKey(m.created_at)).filter((d): d is string => !!d)),
     ]
-      .map((d) => new Date(d).getTime())
+      .map((d) => toTimestamp(d))
       .sort((a, b) => b - a);
 
     let maxConsecutive = 1;
@@ -352,23 +353,46 @@ export const Badges = ({
   );
 };
 
+/**
+ * react-calendar-heatmap lays its grid out in device-local days, so each IST
+ * day is handed over as that calendar date at local midnight: the cells then
+ * show IST days whatever the device's zone.
+ */
+const heatmapCell = (istDay: string) => {
+  const [y, m, d] = istDay.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+/** The IST day `months` calendar months before today, clamped to the month's length. */
+const istMonthsAgo = (months: number) => {
+  const p = istParts(new Date())!;
+  const total = p.year * 12 + (p.month - 1) - months;
+  const year = Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  const day = Math.min(p.day, daysInMonth(year, month));
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+};
+
+type HeatmapDay = { key: string; date: Date; count: number; dayMatches: any[] };
+
 export const ActivityHeatmap = ({ matches }: { matches: any[] }) => {
-  const [heatmapData, setHeatmapData] = useState<
-    { date: string; count: number; dayMatches: any[] }[]
-  >([]);
-  const [selectedDateData, setSelectedDateData] = useState<{ date: string; count: number; dayMatches: any[] } | null>(null);
+  const [heatmapData, setHeatmapData] = useState<HeatmapDay[]>([]);
+  const [selectedDateData, setSelectedDateData] = useState<HeatmapDay | null>(null);
 
   useEffect(() => {
+    // Bucket by the IST calendar day each match was played on.
     const counts: Record<string, any[]> = {};
     matches.forEach((m) => {
-      const dateStr = new Date(m.created_at).toISOString().split("T")[0];
-      if (!counts[dateStr]) counts[dateStr] = [];
-      counts[dateStr].push(m);
+      const day = istDayKey(m.created_at);
+      if (!day) return;
+      if (!counts[day]) counts[day] = [];
+      counts[day].push(m);
     });
-    const data = Object.keys(counts).map((date) => ({
-      date,
-      count: counts[date].length,
-      dayMatches: counts[date].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+    const data = Object.keys(counts).map((key) => ({
+      key,
+      date: heatmapCell(key),
+      count: counts[key].length,
+      dayMatches: counts[key].sort((a, b) => (toTimestamp(b.created_at) || 0) - (toTimestamp(a.created_at) || 0)),
     }));
     setHeatmapData(data);
   }, [matches]);
@@ -382,9 +406,8 @@ export const ActivityHeatmap = ({ matches }: { matches: any[] }) => {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  const endDate = new Date();
-  const startDate = new Date();
-  startDate.setMonth(startDate.getMonth() - (isMobile ? 2 : 11));
+  const endDate = heatmapCell(todayIST());
+  const startDate = heatmapCell(istMonthsAgo(isMobile ? 2 : 11));
 
   return (
     <div className="bg-muted/80 rounded-3xl p-5 sm:p-6 shadow-xl shadow-media/40 dark:shadow-none border border-border-strong/50 mt-6 md:mt-8 overflow-hidden">
@@ -418,7 +441,7 @@ export const ActivityHeatmap = ({ matches }: { matches: any[] }) => {
               } else {
                 classes = `color-scale-${value.count}`;
               }
-              if (value && selectedDateData && value.date === selectedDateData.date) {
+              if (value && selectedDateData && value.key === selectedDateData.key) {
                 classes += " ring-2 ring-primary ring-offset-1 ring-offset-muted";
               }
               return classes;
@@ -426,7 +449,7 @@ export const ActivityHeatmap = ({ matches }: { matches: any[] }) => {
             showWeekdayLabels={true}
             titleForValue={(value) => {
               if (!value) return "No matches";
-              return `${value.count} match${value.count !== 1 ? "es" : ""} on ${value.date}`;
+              return `${value.count} match${value.count !== 1 ? "es" : ""} on ${formatDate(value.key)}`;
             }}
           />
         </div>
@@ -439,7 +462,7 @@ export const ActivityHeatmap = ({ matches }: { matches: any[] }) => {
           className="mt-4 pt-4 border-t border-border-strong"
         >
           <div className="text-sm font-bold text-soft mb-3 flex items-center justify-between">
-            <span>Matches on {new Date(selectedDateData.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+            <span>Matches on {formatDate(selectedDateData.key, { weekday: "short", year: "auto" })}</span>
             <span className="text-primary bg-primary/10 px-2 py-0.5 rounded text-xs">{selectedDateData.count} Total</span>
           </div>
           <div className="space-y-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
@@ -457,7 +480,7 @@ export const ActivityHeatmap = ({ matches }: { matches: any[] }) => {
                       {format}
                     </span>
                     <span className="text-[10px] font-black text-muted-foreground">
-                      {new Date(match.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatTime(match.created_at)}
                     </span>
                   </div>
                   
@@ -639,7 +662,7 @@ export const DoublesSynergyWidget = ({
                   <div className="text-sm font-black text-team">
                     {Math.round(partner.winPct * 100)}%
                   </div>
-                  <div className="text-[9px] font-bold text-team/60 uppercase">
+                  <div className="text-[10px] font-bold text-team/60 uppercase">
                     {partner.wins}W - {partner.total - partner.wins}L
                   </div>
                 </div>

@@ -3,6 +3,7 @@ import type { HomeBanner, HomeBannerColor, HomeBannerType } from "@/lib/homeBann
 import { cardCls, inputCls, labelCls } from "../editors/shared";
 import { itemStatus } from "./contentModel";
 import { StatusChip } from "./ContentSection";
+import { toDateInputValue } from "@/lib/dates";
 
 const COLORS: HomeBannerColor[] = ["blue", "green", "amber", "red", "purple"];
 const COLOR_SWATCH: Record<HomeBannerColor, string> = {
@@ -205,7 +206,7 @@ export function HomeBannerEditor({
                 <input
                   id={`hb-from-${banner.id}`}
                   type="date"
-                  value={banner.starts_on || ""}
+                  value={toDateInputValue(banner.starts_on)}
                   onChange={(e) => update(i, { starts_on: e.target.value })}
                   className={inputCls}
                 />
@@ -215,8 +216,8 @@ export function HomeBannerEditor({
                 <input
                   id={`hb-until-${banner.id}`}
                   type="date"
-                  value={banner.ends_on || ""}
-                  min={banner.starts_on || undefined}
+                  value={toDateInputValue(banner.ends_on)}
+                  min={toDateInputValue(banner.starts_on) || undefined}
                   onChange={(e) => update(i, { ends_on: e.target.value })}
                   className={inputCls}
                 />

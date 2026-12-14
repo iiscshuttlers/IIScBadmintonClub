@@ -1,48 +1,25 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SignJWT, importPKCS8 } from "https://esm.sh/jose@5.2.2";
 import { getNotificationTargets } from "../_shared/notifications.ts";
-import { isDeadToken, isFatalSendError } from "../_shared/fcm.ts";
+import { buildPushMessage, fcmConfigured, sendToTokens } from "../_shared/fcm.ts";
+import { ANDROID_CHANNELS, MATCH_REMINDER_PREF } from "../_shared/channels.ts";
+import { authorizeScheduled, cronUnauthorized } from "../_shared/cronAuth.ts";
 import { computeDeadlineAlerts, deadlineText, type DeadlineTie } from "../_shared/lineupDeadline.ts";
 
 /**
  * Team events: remind captains (and vice-captains) who haven't submitted a tie
  * lineup, ~60 and ~15 minutes before it closes. Runs every 5 min via pg_cron
  * (migration 20261015120000_lineup_deadline_reminders.sql). Dedupe table:
- * lineup_deadline_alerts (tie_id, side, threshold).
+ * lineup_deadline_alerts (tie_id, side, threshold). Scheduled callers only
+ * (_shared/cronAuth.ts).
  */
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const FIREBASE_SERVICE_ACCOUNT = Deno.env.get("FIREBASE_SERVICE_ACCOUNT") ?? "";
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 
-async function fcmToken(sa: { client_email: string; private_key: string }): Promise<string> {
-  try {
-    const key = await importPKCS8(sa.private_key, "RS256");
-    const jwt = await new SignJWT({
-      iss: sa.client_email,
-      sub: sa.client_email,
-      aud: "https://oauth2.googleapis.com/token",
-      scope: "https://www.googleapis.com/auth/firebase.messaging",
-    })
-      .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-      .setIssuedAt()
-      .setExpirationTime("1h")
-      .sign(key);
-    const res = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
-    });
-    const data = await res.json();
-    return res.ok ? data.access_token : "";
-  } catch {
-    return "";
-  }
-}
-
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  if (!(await authorizeScheduled(req, { name: "lineup-deadline-reminders" }))) return cronUnauthorized();
   try {
     const now = Date.now();
     // Ties that could have a deadline in the next hour (deadline or start within ~2h).
@@ -84,14 +61,7 @@ Deno.serve(async () => {
     ]);
     const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
 
-    let sa: any = null;
-    try {
-      sa = FIREBASE_SERVICE_ACCOUNT ? JSON.parse(FIREBASE_SERVICE_ACCOUNT) : null;
-    } catch {
-      sa = null;
-    }
-    const access = sa ? await fcmToken(sa) : "";
-    let pushOk = !!access;
+    let pushOk = fcmConfigured();
     let sentCount = 0;
 
     for (const a of alerts) {
@@ -113,34 +83,23 @@ Deno.serve(async () => {
         new Set([team.captain_id, ...(vices ?? []).filter((v) => v.team_id === team.id).map((v) => v.player_id)].filter(Boolean)),
       ) as string[];
 
-      await admin.from("notifications").insert(
+      const { error: inAppErr } = await admin.from("notifications").insert(
         recipients.map((user_id) => ({ user_id, title, message: body, type: "lineup_deadline", link })),
       );
-      sentCount += recipients.length;
+      if (inAppErr) console.error("lineup_deadline in-app insert failed", inAppErr);
+      else sentCount += recipients.length;
       if (!pushOk) continue;
 
-      const { pushTokens } = await getNotificationTargets(admin, recipients, "pref_notify_smash");
-      for (const { token } of pushTokens) {
-        const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: {
-              token,
-              notification: { title, body },
-              data: { type: "lineup_deadline", link },
-              android: { priority: "high", notification: { channel_id: "notify_point" } },
-              webpush: { headers: { Urgency: "high" } },
-            },
-          }),
-        });
-        if (res.ok) continue;
-        const text = await res.text();
-        if (isFatalSendError(res.status)) {
-          pushOk = false;
-          break;
-        }
-        if (isDeadToken(res.status, text)) await admin.from("user_push_tokens").delete().eq("token", token);
+      try {
+        const { pushTokens } = await getNotificationTargets(admin, recipients, MATCH_REMINDER_PREF);
+        const summary = await sendToTokens(
+          pushTokens.map((t) => t.token),
+          (token) => buildPushMessage({ token, title, body, channel: ANDROID_CHANNELS.matchAlerts, data: { type: "lineup_deadline", link } }),
+          { store: admin },
+        );
+        if (summary.fatal) pushOk = false;
+      } catch (e) {
+        console.error("lineup_deadline push targets failed", e);
       }
     }
     return json({ success: true, sent: sentCount });

@@ -12,6 +12,7 @@ import type { Poll, PollOption } from "../../feed/PollsSection";
 import { normaliseConvenerData, CONVENER_ROLES, type ConvenerData } from "@/lib/conveners";
 import type { ClubStats } from "@/lib/clubStats";
 import { bannerListFrom, buildHomeBanners, isoDay, withinDates, type HomeBanner } from "@/lib/homeBanners";
+import { formatDate, formatDateTime, toTimestamp } from "@/lib/dates";
 
 export const CONTENT_KEYS = [
   "announcements",
@@ -280,7 +281,7 @@ export function summarizeChange<K extends ContentKey>(key: K, original: ContentD
       return diffList(
         original as EventItem[],
         draft as EventItem[],
-        (e) => (e.title && e.date ? `${e.title} (${e.date})` : `${titled(e.title, "Untitled event")}: needs a title and date (dropped on save)`),
+        (e) => (e.title && e.date ? `${e.title} (${formatDate(e.date) || e.date})` : `${titled(e.title, "Untitled event")}: needs a title and date (dropped on save)`),
         undefined,
         (e) => str(e.title),
       );
@@ -288,7 +289,7 @@ export function summarizeChange<K extends ContentKey>(key: K, original: ContentD
       return diffList(
         original as Holiday[],
         draft as Holiday[],
-        (h) => `${titled(h.name, "Unnamed holiday")}${h.date ? ` (${h.date})` : ""}`,
+        (h) => `${titled(h.name, "Unnamed holiday")}${h.date ? ` (${formatDate(h.date) || h.date})` : ""}`,
         undefined,
         (h) => str(h.name),
       );
@@ -360,7 +361,7 @@ export function contentAttention(docs: ContentDocs, today: string, now: number =
       items.push({
         id: `poll-ended-${p.id}`,
         tone: "warn",
-        text: `Poll “${name}” closed on ${isoDay(p.end_date)} but is still marked Active.`,
+        text: `Poll “${name}” closed on ${formatDateTime(p.end_date, { year: "auto", now })} but is still marked Active.`,
         tab: "posts",
         section: "polls",
         fix: {
@@ -429,7 +430,7 @@ export function contentAttention(docs: ContentDocs, today: string, now: number =
       items.push({
         id: `hb-ended-${b.id}`,
         tone: "info",
-        text: `Banner “${titled(b.title, "Untitled")}” ended on ${end}; Home already hides it.`,
+        text: `Banner “${titled(b.title, "Untitled")}” ended on ${formatDate(end, { year: "auto", now })}; Home already hides it.`,
         tab: "home",
         section: "home_banners",
         fix: {
@@ -463,7 +464,7 @@ export function contentAttention(docs: ContentDocs, today: string, now: number =
       items.push({
         id: `fl-ended-${f.id}`,
         tone: "info",
-        text: `Ticker flyer “${titled((f.items ?? []).map((x) => x.text).join(" • "), "Empty")}” ended on ${end}.`,
+        text: `Ticker flyer “${titled((f.items ?? []).map((x) => x.text).join(" • "), "Empty")}” ended on ${formatDate(end, { year: "auto", now })}.`,
         tab: "home",
         section: "flyers",
         fix: {
@@ -516,11 +517,14 @@ export function itemStatus(on: boolean, start: unknown, end: unknown, today: str
   return withinDates(today, undefined, end) ? "live" : "ended";
 }
 
-/** Same visibility rules as the Predict tab (PollsSection), to the minute. */
+/**
+ * Same visibility rules as the Predict tab (PollsSection), to the minute.
+ * Poll times are stored as datetime-local values ("YYYY-MM-DDTHH:mm") and mean IST.
+ */
 export function pollStatus(p: Poll, now: number = Date.now()): ItemStatus | "archived" {
   if (p.is_archived) return "archived";
   if (!p.is_active) return "off";
-  if (p.start_date && now < new Date(p.start_date).getTime()) return "scheduled";
-  if (p.end_date && now > new Date(p.end_date).getTime()) return "ended";
+  if (p.start_date && now < toTimestamp(p.start_date)) return "scheduled";
+  if (p.end_date && now > toTimestamp(p.end_date)) return "ended";
   return "live";
 }

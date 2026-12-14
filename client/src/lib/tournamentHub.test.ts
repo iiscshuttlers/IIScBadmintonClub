@@ -5,7 +5,6 @@ import {
   displayStatus,
   duplicateNames,
   filterTournaments,
-  formatDateRange,
   formatScoreLine,
   groupByStatus,
   hasActiveFilters,
@@ -13,6 +12,7 @@ import {
   pickFeaturedTournament,
   startsInLabel,
 } from "./tournamentHub";
+import { formatDateRange } from "./dates";
 
 const t = (id: string, status: string, startDate?: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -124,7 +124,7 @@ describe("parseScoreSets and formatScoreLine", () => {
 });
 
 describe("startsInLabel", () => {
-  const now = new Date(2026, 10, 23, 15, 0);
+  const now = new Date("2026-11-23T09:30:00Z"); // 3:00 pm IST
   it("counts whole days to the start of an upcoming tournament", () => {
     expect(startsInLabel({ status: "upcoming", startDate: "2026-11-23" }, now)).toBe("Starts today");
     expect(startsInLabel({ status: "upcoming", startDate: "2026-11-24" }, now)).toBe("Starts tomorrow");
@@ -133,6 +133,10 @@ describe("startsInLabel", () => {
   it("says nothing for other statuses or undated tournaments", () => {
     expect(startsInLabel({ status: "active", startDate: "2026-11-23" }, now)).toBeNull();
     expect(startsInLabel({ status: "upcoming" }, now)).toBeNull();
+  });
+  it("counts IST days: 00:30 IST is already the next day", () => {
+    const justAfterMidnight = new Date("2026-11-22T19:00:00Z"); // 00:30 IST on the 23rd
+    expect(startsInLabel({ status: "upcoming", startDate: "2026-11-23" }, justAfterMidnight)).toBe("Starts today");
   });
 });
 

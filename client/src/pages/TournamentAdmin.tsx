@@ -15,7 +15,7 @@ export default function TournamentAdmin() {
   const [, navigate] = useLocation();
 
   usePageMeta({
-    title: "Tournament Manager — IISc Shuttlers",
+    title: "Tournament Manager — IISc Badminton Club",
     description: "Manage tournaments, brackets, participants and results.",
   });
 
@@ -31,7 +31,8 @@ export default function TournamentAdmin() {
     );
   }
 
-  // Organisers and hosts manage their own tournaments here; admins manage all.
+  // Organisers and hosts manage their own tournaments here; admins manage all
+  // (admins also have the same manager embedded in /admin → Tournaments).
   const allowedIds = isAdmin || isMainAdmin ? null : managed.managedIds ?? [];
   if (allowedIds && allowedIds.length === 0) {
     return (
@@ -54,7 +55,7 @@ export default function TournamentAdmin() {
           <div className="max-w-5xl mx-auto px-4 py-2.5 sm:py-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <Button variant="ghost" size="icon" className="-ml-1 rounded-xl shrink-0" asChild>
-                <BackButton parent={allowedIds ? "/tournaments" : "/admin"} aria-label="Back">
+                <BackButton parent={allowedIds ? "/tournaments" : "/admin#tournament"} aria-label="Back">
                   <ArrowLeft className="w-5 h-5" />
                 </BackButton>
               </Button>
@@ -85,7 +86,11 @@ export default function TournamentAdmin() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => navigate("/admin")}
+                  // Admins manage tournaments inside the console too; keep the open tournament.
+                  onClick={() => {
+                    const id = new URLSearchParams(window.location.search).get("id");
+                    navigate(`/admin${id ? `?id=${encodeURIComponent(id)}` : ""}#tournament`);
+                  }}
                 >
                   Admin Panel
                 </Button>

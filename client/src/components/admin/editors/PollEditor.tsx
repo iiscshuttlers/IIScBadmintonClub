@@ -10,6 +10,7 @@ import { inputCls, labelCls, cardCls } from "./shared";
 import { AUGUST_2026_TOURNAMENT_ID, type Poll } from "../../feed/PollsSection";
 import { pollStatus } from "../content/contentModel";
 import { StatusChip } from "../content/ContentSection";
+import { toDateTimeInputValue } from "@/lib/dates";
 
 export interface TournamentOption {
   id: string;
@@ -258,22 +259,22 @@ export function PollEditor({
                 </select>
               </div>
               <div>
-                <label className={labelCls} htmlFor={`poll-s-${poll.id}`}>Opens</label>
+                <label className={labelCls} htmlFor={`poll-s-${poll.id}`}>Opens (IST)</label>
                 <input
                   id={`poll-s-${poll.id}`}
                   type="datetime-local"
-                  value={poll.start_date || ""}
+                  value={toDateTimeInputValue(poll.start_date)}
                   onChange={(e) => updatePoll(poll.id, { start_date: e.target.value })}
                   className={inputCls}
                 />
               </div>
               <div>
-                <label className={labelCls} htmlFor={`poll-e-${poll.id}`}>Closes</label>
+                <label className={labelCls} htmlFor={`poll-e-${poll.id}`}>Closes (IST)</label>
                 <input
                   id={`poll-e-${poll.id}`}
                   type="datetime-local"
-                  value={poll.end_date || ""}
-                  min={poll.start_date || undefined}
+                  value={toDateTimeInputValue(poll.end_date)}
+                  min={toDateTimeInputValue(poll.start_date) || undefined}
                   onChange={(e) => updatePoll(poll.id, { end_date: e.target.value })}
                   className={inputCls}
                 />

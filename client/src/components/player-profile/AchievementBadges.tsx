@@ -6,15 +6,16 @@ import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/analytics";
+import { daysBetween, toTimestamp } from "@/lib/dates";
 
 // player_achievements is new; generated types regenerate after the migration
 // is applied (npx supabase db push). Cast until then.
 const sbAch = supabase as any;
 
+/** Whole IST calendar days ago: "today", "yesterday", "5d ago", "3mo ago". */
 function timeAgo(iso: string): string {
-  const d = Date.now() - new Date(iso).getTime();
-  const days = Math.floor(d / 86_400_000);
-  if (days <= 0) return "today";
+  const days = daysBetween(iso, new Date());
+  if (Number.isNaN(days) || days <= 0) return "today";
   if (days === 1) return "yesterday";
   if (days < 30) return `${days}d ago`;
   const months = Math.floor(days / 30);
@@ -73,8 +74,8 @@ const BADGES: BadgeDef[] = [
       const confirmed = matches
         .filter((m) => m.status === "confirmed" && (m.date || m.created_at))
         .sort((a, b) => {
-          const timeA = new Date(a.date || a.created_at!).getTime();
-          const timeB = new Date(b.date || b.created_at!).getTime();
+          const timeA = toTimestamp(a.date || a.created_at) || 0;
+          const timeB = toTimestamp(b.date || b.created_at) || 0;
           return timeA - timeB; // Ascending (oldest to newest)
         });
       let streak = 0;
@@ -307,7 +308,7 @@ export function AchievementBadges({ matches: allMatches, playerId, elo, currentU
                   <Icon className="w-4 h-4 z-10 relative shrink-0" />
                   <div className="z-10 relative flex flex-col">
                     <span>{badge.label}</span>
-                    <span className="text-[9px] opacity-75 font-medium normal-case line-clamp-1">
+                    <span className="text-[10px] opacity-75 font-medium normal-case line-clamp-1">
                       {earnedDates?.get(badge.id) ? `Earned ${timeAgo(earnedDates.get(badge.id)!)}` : badge.description}
                     </span>
                   </div>
@@ -348,7 +349,7 @@ export function AchievementBadges({ matches: allMatches, playerId, elo, currentU
                         {progress.max > 1 ? `${progress.current} / ${progress.max}` : `${percent}%`}
                       </span>
                     </div>
-                    <p className="text-[9px] text-muted-foreground truncate mb-1.5" title={badge.description}>{badge.description}</p>
+                    <p className="text-[10px] text-muted-foreground truncate mb-1.5" title={badge.description}>{badge.description}</p>
                     <div className={`h-1.5 w-full bg-muted-strong rounded-full overflow-hidden ${textColors}`}>
                       <div 
                         className="h-full bg-current rounded-full transition-all duration-500" 

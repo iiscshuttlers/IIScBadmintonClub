@@ -176,7 +176,7 @@ export function TeamSquadView({ tie, rubbers = [], tournament }: TeamSquadViewPr
                           {p?.full_name || 'Player'}
                         </span>
                         {m.role === 'captain' && (
-                          <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-warning/20 text-warning border border-warning/30">
+                          <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-warning/20 text-warning border border-warning/30">
                             C
                           </span>
                         )}
@@ -213,7 +213,7 @@ export function TeamSquadView({ tie, rubbers = [], tournament }: TeamSquadViewPr
                             {p?.full_name || 'Player'}
                           </span>
                           {m.role === 'captain' && (
-                            <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-warning/20 text-warning border border-warning/30">
+                            <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-warning/20 text-warning border border-warning/30">
                               C
                             </span>
                           )}
@@ -262,7 +262,7 @@ export function TeamSquadView({ tie, rubbers = [], tournament }: TeamSquadViewPr
                           {p?.full_name || 'Player'}
                         </span>
                         {m.role === 'captain' && (
-                          <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-warning/20 text-warning border border-warning/30">
+                          <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-warning/20 text-warning border border-warning/30">
                             C
                           </span>
                         )}

@@ -226,6 +226,16 @@ export function computeDeductPoint(match: BwfMatchState, team: 1 | 2): Partial<B
   // left the wrong side (and in doubles the wrong partner) serving. Restore the
   // snapshot the point carried, when present.
   const lastEntry = match.pointLog[match.pointLog.length - 1];
+  // A minus on the side that did NOT win the last rally is a plain score
+  // correction: the log and serve belong to the other side's rally, so they
+  // stay. (It used to drop that rally from the log and restore its serve while
+  // taking the point off this side.) "Undo last rally" handles the usual case.
+  const lastRallyTeam = lastEntry && (lastEntry.team === 1 || lastEntry.team === 2) ? lastEntry.team : null;
+  if (lastRallyTeam !== null && lastRallyTeam !== team) {
+    if (team === 1 && t1.score > 0) return { t1: { ...t1, score: t1.score - 1 } };
+    if (team === 2 && t2.score > 0) return { t2: { ...t2, score: t2.score - 1 } };
+    return null;
+  }
   const restoreServe = lastEntry?.prev
     ? {
         serverTeam: lastEntry.prev.serverTeam,
@@ -356,4 +366,35 @@ export function computeEditSet(match: BwfMatchState, index: number, newT1Str: st
     t2: { ...match.t2, games: t2Games },
     ...(nextWinner !== match.winner ? { winner: nextWinner } : {})
   };
+}
+
+export type UndoPlan =
+  | { kind: "none" }
+  | { kind: "let" }
+  | { kind: "game" }
+  | { kind: "rally"; team: 1 | 2 };
+
+/**
+ * What "Undo last rally" should do. The rally goes back to whichever side won
+ * it, so the umpire can't take the point off the wrong side (the per-side
+ * minus buttons used to remove the last log entry while deducting from the
+ * side tapped). At 0-0 just after a game, the game finish is undone instead.
+ */
+export function undoLastRallyPlan(
+  match: Pick<BwfMatchState, "status" | "t1" | "t2" | "pointLog" | "setsHistory">,
+): UndoPlan {
+  if (match.status !== "playing") return { kind: "none" };
+  const last = match.pointLog[match.pointLog.length - 1];
+  const atGameStart = match.t1.score === 0 && match.t2.score === 0;
+  if (last && (last.team === "let" || last.team === "fault")) {
+    // A let sits on top of the log without changing the score.
+    const sameGame = last.gameNum === match.t1.games + match.t2.games + 1;
+    if (!atGameStart || sameGame) return { kind: "let" };
+  }
+  if (atGameStart) return match.setsHistory.length > 0 ? { kind: "game" } : { kind: "none" };
+  if (last && (last.team === 1 || last.team === 2)) {
+    const side = last.team === 1 ? match.t1 : match.t2;
+    if (side.score > 0) return { kind: "rally", team: last.team };
+  }
+  return { kind: "none" };
 }

@@ -3,6 +3,7 @@
  * tournaments, finals, and tiered badges. Badge "earned" dates come from the
  * match that crossed the threshold, so nothing needs persisting.
  */
+import { istDayKey } from "@/lib/dates";
 
 export interface UmpiredMatch {
   id: string;
@@ -40,8 +41,8 @@ export interface UmpireRecord {
 
 const when = (m: UmpiredMatch) => m.ended_at || m.started_at || m.scheduled_at || "";
 const isFinal = (m: UmpiredMatch) => /^final$/i.test((m.round_name ?? "").trim());
-/** Local calendar day in IST, the club's timezone. */
-const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+/** Calendar day in IST, the club's timezone. */
+const dayKey = (iso: string) => istDayKey(iso) ?? "";
 
 const TIERS = [
   { id: "ump_first_whistle", label: "First Whistle", description: "Umpired your first match", target: 1 },

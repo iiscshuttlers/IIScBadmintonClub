@@ -161,7 +161,7 @@ export function PlayerEndorsementsWidget({ playerId }: EndorsementsWidgetProps) 
       </div>
       
       {!isOwnProfile && (
-        <p className="text-[9px] text-muted-foreground mt-4 text-center">
+        <p className="text-[10px] text-muted-foreground mt-4 text-center">
           You can endorse exactly 1 Gameplay skill and 1 Sportsmanship behavior. Your vote is anonymous.
         </p>
       )}

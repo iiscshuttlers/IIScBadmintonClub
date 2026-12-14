@@ -15,6 +15,7 @@ import { getDepartmentAcronym } from "@/data/departments";
 import { publishedSeedCount } from "@/lib/seeding";
 import { claimRole } from "@/lib/entryLinking";
 import { claimEntry, fetchEntryClaims } from "@/services/tournament/entryLinks";
+import { offerAlertsAfterFollow } from "@/components/notifications/AlertsNudge";
 import { toast } from "sonner";
 
 interface Participant {
@@ -100,7 +101,8 @@ export function LivePlayersSection({
     try {
       await claimEntry(p.id, myId, role);
       setClaimed((c) => [...c, p.id]);
-      toast.success("Sent to the organisers", { description: "You'll get a notification when they link the entry to your account." });
+      // The organisers' reply comes as a notification: offer alerts if this device has none yet.
+      void offerAlertsAfterFollow("Sent to the organisers. You'll get a notification when they link the entry to your account.");
     } catch (e: any) {
       toast.error(String(e?.message ?? "") || "Couldn't send your claim");
     } finally {
@@ -442,7 +444,7 @@ export function LivePlayersSection({
             {/* Only published seeds are shown; the rest of the draw order stays private. */}
             {p.seed != null && p.seed <= seedCount && (
               <div className="flex-shrink-0 relative z-10 flex flex-col items-end justify-center self-stretch ml-2" title={`Seed ${p.seed}`}>
-                <span className="text-[9px] font-black uppercase tracking-widest text-primary">Seed</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-primary">Seed</span>
                 <span className="text-[28px] font-black leading-none text-primary tabular-nums">{p.seed}</span>
               </div>
             )}

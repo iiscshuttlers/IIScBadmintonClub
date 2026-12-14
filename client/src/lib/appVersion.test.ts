@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newerVersion } from "./appVersion";
+import { minimumVersionCode, newerVersion } from "./appVersion";
 
 describe("newerVersion", () => {
   it("prefers the website's newer release over a stale admin record", () => {
@@ -15,5 +15,14 @@ describe("newerVersion", () => {
   it("ignores missing or broken sources", () => {
     expect(newerVersion(null, { versionCode: "x" }, undefined)).toBeNull();
     expect(newerVersion(null, { versionCode: 438 })?.versionCode).toBe(438);
+  });
+});
+
+describe("minimumVersionCode", () => {
+  it("takes the highest minimum from any source", () => {
+    expect(minimumVersionCode({ minVersionCode: 438 }, { minVersionCode: "440" })).toBe(440);
+  });
+  it("is 0 when no source sets one", () => {
+    expect(minimumVersionCode(null, { versionCode: 439 }, undefined)).toBe(0);
   });
 });

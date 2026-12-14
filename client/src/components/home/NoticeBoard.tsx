@@ -4,6 +4,8 @@ import { fetchSiteData } from "@/lib/siteData";
 import { Bell, Search, ShoppingBag, Clock, type LucideIcon } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
+import { formatDate, formatDateTime, isDateOnly, toTimestamp } from "@/lib/dates";
+import { isCurrentNotice } from "@/lib/noticeExpiry";
 
 /**
  * Home's club noticeboard: announcements, lost & found and buy & sell posts,
@@ -18,7 +20,8 @@ interface NoticeItem {
   type: NoticeType;
   title: string;
   description?: string;
-  date: Date;
+  /** Raw value: a date-only "YYYY-MM-DD" (announcements) or an ISO instant. */
+  date: string | number;
   badgeText?: string;
   iconWrapperClass: string;
   iconClass: string;
@@ -36,6 +39,12 @@ function preview(text: string | undefined | null, max = 100): string | undefined
   const plain = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   if (!plain) return undefined;
   return plain.length > max ? `${plain.slice(0, max).trimEnd()}…` : plain;
+}
+
+/** "5 Dec" for a dated notice, "5 Dec, 6:30 pm" for a post; IST either way. */
+function noticeWhen(value: string | number): string {
+  if (isDateOnly(value)) return formatDate(value, { year: "auto" }) || "Recent";
+  return formatDateTime(value, { year: "auto" }) || "Recent";
 }
 
 export function NoticeBoard() {
@@ -56,12 +65,14 @@ export function NoticeBoard() {
       // 1. Announcements
       const siteData = annRes.status === "fulfilled" ? annRes.value : null;
       siteData?.recent?.forEach((ann: any, index: number) => {
+        // Home shows current notices only; Club → News keeps the archive.
+        if (!isCurrentNotice({ date: ann.date, startDate: ann.startDate, endDate: ann.endDate }, "announcement")) return;
         fetchedItems.push({
           id: `ann-${index}`,
           type: "announcement",
           title: ann.title,
           description: preview(ann.content),
-          date: new Date(ann.date || Date.now()),
+          date: ann.date,
           badgeText: ann.category || "News",
           iconWrapperClass: "bg-info/10",
           iconClass: "text-info",
@@ -74,13 +85,14 @@ export function NoticeBoard() {
       // 2. Lost & found
       const findLost = lostRes.status === "fulfilled" ? lostRes.value : null;
       findLost?.forEach((post) => {
+        if (!isCurrentNotice({ date: post.created_at }, "post")) return;
         const isLost = post.type === "lost";
         fetchedItems.push({
           id: `fl-${post.id}`,
           type: "find_lost",
           title: post.title,
           description: isLost ? "Lost Item" : "Found Item",
-          date: new Date(post.created_at),
+          date: post.created_at,
           badgeText: isLost ? "Lost" : "Found",
           iconWrapperClass: isLost ? "bg-danger/10" : "bg-team/10",
           iconClass: isLost ? "text-danger" : "text-team",
@@ -95,12 +107,13 @@ export function NoticeBoard() {
       // 3. Buy & sell
       const marketplace = marketRes.status === "fulfilled" ? marketRes.value : null;
       marketplace?.forEach((listing) => {
+        if (!isCurrentNotice({ date: listing.created_at }, "post")) return;
         fetchedItems.push({
           id: `market-${listing.id}`,
           type: "marketplace",
           title: listing.title,
           description: `₹${listing.price} - ${listing.condition}`,
-          date: new Date(listing.created_at),
+          date: listing.created_at,
           badgeText: listing.category,
           iconWrapperClass: "bg-individual/10",
           iconClass: "text-individual",
@@ -114,7 +127,9 @@ export function NoticeBoard() {
         if (r.status === "rejected") console.error("Error fetching notices:", r.reason);
       }
 
-      const time = (d: Date) => (isNaN(d.getTime()) ? 0 : d.getTime());
+      // A date-only notice counts as its whole IST day, so today's notice sorts
+      // above a lost-item post from this morning.
+      const time = (v: string | number) => toTimestamp(v, { dateOnlyAt: "end" }) || 0;
       fetchedItems.sort((a, b) => time(b.date) - time(a.date));
       if (!cancelled) {
         setItems(fetchedItems.slice(0, MAX_ITEMS));
@@ -172,13 +187,13 @@ export function NoticeBoard() {
                 </span>
                 <span className="shrink-0 flex flex-col items-end gap-1 text-right">
                   {item.badgeText && (
-                    <span className={cn("text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md", item.badgeClass)}>
+                    <span className={cn("text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md", item.badgeClass)}>
                       {item.badgeText}
                     </span>
                   )}
                   <span className="flex items-center gap-1 text-[10px] text-muted-foreground font-medium whitespace-nowrap">
                     <Clock className="w-3 h-3 shrink-0" aria-hidden />
-                    {!isNaN(item.date.getTime()) ? item.date.toLocaleDateString("en-IN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Recent"}
+                    {noticeWhen(item.date)}
                   </span>
                 </span>
               </Link>

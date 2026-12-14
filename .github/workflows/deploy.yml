@@ -48,8 +48,10 @@ jobs:
           GITHUB_PAGES: "true"
         run: pnpm run build
         
-      - name: Create 404 for SPA routing
-        run: cp dist/index.html dist/404.html
+      # 404.html is the SPA fallback; <route>.html copies make the main
+      # screens answer 200 instead of 404 (search engines, link previews).
+      - name: Create SPA fallback and route pages
+        run: node scripts/write-route-pages.mjs dist
         
       - name: Setup Pages
         uses: actions/configure-pages@v4

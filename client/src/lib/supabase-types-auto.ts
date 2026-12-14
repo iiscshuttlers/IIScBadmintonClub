@@ -5119,7 +5119,32 @@ export type Database = {
           previous_rank: number
           rank: number
           since: string
+          since_tournament: string
+          since_tournament_id: string
           status: string
+        }[]
+      }
+      rated_tournaments: {
+        Args: never
+        Returns: {
+          after_date: string
+          before_date: string
+          end_date: string
+          name: string
+          start_date: string
+          tournament_id: string
+        }[]
+      }
+      tournament_rank_changes: {
+        Args: { p_list?: string }
+        Returns: {
+          end_date: string
+          player_id: string
+          rank_after: number
+          rank_before: number
+          start_date: string
+          tournament_id: string
+          tournament_name: string
         }[]
       }
       recalculate_all_elo: { Args: never; Returns: undefined }

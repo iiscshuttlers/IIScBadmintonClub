@@ -23,7 +23,9 @@ const Gallery = lazy(() => import("@/pages/Gallery"));
  * Club: everything about the club itself. News (was Pulse → Feed),
  * Calendar (was Pulse → Calendar), Gallery (was Legacy → Albums), Courts,
  * Market (Buy & Sell + Lost & Found) and About & Contact.
- * About and Gallery are public; the rest are for signed-in members.
+ * News, Gallery, Courts and About are public (Home already shows the news,
+ * and where/when to play is what a newcomer needs first); Calendar and
+ * Market are for signed-in members. Courts hides live bookings from visitors.
  */
 
 type ClubTab = "news" | "calendar" | "gallery" | "facilities" | "market" | "contact";
@@ -38,7 +40,7 @@ const TABS: readonly SectionTab<ClubTab>[] = [
   { id: "contact", label: "About", icon: <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
 ];
 
-const PUBLIC_TABS: readonly ClubTab[] = ["gallery", "contact"];
+const PUBLIC_TABS: readonly ClubTab[] = ["news", "gallery", "facilities", "contact"];
 
 /** Old and alternative `?tab=` values → canonical tab (+ market sub). */
 const ALIASES: Record<string, { tab: ClubTab; sub?: MarketSub }> = {

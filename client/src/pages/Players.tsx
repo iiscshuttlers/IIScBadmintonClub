@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Users, Trophy, ListOrdered } from "lucide-react";
+import { Users, Trophy, ListOrdered, BarChart3 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
 import { GuestGate } from "@/components/GuestGate";
 import { DirectoryWrapper } from "@/components/players-directory/DirectoryWrapper";
 import { WinnersWallSection } from "@/components/events/WinnersWallSection";
 import { RecordsBook } from "@/components/legacy/RecordsBook";
+import { RankingsTab } from "@/components/rankings/RankingsTab";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { useSectionParams } from "@/hooks/useSectionParams";
@@ -13,15 +14,17 @@ import { fetchClubSettings } from "@/services/feedService";
 
 /**
  * Players: the member directory (ranked by Elo, with filters and H2H), the
- * champions wall and the records book. Directory came from Pulse, Champions
- * and Records from Legacy (nav regroup, 21 Nov 2026). Champions and Records
- * are public; the directory is for signed-in members.
+ * public rankings table, the champions wall and the records book. Directory
+ * came from Pulse, Champions and Records from Legacy (nav regroup, 21 Nov
+ * 2026); Rankings from the BWF comparison (14 Dec 2026). Rankings, Champions
+ * and Records are public; the directory is for signed-in members.
  */
 
-type PlayersTab = "directory" | "champions" | "records";
+type PlayersTab = "directory" | "rankings" | "champions" | "records";
 
 const TABS: readonly SectionTab<PlayersTab>[] = [
   { id: "directory", label: "Directory", icon: <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
+  { id: "rankings", label: "Rankings", icon: <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
   { id: "champions", label: "Champions", icon: <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
   { id: "records", label: "Records", icon: <ListOrdered className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
 ];
@@ -39,8 +42,8 @@ export default function Players() {
   const { session, isInitializing, isAdmin } = useAuth();
   const [params, update] = useSectionParams();
 
-  // No tab in the URL: members land on the directory, visitors on Champions.
-  const activeTab: PlayersTab = parsePlayersTab(params) ?? (session || isInitializing ? "directory" : "champions");
+  // No tab in the URL: members land on the directory, visitors on Rankings.
+  const activeTab: PlayersTab = parsePlayersTab(params) ?? (session || isInitializing ? "directory" : "rankings");
 
   return (
     <div className="min-h-screen bg-background pb-24 lg:pb-8">
@@ -64,6 +67,7 @@ export default function Players() {
           <DirectoryGate isAdmin={isAdmin} />
         </GuestGate>
       )}
+      {activeTab === "rankings" && <RankingsTab />}
       {activeTab === "champions" && <WinnersWallSection />}
       {activeTab === "records" && <RecordsBook />}
     </div>

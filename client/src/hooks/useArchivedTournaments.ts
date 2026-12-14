@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { ARCHIVED_TOURNAMENTS, ArchivedTournament, type TournamentType } from "@/data/tournamentArchive";
+import { istDayKey, todayIST, toTimestamp } from "@/lib/dates";
 
 export function useArchivedTournaments() {
   const [archivedTournaments, setArchivedTournaments] = useState<ArchivedTournament[]>(ARCHIVED_TOURNAMENTS);
@@ -101,7 +102,8 @@ export function useArchivedTournaments() {
             type: (t.tournament_type as TournamentType) || "open",
             tournament_type: t.tournament_type || "open",
             counts_for_elo: t.counts_for_elo,
-            startDate: t.start_date || t.end_date || t.archived_at || t.created_at || new Date().toISOString(),
+            // Always a calendar day (YYYY-MM-DD, IST): timestamps fall back only when no dates were set.
+            startDate: istDayKey(t.start_date || t.end_date || t.archived_at || t.created_at) ?? todayIST(),
             status: "archived",
             winners,
             galleryFolder: t.name,
@@ -111,7 +113,7 @@ export function useArchivedTournaments() {
         if (mounted && dynamicArchives.length > 0) {
           // Combine and sort by date descending
           const combined = [...ARCHIVED_TOURNAMENTS, ...dynamicArchives].sort((a, b) => {
-            return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
+            return (toTimestamp(b.startDate) || 0) - (toTimestamp(a.startDate) || 0);
           });
           setArchivedTournaments(combined);
         }

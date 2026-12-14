@@ -7,6 +7,7 @@ import { currentGameIndex } from "@/lib/matchGrouping";
 import type { FormEntry } from "@/services/formService";
 import { ShareResultButton } from "@/components/match/ShareResultButton";
 import { canShareResult } from "@/lib/matchViewShare";
+import { formatDate, formatDateTime } from "@/lib/dates";
 
 /**
  * Shared competition presentation primitives (WP6). Every surface that shows
@@ -163,11 +164,9 @@ export function scoreSummary(view: Pick<MatchView, "games" | "scoreText">): stri
   return view.scoreText;
 }
 
+/** "Sat, 5 Dec, 6:30 pm" in IST (year only when it is not this year). */
 function fmt(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return formatDateTime(iso, { weekday: "short", year: "auto" }) || null;
 }
 
 type TimesView = Pick<MatchView, "scheduledAt" | "startedAt" | "endedAt" | "state">;
@@ -303,7 +302,7 @@ export function FormChips({
   }
   const wins = entries.filter((e) => e.result === "W").length;
   const box = size === "md" ? "min-w-6 h-7 text-xs" : "min-w-5 h-6 text-[10px]";
-  const woText = size === "md" ? "text-[8px]" : "text-[7px]";
+  const woText = size === "md" ? "text-[10px]" : "text-[10px]";
   return (
     <span className="inline-flex items-center gap-1">
       <span className="sr-only">
@@ -312,9 +311,7 @@ export function FormChips({
       {entries.map((e) => {
         const won = e.result === "W";
         const tone = won ? "bg-success text-success-foreground" : "bg-danger text-danger-foreground";
-        const date = e.date
-          ? new Date(e.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-          : null;
+        const date = e.date ? formatDate(e.date, { year: "never" }) || null : null;
         const title = `${won ? "Won" : "Lost"}${e.walkover ? " (walkover)" : ""} vs ${e.opponentLabel}${e.eventLabel ? `, ${e.eventLabel}` : ""}${date ? `, ${date}` : ""}`;
         return (
           <Link

@@ -9,6 +9,7 @@ import {
   Holiday, Announcement, EventItem, Chapter, VideoItem, Player, FlyerItem, DynamicFlyer, AuthUser,
   inputCls, labelCls, cardCls, colorSwatchCls, toHex, parseTime, fmtTime
 } from "./shared";
+import { formatDateTime } from "@/lib/dates";
 
 export function ChangelogViewer() {
   const [changelog, setChangelog] = useState<any[]>([]);
@@ -55,7 +56,7 @@ export function ChangelogViewer() {
                 <span className="text-xs font-bold text-muted-foreground bg-muted px-2.5 py-1 rounded-lg">Build {release.versionCode}</span>
               </div>
               <time className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-4">
-                {new Date(release.date).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {formatDateTime(release.date, { month: "long" })}
               </time>
               <ul className="space-y-2">
                 {release.changes.map((change: string, i: number) => (

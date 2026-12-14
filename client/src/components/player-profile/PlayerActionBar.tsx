@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  MapPin,
-  User,
-  Trophy,
-  Users,
-  Heart,
-  Instagram,
-} from "lucide-react";
+import { MapPin, User, Trophy, Users, Heart } from "lucide-react";
+import { Instagram } from "@/components/ui/brandIcons";
 import type { PlayerRow } from "@/types";
 import { getEloTier } from "@/lib/tiers";
 

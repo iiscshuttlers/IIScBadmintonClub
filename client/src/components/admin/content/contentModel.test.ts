@@ -117,7 +117,7 @@ describe("summarizeChange", () => {
       [{ date: "2026-12-25", name: "Christmas" }],
       [{ date: "2026-12-26", name: "Christmas" }],
     );
-    expect(lines).toEqual([{ kind: "edited", text: "Christmas (2026-12-26)" }]);
+    expect(lines).toEqual([{ kind: "edited", text: "Christmas (26 Dec 2026)" }]);
   });
 
   it("reports a pure reorder", () => {
@@ -135,8 +135,8 @@ describe("status helpers", () => {
     expect(itemStatus(true, "", "2026-11-22", "2026-11-22")).toBe("live");
   });
 
-  it("pollStatus matches the Predict tab, to the minute", () => {
-    const now = new Date("2026-11-22T12:00:00").getTime();
+  it("pollStatus matches the Predict tab, to the minute, in IST", () => {
+    const now = Date.parse("2026-11-22T06:30:00Z"); // 12:00 pm IST
     expect(pollStatus(poll({ end_date: "2026-11-22T11:59" }), now)).toBe("ended");
     expect(pollStatus(poll({ start_date: "2026-11-22T12:30" }), now)).toBe("scheduled");
     expect(pollStatus(poll({ is_archived: true }), now)).toBe("archived");
@@ -146,7 +146,7 @@ describe("status helpers", () => {
 
 describe("contentAttention", () => {
   const today = "2026-11-22";
-  const now = new Date("2026-11-22T12:00:00").getTime();
+  const now = Date.parse("2026-11-22T06:30:00Z"); // 12:00 pm IST
 
   it("flags open polls that closed, can't be voted on, or aren't linked", () => {
     const docs = emptyDocs();

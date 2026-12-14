@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/contexts/ConfirmContext';
 import { ClickableTeamName } from '@/contexts/TeamModalContext';
+import { formatDate, formatTime, fromDateTimeInputValue, toDateTimeInputValue } from "@/lib/dates";
 
 /**
  * Team setup + tie list. The Tournament Manager now shows teams on its Teams
@@ -133,11 +134,8 @@ export function TeamTournamentManager({ tournamentId, view = "all" }: { tourname
       });
 
       if (newTieId && (scheduledAtInput || courtInput)) {
-        let isoAt: string | null = null;
-        if (scheduledAtInput) {
-          const d = new Date(scheduledAtInput);
-          if (!isNaN(d.getTime())) isoAt = d.toISOString();
-        }
+        // The datetime-local value is IST wall time, whatever the device's zone.
+        const isoAt = fromDateTimeInputValue(scheduledAtInput);
         await teamService.updateTieSchedule(newTieId, courtInput || null, isoAt);
       }
     },
@@ -158,11 +156,7 @@ export function TeamTournamentManager({ tournamentId, view = "all" }: { tourname
   const saveTieSchedule = useMutation({
     mutationFn: async () => {
       if (!editingScheduleTie) return;
-      let isoAt: string | null = null;
-      if (editingScheduleTie.at) {
-        const d = new Date(editingScheduleTie.at);
-        if (!isNaN(d.getTime())) isoAt = d.toISOString();
-      }
+      const isoAt = fromDateTimeInputValue(editingScheduleTie.at);
       await teamService.updateTieSchedule(
         editingScheduleTie.tieId,
         editingScheduleTie.court || null,
@@ -552,19 +546,14 @@ export function TeamTournamentManager({ tournamentId, view = "all" }: { tourname
                         {tie.scheduled_at && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground bg-muted/80 px-2.5 py-1 rounded-xl">
                             <Clock className="w-3 h-3 text-primary" />
-                            {new Date(tie.scheduled_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}{' '}
-                            {new Date(tie.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {formatDate(tie.scheduled_at, { year: 'auto' })}{' '}
+                            {formatTime(tie.scheduled_at)}
                           </span>
                         )}
                         <button
                           type="button"
                           onClick={() => {
-                            let localAt = "";
-                            if (tie.scheduled_at) {
-                              const d = new Date(tie.scheduled_at);
-                              const pad = (n: number) => n.toString().padStart(2, '0');
-                              localAt = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-                            }
+                            const localAt = toDateTimeInputValue(tie.scheduled_at);
                             setEditingScheduleTie(editingScheduleTie?.tieId === tie.id ? null : { tieId: tie.id, court: courtNumber || "", at: localAt });
                           }}
                           className="flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold border border-border-strong hover:bg-muted text-soft transition"

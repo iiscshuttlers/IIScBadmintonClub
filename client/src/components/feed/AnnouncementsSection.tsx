@@ -6,9 +6,13 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchSiteData } from "@/lib/siteData";
 import DOMPurify from "dompurify";
 import { safeReplaceState, safeGetSearchParams, isCapacitor } from "@/lib/navUtils";
-import { buildAutoAnnouncements, type AutoAnnouncement } from "@/lib/autoAnnouncements";
+import { buildAutoAnnouncements, withClimbers, type AutoAnnouncement } from "@/lib/autoAnnouncements";
 import { useAutoFeedTournaments } from "@/hooks/queries/useAutoFeedTournaments";
+import { useTournamentRankChanges } from "@/hooks/queries/useTournamentRankChanges";
+import { usePlayerNames } from "@/hooks/queries/usePlayerNames";
+import { climbersFor } from "@/lib/rankChanges";
 import { AutoPostBody } from "@/components/feed/AutoPostBody";
+import { formatDate, formatDateRange, istDayKey, todayIST, toTimestamp } from "@/lib/dates";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 function sanitize(html: string) {
@@ -50,39 +54,41 @@ type Announcement = {
 
 type AnnouncementsValue = { recent?: Announcement[]; hiddenAuto?: string[] };
 
+/** Date-only values count as their whole IST day, so today's notice stays above this morning's posts. */
+const newestFirst = (value: string | undefined) => toTimestamp(value, { dateOnlyAt: "end" }) || 0;
+
 function sortByNewest(items: Announcement[]) {
-  return [...items].sort(
-    (a, b) =>
-      new Date(b.date ?? 0).getTime() - new Date(a.date ?? 0).getTime(),
-  );
+  return [...items].sort((a, b) => newestFirst(b.date) - newestFirst(a.date));
 }
 
+/** Compares IST calendar days ("YYYY-MM-DD" strings sort chronologically). */
 function getStatus(item: Announcement) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = todayIST();
 
   if (item.startDate && item.endDate) {
-    const start = new Date(item.startDate);
-    const end = new Date(item.endDate);
-
-    start.setHours(0, 0, 0, 0);
-    end.setHours(0, 0, 0, 0);
-
+    const start = istDayKey(item.startDate);
+    const end = istDayKey(item.endDate);
+    if (!start || !end) return "past";
     if (today < start) return "upcoming";
-    if (today >= start && today <= end) return "ongoing";
+    if (today <= end) return "ongoing";
     return "past";
   }
 
   if (item.date) {
-    const date = new Date(item.date);
-    date.setHours(0, 0, 0, 0);
-
+    const date = istDayKey(item.date);
+    if (!date) return "past";
     if (today < date) return "upcoming";
-    if (today.getTime() === date.getTime()) return "ongoing";
+    if (today === date) return "ongoing";
     return "past";
   }
 
   return "unknown";
+}
+
+/** "5 Dec 2026", "16–18 Oct 2026", or "TBD – 18 Oct 2026" when only the end is set. */
+function eventDates(item: Announcement): string {
+  if (!item.startDate) return `TBD – ${formatDate(item.endDate) || item.endDate}`;
+  return formatDateRange(item.startDate, item.endDate ?? item.startDate) ?? item.startDate;
 }
 
 export function AnnouncementsSection() {
@@ -116,18 +122,37 @@ export function AnnouncementsSection() {
   // Tournament posts are worked out from live data and merged with the
   // hand-written ones; admins can hide one through `hiddenAuto`.
   const hiddenAuto = queryData?.hiddenAuto;
+  const autoPosts = useMemo(
+    () => buildAutoAnnouncements(autoRows, Array.isArray(hiddenAuto) ? hiddenAuto : []),
+    [autoRows, hiddenAuto],
+  );
+  // Results posts of rating tournaments name the biggest climbers (overall ranking).
+  const hasResults = autoPosts.some((p) => p.stage === "results");
+  const { data: rankChanges } = useTournamentRankChanges("overall", hasResults);
+  const climbersById = useMemo(() => {
+    const out: Record<string, ReturnType<typeof climbersFor>> = {};
+    for (const p of autoPosts) if (p.stage === "results") out[p.tournamentId] = climbersFor(rankChanges ?? [], p.tournamentId);
+    return out;
+  }, [autoPosts, rankChanges]);
+  const { data: climberNames } = usePlayerNames(Object.values(climbersById).flat().map((c) => c.playerId));
   const autoItems = useMemo<Announcement[]>(
     () =>
-      buildAutoAnnouncements(autoRows, Array.isArray(hiddenAuto) ? hiddenAuto : []).map((post) => ({
-        title: post.title,
-        date: post.date,
-        startDate: post.startDate,
-        endDate: post.endDate,
-        category: post.category,
-        content: "",
-        auto: post,
-      })),
-    [autoRows, hiddenAuto],
+      autoPosts.map((raw) => {
+        const climbers = (climbersById[raw.tournamentId] ?? [])
+          .filter((c) => climberNames?.[c.playerId])
+          .map((c) => ({ name: climberNames![c.playerId], up: c.up, rank: c.rank }));
+        const post = withClimbers(raw, climbers);
+        return {
+          title: post.title,
+          date: post.date,
+          startDate: post.startDate,
+          endDate: post.endDate,
+          category: post.category,
+          content: "",
+          auto: post,
+        };
+      }),
+    [autoPosts, climbersById, climberNames],
   );
   const recentAnnouncements = useMemo(
     () => sortByNewest([...(Array.isArray(queryData?.recent) ? queryData.recent : []), ...autoItems]),
@@ -307,7 +332,7 @@ export function AnnouncementsSection() {
                                 <div className="flex items-center gap-1.5">
                                   <Calendar className="w-4 h-4 text-primary" />
                                   <span className="text-muted-foreground text-sm">
-                                    Published: {item.date}
+                                    Published: {formatDate(item.date) || item.date}
                                   </span>
                                 </div>
                               )}
@@ -316,10 +341,7 @@ export function AnnouncementsSection() {
                                 <div className="flex items-center gap-1.5 bg-info/10 px-2.5 py-1 rounded-md text-info font-medium text-xs border border-info/40 w-full">
                                   <CalendarDays className="w-3.5 h-3.5 shrink-0" />
                                   <span className="truncate">
-                                    Event: {item.startDate || "TBD"}{" "}
-                                    {item.endDate && item.endDate !== item.startDate
-                                      ? `— ${item.endDate}`
-                                      : ""}
+                                    Event: {eventDates(item)}
                                   </span>
                                 </div>
                               )}
@@ -461,7 +483,7 @@ export function AnnouncementsSection() {
                                 <div className="flex items-center gap-1.5">
                                   <Calendar className="w-3.5 h-3.5 text-primary" />
                                   <span className="text-muted-foreground text-xs">
-                                    Published: {item.date}
+                                    Published: {formatDate(item.date) || item.date}
                                   </span>
                                 </div>
                               )}
@@ -470,10 +492,7 @@ export function AnnouncementsSection() {
                                 <div className="flex items-center gap-1.5 bg-info/10 px-2.5 py-1 rounded-md text-info font-medium text-xs border border-info/40 w-full">
                                   <CalendarDays className="w-3.5 h-3.5 shrink-0" />
                                   <span className="truncate">
-                                    Event: {item.startDate || "TBD"}{" "}
-                                    {item.endDate && item.endDate !== item.startDate
-                                      ? `— ${item.endDate}`
-                                      : ""}
+                                    Event: {eventDates(item)}
                                   </span>
                                 </div>
                               )}

@@ -12,13 +12,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { MatchCard } from "../../feed/MatchCard";
 import { Capacitor } from "@capacitor/core";
 import { AdminLoading, AdminEmptyState } from "../AdminPanel";
+import { fileDateStamp } from "@/lib/dates";
 
 export function MatchesManager() {
   const { user } = useAuth();
   
   // UI State
   const [activeFormat, setActiveFormat] = useState<string>("MS");
-  const FORMATS = ["MS", "MD", "WS", "WD", "XD"];
+  // Junior categories too (BS/GS/BD/GD): they never showed here before.
+  const FORMATS = ["MS", "MD", "WS", "WD", "XD", "BS", "GS", "BD", "GD"];
   
   // Data State
   const [matches, setMatches] = useState<any[]>([]);
@@ -99,12 +101,14 @@ export function MatchesManager() {
     setActionId(id);
     try {
       await undoTournamentMatchRpc(id);
-      
-      // Full reset + replay. recalculateTournamentElo alone replays on top of
-      // current ratings, counting every match again.
-      await adminService.recalculateAllElo();
 
-      toast.success("Tournament match undone and ELO recalculated");
+      // Full reset + replay, but only for a tournament that counts for ELO
+      // (most are No-ELO: replaying every rating for them changed nothing at best).
+      const row = matches.find((m) => m.id === id);
+      const countsForElo = row?.tournaments?.counts_for_elo !== false;
+      if (countsForElo) await adminService.recalculateAllElo();
+
+      toast.success(countsForElo ? "Tournament match undone and ELO recalculated" : "Tournament match undone");
       load();
     } catch (err: any) {
       toast.error("Failed to undo tournament match: " + err.message);
@@ -173,7 +177,7 @@ export function MatchesManager() {
       ].join(",");
     });
     const csv = [headers.join(","), ...rows].join("\n");
-    const filename = `matches_export_${new Date().toISOString().split("T")[0]}.csv`;
+    const filename = `matches_export_${fileDateStamp()}.csv`;
     const csvContent = '\uFEFF' + csv;
     const file = new File([csvContent], filename, { type: "text/csv;charset=utf-8;" });
     

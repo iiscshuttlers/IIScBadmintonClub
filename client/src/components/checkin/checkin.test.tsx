@@ -260,7 +260,9 @@ describe("organiser", () => {
     // XD: both of side 2 missing. MD: Vikram is on court, so only Rahul and Sanjay can be called.
     expect(screen.getByRole("button", { name: "Call both" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Call missing (2)" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Set time & court/ })).toBeInTheDocument();
+    // Opens the match sheet in place (it used to send organisers to the Umpire panel).
+    expect(screen.getByRole("button", { name: /Set time & court/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Actions for / }).length).toBeGreaterThan(0);
     // No call on Court 1 in this fixture, so it is free and suggested first.
     expect(screen.getByRole("button", { name: "Put on Court 1" })).toBeInTheDocument();
   });

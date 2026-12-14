@@ -3,6 +3,7 @@ import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { FileOpener } from "@capacitor-community/file-opener";
 import { loadConveners } from "./conveners";
+import { formatMonthYear, monthName } from "@/lib/dates";
 
 /**
  * Fixed print palette. The certificate (and its companion result card) is
@@ -90,15 +91,13 @@ export function formatCertDate(date?: string): string {
   const raw = date?.trim();
   if (!raw) return "";
   if (/^\d{4}$/.test(raw)) return raw;
-  // Avoid timezone-induced previous-month dates for YYYY-MM-DD values.
+  // YYYY-MM and YYYY-MM-DD are calendar months/dates: never shifted by a time zone.
   const iso = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(raw);
   if (iso) {
     const month = +iso[2];
-    if (month >= 1 && month <= 12) return new Date(Date.UTC(+iso[1], month - 1, 1))
-      .toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+    if (month >= 1 && month <= 12) return `${monthName(month, "long")} ${iso[1]}`;
   }
-  const d = new Date(raw);
-  return isNaN(d.getTime()) ? raw : d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  return formatMonthYear(raw) || raw;
 }
 
 // Vector illustration authored at the same A4 aspect ratio as the PDF.

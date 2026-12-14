@@ -149,10 +149,12 @@ describe('TournamentManager', () => {
     window.history.replaceState({}, '', '/');
   });
 
-  it('shows five tabs', async () => {
+  it('shows six tabs: Before (four), Today and After', async () => {
     vi.mocked(tournamentService.fetchTournaments).mockResolvedValue(mockTournaments as any);
     render(<TournamentManager />, { wrapper: createWrapper() });
     await screen.findByText('IISc Open 2026');
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Setup', 'Players', 'Draw', 'Schedule', 'Wrap-up']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Setup', 'Players', 'Draw', 'Schedule', 'Today', 'Wrap-up']);
+    expect(screen.getByRole('group', { name: 'Tournament phase' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Public page/ })).toBeInTheDocument();
   });
 });

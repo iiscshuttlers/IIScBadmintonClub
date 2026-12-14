@@ -4,6 +4,7 @@ import { DirectoryTab } from "./tabs/DirectoryTab";
 import { fetchPlayerList } from "@/services/playerService";
 import { calculateRanksMap } from "@/lib/rankingUtils";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePlayerFollows } from "@/hooks/queries/usePlayerFollows";
 import { getEloTier } from "@/lib/tiers";
 import type { PlayerRow } from "@/types";
 import { useAllTournamentMatches } from "@/hooks/useAllTournamentMatches";
@@ -40,12 +41,13 @@ function isCategoryMatch(cat?: string | null, filter?: string | null): boolean {
 }
 
 export function DirectoryWrapper() {
-  const { profile, isAdmin } = useAuth();
+  const { profile, isAdmin, session } = useAuth();
   const [, setLocation] = useLocation();
 
   const [players, setPlayers] = useState<PlayerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
+  const { followingIds, handleToggleFollow } = usePlayerFollows(session?.user?.id, players);
   const getInitialParam = (param: string, defaultVal: string) => {
     try {
       const urlParams = new URLSearchParams(window.location.search);
@@ -294,8 +296,8 @@ export function DirectoryWrapper() {
         categoryFilter={categoryFilter}
         setCategoryFilter={setCategoryFilter}
         allDepartments={allDepartments}
-        followingIds={new Set()}
-        handleToggleFollow={() => {}}
+        followingIds={followingIds}
+        handleToggleFollow={handleToggleFollow}
         isPersonalView={false}
         rankMap={rankMap}
       />

@@ -2,8 +2,11 @@ import { usePageMeta } from "@/hooks/usePageMeta";
 import { MyMatchesTab } from "@/components/feed/MyMatchesTab";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Swords } from "lucide-react";
+import { AlertsNudge } from "@/components/notifications/AlertsNudge";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function MyMatchesPage() {
+  const { session } = useAuth();
   usePageMeta({
     title: "My Matches",
     description: "Your recent and upcoming matches.",
@@ -18,7 +21,9 @@ export default function MyMatchesPage() {
         title="My Matches"
         subtitle="Your live, upcoming and completed tournament matches."
       />
-      <div className="container mx-auto px-4 py-6 max-w-4xl">
+      <div className="container mx-auto px-4 py-6 max-w-4xl space-y-4">
+        {/* Hidden once alerts are on, blocked, or dismissed (AlertsNudge). */}
+        <AlertsNudge context="my_matches" signedIn={!!session} text="Get reminders before your matches and when you're called to court." />
         <MyMatchesTab />
       </div>
     </>

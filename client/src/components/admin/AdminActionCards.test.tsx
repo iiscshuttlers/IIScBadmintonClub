@@ -50,6 +50,23 @@ describe("AdminActionCards", () => {
     state.isError = false;
   });
 
+  it("shows extra items (ended tournaments) and no all-clear when there are some", () => {
+    state.data = [];
+    render(<AdminActionCards onOpenTab={vi.fn()} extra={[{ key: "ended-t1", node: <p>Club Open ended</p> }]} />);
+    expect(screen.getByText("Club Open ended")).toBeTruthy();
+    expect(screen.queryByText("Nothing needs attention right now.")).toBeNull();
+  });
+
+  it("hands page links to onOpenHref when given (Home keeps them inside the console)", () => {
+    const onOpenHref = vi.fn();
+    setLocation.mockClear();
+    state.data = [card({})];
+    render(<AdminActionCards onOpenTab={vi.fn()} onOpenHref={onOpenHref} />);
+    fireEvent.click(screen.getByRole("button", { name: /no umpire or referee/ }));
+    expect(onOpenHref).toHaveBeenCalledWith("/tournament-admin?id=t1&tab=officials");
+    expect(setLocation).not.toHaveBeenCalled();
+  });
+
   it("distinguishes permission denial from an unknown fetch failure", () => {
     state.data = undefined;
     state.isError = true;

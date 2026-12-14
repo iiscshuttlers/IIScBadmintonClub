@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { formatDistanceToNow } from "date-fns";
 import { ChevronDown, Undo2, type LucideIcon } from "lucide-react";
 import type { ItemStatus } from "./contentModel";
+import { formatRelative } from "@/lib/dates";
 
 /**
  * A collapsible block inside a Content hub tab. Several sections share one
@@ -65,7 +65,7 @@ export function ContentSection({
             {description && <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>}
             <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-bold text-muted-foreground">
               {count}
-              {updatedAt && <span>Saved {formatDistanceToNow(new Date(updatedAt), { addSuffix: true })}</span>}
+              {updatedAt && <span>Saved {formatRelative(updatedAt)}</span>}
             </span>
           </span>
           <ChevronDown

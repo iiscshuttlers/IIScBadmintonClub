@@ -5,6 +5,7 @@ import { LiveTab } from "@/components/tournament/LiveTab";
 import { TournamentWinnersPanel } from "@/components/tournament/TournamentWinnersPanel";
 import { TournamentStoryPanel } from "@/components/tournament/TournamentStoryPanel";
 import { FollowTournamentButton } from "@/components/tournament/FollowTournamentButton";
+import { ShareTournamentButton } from "@/components/tournament/ShareTournamentButton";
 import { BackButton } from "@/components/ui/BackButton";
 import { useTournamentRoute } from "@/hooks/queries/useTournamentRoute";
 import { useArchivedTournaments } from "@/hooks/useArchivedTournaments";
@@ -135,16 +136,19 @@ export default function TournamentPage() {
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 min-w-0 text-sm font-black">
           <BackButton
             parent="/tournaments"
-            className="inline-flex items-center gap-1.5 shrink-0 text-soft hover:text-primary transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[44px] shrink-0 text-soft hover:text-primary transition-colors"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden /> Back
           </BackButton>
           <span aria-hidden className="text-muted-foreground">·</span>
-          <Link href="/tournaments" className="truncate text-muted-foreground hover:text-primary transition-colors">
+          <Link href="/tournaments" className="inline-flex items-center min-h-[44px] truncate text-muted-foreground hover:text-primary transition-colors">
             All tournaments
           </Link>
         </nav>
-        <FollowTournamentButton tournamentId={id} tournamentName={tournament.name} />
+        <div className="flex shrink-0 items-center gap-2">
+          <ShareTournamentButton tournamentId={id} tournamentName={tournament.name} />
+          <FollowTournamentButton tournamentId={id} tournamentName={tournament.name} />
+        </div>
       </div>
       <LiveTab
         route={{

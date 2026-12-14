@@ -250,7 +250,8 @@ describe("TournamentMatchesTab bulk schedule", () => {
     await waitFor(() => expect(svc.adminUpdateTournamentMatch).toHaveBeenCalledTimes(1));
     expect(svc.adminUpdateTournamentMatch).toHaveBeenCalledWith(
       "m1",
-      { court_number: "C2", scheduled_at: new Date("2026-06-30T10:00").toISOString(), status: "scheduled", reminder_sent: false },
+      // Pasted times are IST (lib/dates), whatever zone the test machine is in: 10:00 IST = 04:30 UTC.
+      { court_number: "C2", scheduled_at: "2026-06-30T04:30:00.000Z", status: "scheduled", reminder_sent: false },
       "Bulk order-of-play schedule update",
     );
     expect(load).toHaveBeenCalled();

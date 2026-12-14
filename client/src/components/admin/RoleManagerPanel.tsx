@@ -19,7 +19,7 @@ export function RoleManagerPanel() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [actionId, setActionId] = useState<string | null>(null);
-  const { profile } = useAuth();
+  const { profile, session } = useAuth();
   const { confirm } = useConfirm();
 
   useEffect(() => {
@@ -59,6 +59,11 @@ export function RoleManagerPanel() {
     setActionId(id);
     try {
       await adminService.updatePlayerRole(id, newRole);
+      // Role changes go on the admin record like every other admin action.
+      const who = players.find((player) => player.id === id);
+      void adminService
+        .logAction(`Changed ${who?.full_name ?? "a player"}'s role to ${newRole}`, null, session?.user?.email ?? "admin")
+        .catch(() => {});
 
       setPlayers(p => p.map(player => player.id === id ? { ...player, role: newRole as any } : player));
       toast.success(`Role updated successfully`);

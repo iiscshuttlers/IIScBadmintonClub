@@ -1,8 +1,6 @@
 import React from "react";
-import {
-  Play, Pause, RotateCcw, SkipForward, Volume2, VolumeX, Maximize, Minimize,
-  Settings, Lock, Smartphone, Youtube, HelpCircle, Sparkles
-} from "lucide-react";
+import { Play, Pause, RotateCcw, SkipForward, Volume2, VolumeX, Maximize, Minimize, Settings, Lock, Smartphone, HelpCircle, Sparkles } from "lucide-react";
+import { Youtube } from "@/components/ui/brandIcons";
 import { fmt, type useYoutubePlayer, type Chapter, type ScoreLog } from "@/hooks/useYoutubePlayer";
 
 type PlayerContext = ReturnType<typeof useYoutubePlayer>;

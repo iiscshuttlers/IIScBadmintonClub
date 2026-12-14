@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { CreateListingModal } from "@/components/marketplace/CreateListingModal";
 import { InfoModal } from "@/components/InfoModal";
 import { safeReplaceState, safeGetSearchParams, safeGetHash, isCapacitor } from "@/lib/navUtils";
+import { formatDate } from "@/lib/dates";
 
 interface Listing {
   id: string;
@@ -387,7 +388,7 @@ export default function ExchangeTab() {
                           <div>
                             <p className="text-xs font-bold text-foreground">{safeName}</p>
                             <p className="text-[10px] text-muted-foreground font-medium">
-                              {new Date(item.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                              {formatDate(item.created_at, { year: "auto" })}
                             </p>
                           </div>
                         </div>

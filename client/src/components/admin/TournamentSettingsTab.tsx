@@ -8,7 +8,7 @@ import { useAdminHistory } from "@/contexts/AdminHistoryContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import {
   Save, Trash2, Check, ChevronRight, Undo2, Users, GripVertical, Loader2, ClipboardList, Bell, Clock, ShieldCheck, ShieldAlert, X, AlertTriangle,
-  ListChecks, Gauge, Settings2
+  ListChecks, Gauge, Settings2, Flag
 } from "lucide-react";
 import { ScoringRulesPanel } from "@/components/tournament/ScoringRulesPanel";
 import { TournamentOfficialsPanel } from "./TournamentOfficialsPanel";
@@ -16,6 +16,9 @@ import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { calculateMinRosterRequirements } from "@/lib/teamLineupRules";
 import type { Tournament } from "@/types/tournament";
 import type { LifecycleReadinessReport } from "@/lib/tournamentReadiness";
+import { formatDate, fromDateTimeInputValue, toDateTimeInputValue } from "@/lib/dates";
+import { useTournamentStatusTransition } from "./useTournamentStatusTransition";
+import { endedButStillLive } from "./endedTournaments";
 
 const cardCls = "bg-card rounded-2xl border border-border p-5 shadow-sm";
 const inputCls = "w-full px-3 py-2.5 rounded-xl border border-border-strong bg-muted text-foreground text-sm outline-none focus:ring-2 focus:ring-primary transition";
@@ -34,13 +37,10 @@ const FIX_LABEL: Record<string, string> = {
   officials: "Officials",
 };
 
-const toLocalDatetimeStr = (isoStr: string | null) => {
-  if (!isoStr) return "";
-  const d = new Date(isoStr);
-  if (isNaN(d.getTime())) return "";
-  const tzOffset = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - tzOffset).toISOString().slice(0, 16);
-};
+/** Stored instant → datetime-local value in IST (the club's zone, whatever the device's). */
+const toLocalDatetimeStr = (isoStr: string | null) => toDateTimeInputValue(isoStr);
+/** datetime-local value (IST wall time) → stored ISO instant, "" when cleared or invalid. */
+const fromLocalDatetimeStr = (val: string) => fromDateTimeInputValue(val) ?? "";
 
 export interface TournamentSettingsTabProps {
   tournament: Tournament;
@@ -51,6 +51,14 @@ export interface TournamentSettingsTabProps {
   onNavigateTab?: (tab: string) => void;
   /** open and scroll to one of the collapsed sections (deep links, readiness fixes) */
   focusSection?: "team" | "rules" | "officials" | "more";
+}
+
+/** Field equality for the change check (dates, arrays and JSON configs included). */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if ((a === null || a === undefined || a === "") && (b === null || b === undefined || b === "")) return true;
+  if (typeof a === "object" && typeof b === "object" && a && b) return JSON.stringify(a) === JSON.stringify(b);
+  return false;
 }
 
 export function TournamentSettingsTab({
@@ -64,10 +72,15 @@ export function TournamentSettingsTab({
 }: TournamentSettingsTabProps) {
   const [form, setForm] = useState<Tournament>({ ...tournament });
   const [saving, setSaving] = useState(false);
-  const [transitioning, setTransitioning] = useState(false);
   const [readinessReport, setReadinessReport] = useState<LifecycleReadinessReport | null>(null);
   const [readinessModalOpen, setReadinessModalOpen] = useState(false);
-  const { session } = useAuth();
+  const showReadiness = React.useCallback((report: LifecycleReadinessReport) => {
+    setReadinessReport(report);
+    setReadinessModalOpen(true);
+  }, []);
+  // Shared with Admin Home's "ended but still live" nudge: readiness-checked, confirmed, recorded.
+  const { transition: changeStatus, transitioning } = useTournamentStatusTransition({ onReadinessReport: showReadiness });
+  const { session, isAdmin } = useAuth();
   const { recordAction } = useAdminHistory();
   const { confirm } = useConfirm();
 
@@ -76,7 +89,28 @@ export function TournamentSettingsTab({
   const [saveError, setSaveError] = useState<string | null>(null);
   const saveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
 
-  useEffect(() => { setForm({ ...tournament }); }, [tournament.id]);
+  // What the server last had. Saves send only the fields that differ from it,
+  // so a field changed elsewhere (the draw format from the Players tab, a
+  // second organiser) is never overwritten by this form's older copy.
+  const baselineRef = React.useRef<Tournament>({ ...tournament });
+  useEffect(() => {
+    baselineRef.current = { ...tournament };
+    setForm({ ...tournament });
+  }, [tournament.id]);
+  // Same tournament updated from outside: take the new values for every field
+  // this form hasn't changed.
+  useEffect(() => {
+    const before = baselineRef.current;
+    if (before.id !== tournament.id) return;
+    setForm((current) => {
+      const next = { ...current } as Record<string, unknown>;
+      for (const key of Object.keys(tournament) as (keyof Tournament)[]) {
+        if (sameValue(current[key], before[key])) next[key as string] = tournament[key];
+      }
+      return next as unknown as Tournament;
+    });
+    baselineRef.current = { ...tournament };
+  }, [tournament]);
 
   const upd = <K extends keyof Tournament>(k: K, v: Tournament[K]) => {
     setForm((p) => ({ ...p, [k]: v }));
@@ -104,20 +138,34 @@ export function TournamentSettingsTab({
       }
     }
     
-    setSaving(true);
-    const { id, created_at, archived_at, slug, ...rest } = form;
-    
-    // Sanitize empty strings to null for date columns
-    if (rest.start_date === "") rest.start_date = null;
-    if (rest.end_date === "") rest.end_date = null;
-    if (rest.form_close_date === "") rest.form_close_date = null;
+    const { id, created_at, archived_at, slug, ...all } = form;
+    const baseline = baselineRef.current as unknown as Record<string, unknown>;
+    // Only what this form changed.
+    const rest: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(all)) {
+      if (!sameValue(value, baseline[key])) rest[key] = value;
+    }
 
-    if (rest.format_family !== "TEAM") {
+    // Sanitize empty strings to null for date columns
+    for (const key of ["start_date", "end_date", "form_close_date"]) {
+      if (rest[key] === "") rest[key] = null;
+    }
+
+    if (form.format_family !== "TEAM" && baseline.tie_format_config != null) {
       rest.tie_format_config = null;
     }
 
+    if (Object.keys(rest).length === 0) {
+      setIsDirty(false);
+      setSaveError(null);
+      if (!isAutosave) toast.success("Saved");
+      return;
+    }
+
+    setSaving(true);
     try {
-      const data = await tournamentService.updateTournamentAndReturn(id, rest);
+      const data = await tournamentService.updateTournamentAndReturn(id, rest as Partial<Tournament>);
+      if (data) baselineRef.current = { ...(data as Tournament) };
       if (!isAutosave) {
         await adminService.logAction(
           `Updated tournament "${form.name}" (${form.status})`,
@@ -138,75 +186,15 @@ export function TournamentSettingsTab({
     }
   };
 
-  const transition = async (newStatus: string) => {
-    const statusLabel = newStatus === "active" ? "Live" : newStatus.charAt(0).toUpperCase() + newStatus.slice(1);
-
-    if (newStatus === "active") {
-      setTransitioning(true);
-      try {
-        const report = await tournamentService.verifyTournamentReadiness(tournament.id, "start_play");
-        if (!report.allowed) {
-          setReadinessReport(report);
-          setReadinessModalOpen(true);
-          setTransitioning(false);
-          toast.error("Tournament is not ready to go live", {
-            description: `Found ${report.blockers.length} setup blocker(s). Please review and resolve them.`,
-            duration: 8000,
-          });
-          return;
-        }
-      } catch (err: any) {
-        console.warn("Readiness pre-check warning:", err);
-      } finally {
-        setTransitioning(false);
-      }
-    }
-
-    const ok = await confirm({ title: "Confirm Status Change", description: `Move tournament to ${statusLabel}?`, confirmLabel: "Move", confirmVariant: "primary" });
-    if (!ok) return;
-
-    setTransitioning(true);
-    let data: Tournament;
-    try {
-      if (newStatus === "active") {
-        await tournamentService.transitionTournamentLifecycle(tournament.id, "start_play");
-        data = await tournamentService.fetchTournamentById(tournament.id);
-      } else {
-        data = await tournamentService.updateTournamentAndReturn(tournament.id, { status: newStatus });
-      }
-    } catch (err: any) {
-      const message = err?.message || "Could not change status";
-      if (message.includes("tournament_not_ready:") || message.includes("Cannot start_play")) {
-        try {
-          const report = await tournamentService.verifyTournamentReadiness(tournament.id, "start_play");
-          setReadinessReport(report);
-          setReadinessModalOpen(true);
-        } catch {
-          // ignore
-        }
-        toast.error("Tournament is not ready to go active", {
-          description: message.split("tournament_not_ready:")[1]?.trim() || message,
-          duration: 8000,
-        });
-      } else {
-        toast.error(message);
-      }
-      setTransitioning(false);
-      return;
-    }
-    await recordAction({
-      action_type: "update",
-      entity_type: "tournaments",
-      entity_id: tournament.id,
-      before_state: tournament,
-      after_state: data,
-      label: `Changed tournament "${tournament.name}" status to ${newStatus}`,
-    });
-    toast.success(`Status → ${statusLabel}`);
-    setForm((f) => ({ ...f, status: (data as Tournament).status }));
-    onSaved(data as Tournament);
-    setTransitioning(false);
+  const transition = async (newStatus: string, copy?: Parameters<typeof changeStatus>[2]) => {
+    const data = await changeStatus(tournament, newStatus, copy);
+    if (!data) return;
+    setForm((f) => ({ ...f, status: data.status }));
+    onSaved(data);
   };
+
+  // Still live after the last day: nudge the organiser to close it.
+  const ended = endedButStillLive({ status: form.status, end_date: form.end_date });
 
   const trashTournament = async () => {
     const live = form.status === "active";
@@ -331,11 +319,33 @@ export function TournamentSettingsTab({
 
   return (
     <div className="space-y-5">
+      {ended && (
+        <div role="status" className="flex flex-col gap-3 rounded-2xl border border-warning/50 bg-warning/10 p-4 sm:flex-row sm:items-center">
+          <Flag className="hidden h-5 w-5 shrink-0 text-warning sm:block" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm font-bold text-foreground">
+            This tournament ended on {formatDate(form.end_date)}. Mark it finished so it moves to Results.
+          </p>
+          <button
+            type="button"
+            onClick={() => void transition("completed", {
+              title: "Mark tournament finished?",
+              description: `"${form.name}" moves to Completed and shows under Results.`,
+              confirmLabel: "Mark finished",
+            })}
+            disabled={transitioning}
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-black text-primary-foreground transition disabled:opacity-50"
+          >
+            {transitioning ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
+            Mark finished
+          </button>
+        </div>
+      )}
+
       {/* Status: Draft → Live → Completed → Archived */}
       <div className={cardCls}>
         {(() => {
           const STEPS = [
-            { key: "draft", label: "Draft", hint: "Only admins can see it" },
+            { key: "draft", label: "Draft", hint: "Only organisers and admins can see it" },
             { key: "active", label: "Live", hint: "Visible to players" },
             { key: "completed", label: "Completed", hint: "Results final" },
             { key: "archived", label: "Archived", hint: "Listed under Past tournaments" },
@@ -603,8 +613,7 @@ export function TournamentSettingsTab({
               value={toLocalDatetimeStr(form.form_close_date)}
               onChange={(e) => {
                 const val = e.target.value;
-                if (!val) upd("form_close_date", "");
-                else upd("form_close_date", new Date(val).toISOString());
+                upd("form_close_date", fromLocalDatetimeStr(val));
               }}
               className={inputCls}
             />
@@ -916,34 +925,36 @@ export function TournamentSettingsTab({
       >
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className={labelCls}>Listing</label>
-              <select value={form.tournament_type} onChange={(e) => upd("tournament_type", e.target.value)} className={inputCls}>
-                <option value="open">Open (public)</option>
-                <option value="invitational">Invitational</option>
-                <option value="internal">Internal only</option>
-              </select>
-            </div>
-            <div className="space-y-2.5 sm:pt-6">
+            {/* The old "Listing" menu wrote open/invitational/internal into
+                tournament_type, which means open vs team: it could turn a team
+                event into an individual one. Nothing read the value. */}
+            <div className="space-y-2.5">
               <label className="flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" checked={!!form.show_participants} onChange={(e) => upd("show_participants", e.target.checked)} className="w-5 h-5 accent-primary rounded border-border-strong" />
                 <span className="text-sm font-bold text-soft">Show the player list publicly</span>
               </label>
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" checked={!!form.show_brackets} onChange={(e) => upd("show_brackets", e.target.checked)} className="w-5 h-5 accent-primary rounded border-border-strong" />
-                <span className="text-sm font-bold text-soft">Show the draw publicly</span>
-              </label>
+              <p className="text-xs text-muted-foreground">The draw is public once you publish it or go live.</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input type="checkbox" checked={form.counts_for_elo ?? true} onChange={(e) => upd("counts_for_elo", e.target.checked)} className="w-5 h-5 accent-primary rounded border-border-strong mt-0.5" />
-              <div>
-                <span className="text-sm font-bold text-soft block">Counts for ELO</span>
-                <span className="text-xs text-muted-foreground block">Results update players' ratings. Turn off for casual events.</span>
+            {isAdmin ? (
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={form.counts_for_elo ?? true} onChange={(e) => upd("counts_for_elo", e.target.checked)} className="w-5 h-5 accent-primary rounded border-border-strong mt-0.5" />
+                <div>
+                  <span className="text-sm font-bold text-soft block">Counts for ELO</span>
+                  <span className="text-xs text-muted-foreground block">Results update players' ratings. Turn off for casual events.</span>
+                </div>
+              </label>
+            ) : (
+              // Only admins can change this (the server reverts anyone else's change).
+              <div className="flex items-start gap-3">
+                <div>
+                  <span className="text-sm font-bold text-soft block">{form.counts_for_elo ? "Counts for ELO" : "Doesn't count for ELO"}</span>
+                  <span className="text-xs text-muted-foreground block">Ask a club admin to change this.</span>
+                </div>
               </div>
-            </label>
+            )}
             <label className="flex items-start gap-3 cursor-pointer">
               <input type="checkbox" checked={form.auto_reminders_enabled !== false} onChange={(e) => upd("auto_reminders_enabled", e.target.checked)} className="w-5 h-5 accent-primary rounded border-border-strong mt-0.5" />
               <div>
@@ -1051,7 +1062,7 @@ export function TournamentSettingsTab({
                       value={toLocalDatetimeStr(period.start)}
                       onChange={(e) => {
                         const current = [...(form.unavailable_court_periods || [])];
-                        current[idx] = { ...current[idx], start: e.target.value ? new Date(e.target.value).toISOString() : "" };
+                        current[idx] = { ...current[idx], start: fromLocalDatetimeStr(e.target.value) };
                         upd("unavailable_court_periods", current);
                       }}
                       className={`${inputCls} !py-1 text-xs`}
@@ -1064,7 +1075,7 @@ export function TournamentSettingsTab({
                       value={toLocalDatetimeStr(period.end)}
                       onChange={(e) => {
                         const current = [...(form.unavailable_court_periods || [])];
-                        current[idx] = { ...current[idx], end: e.target.value ? new Date(e.target.value).toISOString() : "" };
+                        current[idx] = { ...current[idx], end: fromLocalDatetimeStr(e.target.value) };
                         upd("unavailable_court_periods", current);
                       }}
                       className={`${inputCls} !py-1 text-xs`}

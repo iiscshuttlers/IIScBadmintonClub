@@ -2,6 +2,7 @@ import { CalendarDays, ClipboardList, EyeOff, Info, Megaphone, PartyPopper, Penc
 import { activeTickerFlyers, buildHomeBanners, type HomeBannerSource, type ResolvedHomeBanner } from "@/lib/homeBanners";
 import type { ContentKey, ContentTab } from "./contentModel";
 import { useContentStore } from "./contentStore";
+import { formatDate } from "@/lib/dates";
 
 const SOURCE: Record<HomeBannerSource, { label: string; tab: ContentTab; section: ContentKey }> = {
   banner: { label: "Home banner", tab: "home", section: "home_banners" },
@@ -128,7 +129,7 @@ export function HomePreview({ today, onJump }: { today: string; onJump: (tab: Co
               <li key={`${f.id}-${n}`} className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-soft">
                 <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="truncate">{(f.items ?? []).map((it) => it.text).join(" • ") || "Empty flyer"}</span>
-                {f.endDate && <span className="ml-auto shrink-0 text-muted-foreground">until {f.endDate}</span>}
+                {f.endDate && <span className="ml-auto shrink-0 text-muted-foreground">until {formatDate(f.endDate, { year: "auto" }) || f.endDate}</span>}
               </li>
             ))}
           </ul>

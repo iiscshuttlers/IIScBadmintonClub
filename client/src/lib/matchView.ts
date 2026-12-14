@@ -19,6 +19,7 @@
 import { friendlySlotLabel } from "./slotLabel";
 import { parseDiscipline, type Discipline } from "@/lib/tournamentRoutes";
 import { publishedSeedCount } from "@/lib/seeding";
+import { istDayKey } from "@/lib/dates";
 
 /** Columns every match surface needs; keep queries on this list. */
 export const MATCH_VIEW_COLUMNS =
@@ -272,13 +273,9 @@ export function bucketOf(v: MatchView): MatchBucket | null {
   }
 }
 
-/** Local calendar date (YYYY-MM-DD) a match belongs to: actual start, else schedule. */
+/** IST calendar date (YYYY-MM-DD) a match belongs to: actual start, else schedule. */
 export function matchDay(v: MatchView): string | null {
-  const iso = v.startedAt ?? v.scheduledAt ?? v.endedAt;
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return istDayKey(v.startedAt ?? v.scheduledAt ?? v.endedAt);
 }
 
 export interface MatchFilters {

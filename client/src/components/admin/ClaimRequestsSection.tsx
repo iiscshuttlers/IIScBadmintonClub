@@ -5,6 +5,7 @@ import { Loader2, UserCheck } from "lucide-react";
 import { playerService } from "@/services/playerService";
 import { decidePlayerClaim, fetchPendingClaimRequests, type ClaimRequest } from "@/services/identityService";
 import { PlayerMergeDialog } from "@/components/admin/PlayerMergeDialog";
+import { formatDateTime } from "@/lib/dates";
 
 /** Pending "this guest record is me" requests (WP8). Approval goes through the merge preview. */
 export function ClaimRequestsSection({ onResolved }: { onResolved?: () => void }) {
@@ -72,7 +73,7 @@ export function ClaimRequestsSection({ onResolved }: { onResolved?: () => void }
               <p className="font-bold break-words">
                 {q.data!.names[r.requester_id] ?? "Member"} → guest “{q.data!.names[r.guest_id] ?? "Guest"}”
               </p>
-              <p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString("en-IN")}</p>
+              <p className="text-xs text-muted-foreground">{formatDateTime(r.created_at)}</p>
               <p className="mt-1 italic break-words">“{r.evidence}”</p>
               {rejecting === r.id ? (
                 <div className="mt-2 space-y-2">

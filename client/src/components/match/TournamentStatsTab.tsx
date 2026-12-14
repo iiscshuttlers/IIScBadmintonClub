@@ -9,6 +9,7 @@ import { DISCIPLINES, matchPath, parseDiscipline } from "@/lib/tournamentRoutes"
 import { ChipStrip } from "@/components/match/ChipStrip";
 import { SidesVs } from "@/components/match/MatchPrimitives";
 import { usePlayerNames } from "@/hooks/queries/usePlayerNames";
+import { formatNumber } from "@/lib/utils";
 
 /**
  * Tournament Stats (cricinfo series stats / FotMob top stats). Built only
@@ -140,7 +141,7 @@ export function TournamentStatsTab({ tournamentId, finished }: { tournamentId: s
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <Tile value={stats.completed} label="Matches decided" />
             <Tile value={stats.games} label="Games played" />
-            <Tile value={stats.points.toLocaleString("en-IN")} label="Points played" />
+            <Tile value={formatNumber(stats.points)} label="Points played" />
             <Tile value={stats.deuceGames} label="Games to deuce" />
             <Tile value={stats.threeGameMatches} label="Went to 3 games" />
             <Tile value={stats.walkovers} label="Walkovers & forfeits" />

@@ -25,6 +25,7 @@ import { ChipStrip, type ChipOption } from "@/components/match/ChipStrip";
 import { ResultsByRound } from "@/components/match/ResultsByRound";
 import { useMatchPresence } from "@/hooks/queries/useCheckins";
 import { SpectatorChip } from "@/components/checkin/CheckinBits";
+import { formatTime } from "@/lib/dates";
 
 /** Supabase caps a select at 1,000 rows; no club tournament comes close. */
 const RESULTS_ALL_LIMIT = 999;
@@ -50,7 +51,7 @@ function FreshnessBar({
   watchingLive: boolean;
   onRetry: () => void;
 }) {
-  const time = updatedAt ? new Date(updatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : null;
+  const time = updatedAt ? formatTime(updatedAt) || null : null;
   const stale = watchingLive && updatedAt != null && Date.now() - updatedAt > STALE_AFTER_MS;
   let tone = "text-muted-foreground";
   let icon: ReactNode = null;
@@ -243,7 +244,7 @@ function CourtQueues({ views, presence }: { views: MatchView[]; presence: Record
                           <span className="text-muted-foreground"> · {v.discipline ?? v.categoryLabel} {v.roundName}</span>
                           <span className="block text-xs text-muted-foreground">
                             {v.scheduledAt
-                              ? `Scheduled ${new Date(v.scheduledAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+                              ? `Scheduled ${formatTime(v.scheduledAt)}`
                               : "No time set — follows the queue"}
                           </span>
                         </span>

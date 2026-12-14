@@ -13,6 +13,7 @@ import {
   type FactualStoryItem,
   type TournamentStoryDraft,
 } from "@/lib/tournamentStory";
+import { formatDate } from "@/lib/dates";
 
 const TYPE_LABEL: Record<FactualStoryItem["type"], string> = {
   champions: "Champion",
@@ -111,7 +112,7 @@ function PublishedStory({
   view: ReturnType<typeof publicStoryView>;
   tournamentId: string;
 }) {
-  const published = new Date(record.publishedAt);
+  const published = formatDate(record.publishedAt);
   return (
     <div className="space-y-4">
       {record.editorialNote && (
@@ -135,9 +136,7 @@ function PublishedStory({
       )}
       <p className="text-xs text-muted-foreground">
         Facts computed from published results ·{" "}
-        {Number.isNaN(published.getTime())
-          ? "publication date unknown"
-          : `published ${published.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`}
+        {published ? `published ${published}` : "publication date unknown"}
       </p>
     </div>
   );

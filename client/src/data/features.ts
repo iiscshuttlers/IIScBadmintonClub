@@ -485,14 +485,6 @@ export const FEATURES: Feature[] = [
     icon: "Tv2",
   },
   {
-    id: "floating-score-overlay",
-    name: "Floating Score Overlay",
-    description: "Draw-over-apps overlay that displays the live match score as a draggable bubble on top of any app. Uses Android's SYSTEM_ALERT_WINDOW permission and a foreground service to persist across app switches. Umpires can glance at the score while using other apps.",
-    category: "Native Android",
-    status: "active",
-    icon: "Smartphone",
-  },
-  {
     id: "background-service",
     name: "Umpire Background Service",
     description: "Android foreground service that keeps the scoring engine alive even when the app is minimized or the screen is locked. Shows a persistent notification with the live score and +1 point buttons for each team — umpires can score directly from the lock screen without unlocking the device.",

@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { Mail, MapPin, ExternalLink, ArrowUpRight } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
+import { currentYearIST } from "@/lib/dates";
 
 export default function Footer() {
   const [apkUrl, setApkUrl] = useState(
@@ -169,7 +170,7 @@ export default function Footer() {
         <div className="border-t border-foreground/5 pt-5">
           <div className="flex flex-col sm:flex-row justify-between items-center gap-3">
             <p className="text-muted-foreground text-xs">
-              © {new Date().getFullYear()} IISc Badminton Club. All rights reserved.
+              © {currentYearIST()} IISc Badminton Club. All rights reserved.
               <Link href="/admin">
                 <span className="text-foreground ml-1 select-none opacity-0">·</span>
               </Link>

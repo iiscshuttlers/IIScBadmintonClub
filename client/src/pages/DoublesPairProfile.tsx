@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 import type { PlayerRow as Player } from "@/types";
 import { eligibilityOf } from "@/lib/comparison";
+import { formatDate } from "@/lib/dates";
 
 interface Match {
   id: string;
@@ -268,7 +269,7 @@ export default function DoublesPairProfile() {
                       </div>
                       <div className="flex items-center justify-end mt-1">
                         <span className="text-[10px] font-bold text-muted-foreground bg-muted px-2 py-1 rounded-md max-w-[200px] truncate">
-                          {m.tname || new Date(m.created_at!).toLocaleDateString()}
+                          {m.tname || formatDate(m.created_at)}
                         </span>
                       </div>
                     </div>

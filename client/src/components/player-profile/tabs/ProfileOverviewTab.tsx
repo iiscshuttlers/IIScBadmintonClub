@@ -25,7 +25,7 @@ function FormPill({ result, index }: { result: "W" | "L"; index: number }) {
   const opacity = 1 - index * 0.15;
   return (
     <div
-      className={`w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black
+      className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black
         ${isWin ? "bg-primary text-primary-foreground" : "bg-danger/20 text-danger"}
       `}
       style={{ opacity }}
@@ -224,7 +224,7 @@ export function ProfileOverviewTab({
                 )}
                 {recentForm.length > 0 && (
                   <div className="mt-3 flex items-center gap-1.5" title="Last 5 results, latest on the right">
-                    <span className="text-[8px] uppercase tracking-[0.15em] font-black text-foreground/60 mr-0.5">
+                    <span className="text-[10px] uppercase tracking-[0.15em] font-black text-foreground/60 mr-0.5">
                       Form
                     </span>
                     {recentForm.map((r, i) => (
@@ -268,7 +268,7 @@ export function ProfileOverviewTab({
                 </div>
                 {splitStats.friendly.recentForm.length > 0 && (
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[8px] uppercase tracking-[0.15em] font-black text-foreground/60 mr-0.5">
+                    <span className="text-[10px] uppercase tracking-[0.15em] font-black text-foreground/60 mr-0.5">
                       Form
                     </span>
                     {splitStats.friendly.recentForm.map((r: any, i: number) => (
@@ -315,7 +315,7 @@ export function ProfileOverviewTab({
                     </div>
                     {splitStats.tournament.recentForm.length > 0 && (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[8px] uppercase tracking-[0.15em] font-black text-foreground/60 mr-0.5">
+                        <span className="text-[10px] uppercase tracking-[0.15em] font-black text-foreground/60 mr-0.5">
                           Form
                         </span>
                         {splitStats.tournament.recentForm.map((r: any, i: number) => (

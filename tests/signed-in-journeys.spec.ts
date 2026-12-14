@@ -228,7 +228,8 @@ test("admin dashboard lists actionable items that link to their fix", async ({ p
   // Friendly-match disputes were removed with the friendly matches table.
   await expect(page.getByRole("button", { name: /disputed results/ })).toHaveCount(0);
   await officials.click();
-  await expect(page).toHaveURL(new RegExp(`/tournament-admin\\?id=${TOURNAMENT}&tab=officials`));
+  // The tournament manager now opens inside the admin console.
+  await expect(page).toHaveURL(new RegExp(`/admin\\?id=${TOURNAMENT}&tab=officials#tournament`));
   expectNoPrivatePlayerReads(seen);
 });
 
@@ -737,7 +738,7 @@ test("viewer sees a category's entries, status line and waitlist count", async (
   });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/tournaments/${TOURNAMENT}/players?cat=MD`);
-  await expect(page.getByTestId("category-status")).toHaveText("Open · closes Tue 1 Dec, 6 PM · 2 entered · 1 on the waitlist");
+  await expect(page.getByTestId("category-status")).toHaveText("Open · closes Tue 1 Dec, 6 pm · 2 entered · 1 on the waitlist");
   await expect(page.getByText("Your entry")).toBeVisible();
   await expect(page.getByText("Looking for a partner")).toBeVisible();
   await page.screenshot({ path: "test-results/players-tab-375.png", fullPage: true });
@@ -772,7 +773,7 @@ for (const [theme, width] of [["paper", 375], ["smash", 1280]] as const) {
   });
 }
 
-test("assigned organiser (not the creator) sees the Manage menu with Umpire, Referee and Organiser", async ({ page }) => {
+test("assigned organiser (not the creator) sees the Staff menu with Umpire, Referee and Organiser", async ({ page }) => {
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
   await installApi(page, MEMBER, {
     tournaments: () => [{
@@ -791,7 +792,8 @@ test("assigned organiser (not the creator) sees the Manage menu with Umpire, Ref
   });
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto(`/tournaments/${TOURNAMENT}`);
-  const manage = page.getByRole("navigation", { name: "Tournament sections" }).getByRole("button", { name: /Manage/ });
+  // The staff menu was called "Manage" (the same word as the Manager page) until 14 Dec 2026.
+  const manage = page.getByRole("navigation", { name: "Tournament sections" }).getByRole("button", { name: /Staff/ });
   await expect(manage).toBeVisible({ timeout: 30_000 }).catch(async (e) => {
     await dumpAppErrors(page);
     await page.screenshot({ path: "test-results/organiser-manage-missing.png", fullPage: true });
@@ -804,6 +806,7 @@ test("assigned organiser (not the creator) sees the Manage menu with Umpire, Ref
   await manage.click();
   await expect(page.getByRole("menuitem", { name: "Organiser" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Umpire" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Referee" })).toBeVisible();
 });
 
 test("organiser (not admin) runs their tournament in the Tournament Manager: bye walkover, fill courts", async ({ page }) => {

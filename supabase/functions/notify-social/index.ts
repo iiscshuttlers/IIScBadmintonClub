@@ -12,83 +12,28 @@
  *   from_name     display name of the sender
  *   from_player_id players.id of the sender (for deep-link navigation)
  *   new_status    new live status of the sender (only for status_update)
+ *
+ * Deployed with verify_jwt = false: the caller is checked here (signed in,
+ * sending as themself; a follow alert only for a player they follow; a buddy
+ * request only with a pending request from them to the target, at most once a
+ * day per pair).
  */
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.10.0";
-import { SignJWT, importPKCS8 } from "https://esm.sh/jose@5.2.2";
-import { isDeadToken } from "../_shared/fcm.ts";
+import { buildPushMessage, fcmConfigured, sendToTokens } from "../_shared/fcm.ts";
 import { getNotificationTargets } from "../_shared/notifications.ts";
+import { ANDROID_CHANNELS } from "../_shared/channels.ts";
+import { callerPlayerIds, claimCooldown, getCaller } from "../_shared/auth.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const FIREBASE_SERVICE_ACCOUNT = Deno.env.get("FIREBASE_SERVICE_ACCOUNT") ?? "";
+/** One buddy-request alert per (sender, target) per day. */
+const BUDDY_REQUEST_COOLDOWN_SECONDS = 24 * 60 * 60;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, x-client-info, apikey",
 };
-
-interface ServiceAccount {
-  project_id: string;
-  client_email: string;
-  private_key: string;
-}
-
-async function getFirebaseAccessToken(sa: ServiceAccount): Promise<string> {
-  const privateKey = await importPKCS8(sa.private_key, "RS256");
-  const jwt = await new SignJWT({
-    iss: sa.client_email,
-    sub: sa.client_email,
-    aud: "https://oauth2.googleapis.com/token",
-    scope: "https://www.googleapis.com/auth/firebase.messaging",
-  })
-    .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-    .setIssuedAt()
-    .setExpirationTime("1h")
-    .sign(privateKey);
-
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(`OAuth error: ${data.error_description}`);
-  return data.access_token as string;
-}
-
-async function sendFcm(
-  fcmToken: string,
-  title: string,
-  body: string,
-  data: Record<string, string>,
-  projectId: string,
-  accessToken: string,
-): Promise<{ ok: boolean; stale: boolean }> {
-  const res = await fetch(
-    `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: {
-          token: fcmToken,
-          notification: { title, body },
-          android: {
-            priority: "high",
-            notification: { channel_id: "notify_victory" },
-          },
-          data,
-        },
-      }),
-    },
-  );
-  if (res.ok) return { ok: true, stale: false };
-  return { ok: false, stale: isDeadToken(res.status, await res.text()) };
-}
 
 type Caller = { authId: string; playerIds: string[]; name: string | null };
 // deno-lint-ignore no-explicit-any
@@ -96,27 +41,25 @@ type Admin = any;
 
 /** The signed-in caller and their player ids (a login's player id can differ from its auth id). */
 async function callerPlayer(req: Request, admin: Admin): Promise<Caller | null> {
-  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!jwt) return null;
-  const { data: { user }, error } = await admin.auth.getUser(jwt);
-  if (error || !user) return null;
-  const ids = new Set<string>([user.id]);
-  let name: string | null = null;
-  const { data: own } = await admin.from("players").select("id, full_name").eq("id", user.id).maybeSingle();
-  if (own) name = own.full_name ?? null;
-  // ilike without wildcards: "_" and "%" in an address must match literally.
-  const email = (user.email ?? "").toLowerCase().replace(/[\\%_]/g, (c: string) => `\\${c}`);
-  if (email && !/[,()]/.test(email)) {
-    const { data: byEmail } = await admin
-      .from("players")
-      .select("id, full_name")
-      .or(`email.ilike.${email},iisc_email.ilike.${email}`);
-    for (const p of byEmail ?? []) {
-      ids.add(p.id);
-      name = name ?? p.full_name ?? null;
-    }
+  const user = await getCaller(req);
+  if (!user) return null;
+  const { ids, name } = await callerPlayerIds(user, admin);
+  return { authId: user.id, playerIds: ids, name };
+}
+
+/**
+ * Is there a pending buddy request from the caller to the target? Requests
+ * live in the target's players.buddy_requests array (the buddy_requests table
+ * was dropped in 20261007000000). No such column, or a lookup error: no.
+ */
+async function hasPendingBuddyRequest(admin: Admin, caller: Caller, target: string): Promise<boolean> {
+  const { data, error } = await admin.from("players").select("buddy_requests").eq("id", target).maybeSingle();
+  if (error) {
+    console.warn("[notify-social] buddy request lookup failed (column dropped?):", error.message);
+    return false;
   }
-  return { authId: user.id, playerIds: [...ids], name };
+  const pending: unknown = data?.buddy_requests;
+  return Array.isArray(pending) && pending.some((id) => caller.playerIds.includes(String(id)));
 }
 
 /** Does the caller follow this player (subscription row, or the legacy following array)? */
@@ -181,6 +124,14 @@ serve(async (req) => {
     }
     if (type === "follow" && !(await follows(supabase, caller, to_player_id!))) {
       return new Response(JSON.stringify({ error: "You don't follow this player" }), { status: 403, headers: corsHeaders });
+    }
+    if (type === "buddy_request") {
+      if (!(await hasPendingBuddyRequest(supabase, caller, to_player_id!))) {
+        return new Response(JSON.stringify({ error: "No pending buddy request to this player" }), { status: 403, headers: corsHeaders });
+      }
+      if (!(await claimCooldown(supabase, `buddy-request:${from_player_id}:${to_player_id}`, BUDDY_REQUEST_COOLDOWN_SECONDS))) {
+        return new Response(JSON.stringify({ sent: 0, reason: "already_notified_today" }), { status: 429, headers: corsHeaders });
+      }
     }
     const from_name = caller.name ?? claimedName;
 
@@ -261,34 +212,25 @@ serve(async (req) => {
       return new Response(JSON.stringify({ sent: 0, reason: "no_tokens" }), { headers: corsHeaders });
     }
 
-    if (!FIREBASE_SERVICE_ACCOUNT) {
+    if (!fcmConfigured()) {
       throw new Error("FIREBASE_SERVICE_ACCOUNT env var is not set");
     }
 
-    const sa: ServiceAccount = JSON.parse(FIREBASE_SERVICE_ACCOUNT);
-    const accessToken = await getFirebaseAccessToken(sa);
+    const summary = await sendToTokens(
+      pushTokens.map((t) => t.token),
+      (token) =>
+        buildPushMessage({
+          token,
+          title,
+          body,
+          channel: ANDROID_CHANNELS.social,
+          data: { type: "player_profile", player_id: from_player_id ?? "" },
+        }),
+      { store: supabase },
+    );
 
-    const notifData: Record<string, string> = {
-      type: "player_profile",
-      player_id: from_player_id ?? "",
-    };
-
-    let sent = 0;
-    const staleTokens: string[] = [];
-
-    for (const { token } of pushTokens) {
-      const { ok, stale } = await sendFcm(token, title, body, notifData, sa.project_id, accessToken);
-      if (ok) sent++;
-      if (stale) staleTokens.push(token);
-    }
-
-    // Clean up stale tokens
-    for (const staleToken of staleTokens) {
-      await supabase.from("user_push_tokens").delete().eq("token", staleToken);
-    }
-
-    console.log(`[notify-social] type=${type} to=${to_player_id} sent=${sent} stale=${staleTokens.length}`);
-    return new Response(JSON.stringify({ sent }), { headers: corsHeaders });
+    console.log(`[notify-social] type=${type} to=${to_player_id} sent=${summary.sent} stale=${summary.dead}`);
+    return new Response(JSON.stringify({ sent: summary.sent }), { headers: corsHeaders });
   } catch (err) {
     console.error("[notify-social] Error:", err);
     return new Response(JSON.stringify({ error: (err as Error).message }), { status: 500, headers: corsHeaders });

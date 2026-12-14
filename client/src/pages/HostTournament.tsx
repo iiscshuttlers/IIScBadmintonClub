@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { Trophy, Plus, MapPin, LayoutDashboard, Eye, Briefcase } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchTournamentsCreatedBy } from '@/services/tournamentService';
+import { fetchTournamentsManagedBy } from '@/services/tournament/tournaments';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusChip } from '@/components/admin/TournamentHeader';
@@ -15,7 +15,7 @@ export default function HostTournament() {
     description: "Tournaments you organise.",
   });
 
-  const { session, isAdmin } = useAuth();
+  const { session, profile, isAdmin } = useAuth();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -25,12 +25,13 @@ export default function HostTournament() {
         setLoading(false);
         return;
       }
-      const data = await fetchTournamentsCreatedBy(session.user.id);
+      // Created by me, or organised by me (ORGANIZER official).
+      const data = await fetchTournamentsManagedBy([session.user.id, profile?.id ?? ""]);
       setTournaments((data as Tournament[] | null) ?? []);
       setLoading(false);
     }
     load();
-  }, [session]);
+  }, [session, profile?.id]);
 
   const createButton = (
     <Link

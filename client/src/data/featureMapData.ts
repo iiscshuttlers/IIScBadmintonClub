@@ -81,7 +81,6 @@ export const FEATURES = [
   
 export const ANDROID = [
   {n:"tv_scoreboard", d:"Full-screen scoreboard for a Smart TV/Chromecast, live via Supabase, 5s auto-refresh."},
-  {n:"floating_score_overlay", d:"Draw-over-apps score bubble using SYSTEM_ALERT_WINDOW + a foreground service."},
   {n:"umpire_bg_service", d:"Keeps scoring alive when minimized/locked; lock-screen notification with +1 buttons."},
   {n:"lock_screen_scoring", d:"Score from the notification shade; requires device unlock to prevent mis-taps."},
   {n:"exact_match_alarms", d:"AlarmManager fires a reminder 15 min before a match, even app-closed."},

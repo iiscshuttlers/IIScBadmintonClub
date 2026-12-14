@@ -16,16 +16,14 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "types": ["vite/client", "node", "vite-plugin-pwa/client"],
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["client/src/*"],
-      "@shared/*": ["shared/*"],
-      "@assets/*": ["attached_assets/*"]
+      "@/*": ["./client/src/*"],
+      "@shared/*": ["./shared/*"],
+      "@assets/*": ["./attached_assets/*"]
     }
   },
   "include": [
     "client/src",
-    "server",
     "shared",
     "vite.config.ts",
     "capacitor.config.ts"

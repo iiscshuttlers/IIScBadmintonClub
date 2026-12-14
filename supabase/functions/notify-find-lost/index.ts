@@ -1,185 +1,133 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.10.0";
-import { SignJWT, importPKCS8 } from "https://esm.sh/jose@5.2.2";
-import { isDeadToken } from "../_shared/fcm.ts";
+/**
+ * notify-find-lost: tell the club about a new Find & Lost post (in-app row +
+ * push to players with push and "Announcements" on).
+ *
+ * Deployed with verify_jwt = false (config.toml), so the caller is checked
+ * here: a signed-in player, and only for their own post. Title, type and
+ * author come from find_lost_posts, never from the request. Each post is
+ * announced once, and only within a day of being posted.
+ *
+ * Body: { post_id }. An older app sends { type, title, author_name, author_id }
+ * without an id: then the caller's newest post of the last 10 minutes is used
+ * (their identity comes from the token, not author_id).
+ */
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { getNotificationTargets } from "../_shared/notifications.ts";
+import { buildPushMessage, sendToTokens } from "../_shared/fcm.ts";
+import { ANDROID_CHANNELS } from "../_shared/channels.ts";
+import { callerPlayerIds, claimCooldown, getCaller } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const FIREBASE_SERVICE_ACCOUNT = Deno.env.get("FIREBASE_SERVICE_ACCOUNT") ?? "";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_POST_AGE_MS = 24 * 60 * 60 * 1000;
+const LEGACY_LOOKBACK_MS = 10 * 60 * 1000;
+/** Once per post: longer than MAX_POST_AGE_MS, so a post is never announced twice. */
+const ONCE_SECONDS = 7 * 24 * 60 * 60;
 
-interface ServiceAccount {
-  project_id: string;
-  client_email: string;
-  private_key: string;
+interface Post {
+  id: string;
+  type: string;
+  title: string;
+  author_id: string;
+  created_at: string;
+  resolved: boolean | null;
 }
 
-async function getFirebaseAccessToken(sa: ServiceAccount): Promise<string> {
-  const privateKey = await importPKCS8(sa.private_key, "RS256");
-
-  const jwt = await new SignJWT({
-    iss: sa.client_email,
-    sub: sa.client_email,
-    aud: "https://oauth2.googleapis.com/token",
-    scope: "https://www.googleapis.com/auth/firebase.messaging",
-  })
-    .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-    .setIssuedAt()
-    .setExpirationTime("1h")
-    .sign(privateKey);
-
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(`Firebase token error: ${data.error_description}`);
-  }
-  return data.access_token;
-}
-
-async function sendFcm(
-  token: string,
-  title: string,
-  body: string,
-  data: Record<string, string>,
-  projectId: string,
-  accessToken: string,
-): Promise<{ ok: boolean; stale: boolean }> {
-  const res = await fetch(
-    `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: {
-          token,
-          notification: { title, body },
-          android: {
-            priority: "high",
-            notification: { channel_id: "notify_whistle" },
-          },
-          data,
-        },
-      }),
-    },
-  );
-  if (res.ok) return { ok: true, stale: false };
-  return { ok: false, stale: isDeadToken(res.status, await res.text()) };
-}
-
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    const { type, title, author_name, author_id } = await req.json() as {
-      type: "lost" | "found";
-      title: string;
-      author_name: string;
-      author_id: string;
-    };
+    const caller = await getCaller(req);
+    if (!caller) return json({ error: "Sign in required" }, 401);
 
-    if (!type || !title || !author_name || !author_id) {
-      return new Response(
-        JSON.stringify({ error: "type, title, author_name, and author_id are required" }),
-        { status: 400, headers: corsHeaders },
-      );
-    }
+    const body = (await req.json().catch(() => ({}))) as { post_id?: unknown; title?: unknown };
+    const supabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+    const me = await callerPlayerIds(caller, supabase);
 
-    const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
-
-    // Fetch players to check notification preference
-    // If pref_notify_find_lost doesn't exist, this fails, so we catch it
-    let targetUserIds: string[] | null = null;
-    const { data: optInPlayers, error: prefError } = await supabase
-      .from("players")
-      .select("id")
-      .neq("id", author_id)
-      .neq("pref_notify_find_lost", false); // treat null/true as opt-in
-
-    if (!prefError && optInPlayers) {
-      targetUserIds = optInPlayers.map(p => p.id);
+    let post: Post | null = null;
+    if (typeof body.post_id === "string") {
+      if (!UUID_RE.test(body.post_id)) return json({ error: "post_id must be a post id" }, 400);
+      const { data, error } = await supabase
+        .from("find_lost_posts")
+        .select("id, type, title, author_id, created_at, resolved")
+        .eq("id", body.post_id)
+        .maybeSingle();
+      if (error) throw new Error(`post lookup failed: ${error.message}`);
+      post = data as Post | null;
     } else {
-      console.warn("[notify-find-lost] Could not filter by pref_notify_find_lost, broadcasting to everyone except author:", prefError);
+      // Older app: no id. Take the caller's own newest post of the last few minutes.
+      let q = supabase
+        .from("find_lost_posts")
+        .select("id, type, title, author_id, created_at, resolved")
+        .in("author_id", me.ids)
+        .gte("created_at", new Date(Date.now() - LEGACY_LOOKBACK_MS).toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (typeof body.title === "string" && body.title.trim()) q = q.eq("title", body.title.trim());
+      const { data, error } = await q;
+      if (error) throw new Error(`post lookup failed: ${error.message}`);
+      post = ((data ?? [])[0] as Post | undefined) ?? null;
     }
 
-    // Determine notification message
-    const notifTitle = type === "lost" ? "🔍 Item Lost" : "✅ Item Found";
-    const notifBody = type === "lost"
-      ? `${author_name} posted a lost item: ${title}`
-      : `${author_name} posted a found item: ${title}`;
+    if (!post) return json({ error: "Post not found" }, 404);
+    if (!me.ids.includes(post.author_id)) return json({ error: "You can only announce your own post" }, 403);
+    if (post.resolved) return json({ sent: 0, reason: "resolved" });
+    if (Date.now() - Date.parse(post.created_at) > MAX_POST_AGE_MS) return json({ sent: 0, reason: "too_old" });
+    if (!(await claimCooldown(supabase, `find-lost:${post.id}`, ONCE_SECONDS))) {
+      return json({ sent: 0, reason: "already_announced" });
+    }
 
-    // Create in-app notifications for all target users
-    const notifRecipients = targetUserIds ||
-      (await supabase.from("players").select("id")).data?.map(p => p.id) || [];
+    const { data: author } = await supabase.from("players").select("full_name").eq("id", post.author_id).maybeSingle();
+    const authorName = (author?.full_name ?? me.name ?? "").trim() || "A member";
+    const isLost = post.type === "lost";
+    const notifTitle = isLost ? "🔍 Item Lost" : "✅ Item Found";
+    const notifBody = `${authorName} posted a ${isLost ? "lost" : "found"} item: ${post.title}`;
 
-    const filteredRecipients = notifRecipients.filter(id => id !== author_id);
-    if (filteredRecipients.length > 0) {
-      await supabase.from("notifications").insert(
-        filteredRecipients.map(userId => ({
+    // Everyone but the author's own player rows.
+    const { data: everyone, error: playersErr } = await supabase.from("players").select("id");
+    if (playersErr) throw new Error(`players lookup failed: ${playersErr.message}`);
+    const recipients = (everyone ?? []).map((p: { id: string }) => p.id).filter((id) => !me.ids.includes(id));
+
+    if (recipients.length > 0) {
+      const { error: notifErr } = await supabase.from("notifications").insert(
+        recipients.map((userId) => ({
           user_id: userId,
           title: notifTitle,
           message: notifBody,
           type: "find_lost",
-          link: "/hub?tab=lost-found"
-        }))
+          link: "/hub?tab=lost-found",
+        })),
       );
+      if (notifErr) console.error("[notify-find-lost] in-app insert failed:", notifErr.message);
     }
 
-    // Fetch tokens
-    let tokensQuery = supabase.from("user_push_tokens").select("token, user_id").neq("user_id", author_id);
-    if (targetUserIds) {
-      tokensQuery = tokensQuery.in("user_id", targetUserIds);
-    }
+    // Push: master push switch + "Announcements" (club notices).
+    const { pushTokens } = await getNotificationTargets(supabase, recipients, "pref_notify_whistle");
+    if (pushTokens.length === 0) return json({ sent: 0, reason: "no_tokens" });
 
-    const { data: tokens } = await tokensQuery;
+    const summary = await sendToTokens(
+      pushTokens.map((t) => t.token),
+      (token) =>
+        buildPushMessage({
+          token,
+          title: notifTitle,
+          body: notifBody,
+          channel: ANDROID_CHANNELS.news,
+          data: { action: "view_find_lost", type: "find_lost_post" },
+        }),
+      { store: supabase, concurrency: 10 },
+    );
 
-    if (!tokens || tokens.length === 0) {
-      return new Response(JSON.stringify({ sent: 0, reason: "no_tokens" }), { headers: corsHeaders });
-    }
-
-    if (!FIREBASE_SERVICE_ACCOUNT) {
-      throw new Error("FIREBASE_SERVICE_ACCOUNT env var is not set");
-    }
-
-    const sa: ServiceAccount = JSON.parse(FIREBASE_SERVICE_ACCOUNT);
-    const accessToken = await getFirebaseAccessToken(sa);
-
-    const notifData: Record<string, string> = {
-      action: "view_find_lost",
-      type: "find_lost_post"
-    };
-
-    let sent = 0;
-    const staleTokens: string[] = [];
-    
-    // Deduplicate tokens
-    const uniqueTokens = [...new Set(tokens.map((t) => t.token as string))];
-
-    for (const token of uniqueTokens) {
-      const { ok, stale } = await sendFcm(token, notifTitle, notifBody, notifData, sa.project_id, accessToken);
-      if (ok) sent++;
-      if (stale) staleTokens.push(token);
-    }
-
-    // Clean up stale tokens
-    for (const staleToken of staleTokens) {
-      await supabase.from("user_push_tokens").delete().eq("token", staleToken);
-    }
-
-    console.log(`[notify-find-lost] sent=${sent} stale=${staleTokens.length}`);
-    return new Response(JSON.stringify({ sent }), { headers: corsHeaders });
-  } catch (err: any) {
+    console.log(`[notify-find-lost] post=${post.id} sent=${summary.sent} dead=${summary.dead}`);
+    return json({ sent: summary.sent });
+  } catch (err) {
     console.error("[notify-find-lost] Error:", err);
-    return new Response(JSON.stringify({ error: err.message }), { status: 500, headers: corsHeaders });
+    return json({ error: (err as Error)?.message ?? String(err) }, 500);
   }
 });

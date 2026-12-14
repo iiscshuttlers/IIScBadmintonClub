@@ -32,6 +32,8 @@ import {
   type SetInput,
 } from "./tournamentMatchesLogic";
 import { friendlySlotLabel } from "@/lib/slotLabel";
+import { MatchService } from "@/services/matchService";
+import { formatDateTime, fromDateTimeInputValue, toDateTimeInputValue } from "@/lib/dates";
 
 const COURT_PRESETS = ["C1", "C2", "C3"];
 
@@ -60,11 +62,22 @@ export function MatchStatusChip({ match }: { match: { status: string; scheduled_
   return <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-muted text-muted-foreground whitespace-nowrap">PENDING</span>;
 }
 
+/** A bracket label short enough for a button. */
+function shortSide(label: string | null | undefined, fallback: string): string {
+  const name = friendlySlotLabel(label ?? fallback);
+  return name.length > 18 ? name.slice(0, 17) + "…" : name;
+}
+
 export interface TournamentMatchesTabProps {
   tournament: Tournament;
   matches: TournamentMatch[];
   activeCategory: string;
   isMasterAdmin: boolean;
+  /**
+   * Admins and the tournament's organisers (everyone who can open the
+   * Manager): undo, reset, umpire assignment. The server checks the same.
+   */
+  canManage?: boolean;
   allPlayers?: any[];
   load: () => Promise<void>;
   setMatches: React.Dispatch<React.SetStateAction<TournamentMatch[]>>;
@@ -79,6 +92,7 @@ export function TournamentMatchesTab({
   matches,
   activeCategory,
   isMasterAdmin,
+  canManage = true,
   allPlayers,
   load,
   setMatches,
@@ -156,7 +170,40 @@ export function TournamentMatchesTab({
     }
   };
 
+  /** Names for the walkover prompts (bracket labels, "Side 1/2" when empty). */
+  const sideNames = (matchId: string) => {
+    const m = matches.find((x) => x.id === matchId);
+    return {
+      t1: friendlySlotLabel(m?.team1_label ?? "Side 1"),
+      t2: friendlySlotLabel(m?.team2_label ?? "Side 2"),
+    };
+  };
+
+  /** Undo straight from the toast: a mis-tapped walkover is one tap away from fixed. */
+  const undoAction = (matchId: string) => ({
+    label: "Undo",
+    onClick: async () => {
+      try {
+        await undoTournamentMatchRpc(matchId);
+        toast.success("Walkover undone");
+        await load();
+      } catch (err: any) {
+        toast.error(err?.message ?? "Could not undo");
+      }
+    },
+  });
+
   const submitWalkover = async (matchId: string, winningSide: 0 | 1 | 2) => {
+    const { t1, t2 } = sideNames(matchId);
+    const ok = await confirm({
+      title: winningSide === 0 ? "Record a double walkover?" : "Record a walkover?",
+      description: winningSide === 0
+        ? `Neither ${t1} nor ${t2} turned up. Nobody advances and the next round gets a bye.`
+        : `${winningSide === 1 ? t1 : t2} advances; ${winningSide === 1 ? t2 : t1} didn't show.`,
+      confirmLabel: winningSide === 0 ? "Double walkover" : `Walkover to ${winningSide === 1 ? t1 : t2}`,
+      confirmVariant: "danger",
+    });
+    if (!ok) return;
     setActingOn(matchId);
     try {
       await recordTournamentWalkover({
@@ -164,7 +211,10 @@ export function TournamentMatchesTab({
         p_winner_side: winningSide,
         p_umpire_id: null,
       });
-      toast.success(winningSide === 0 ? "Double Walkover recorded" : "Walkover recorded");
+      toast.success(winningSide === 0 ? "Double walkover recorded" : `Walkover: ${winningSide === 1 ? t1 : t2} advances`, {
+        action: undoAction(matchId),
+        duration: 10000,
+      });
       await load();
     } catch (error: any) {
       toast.error(error.message);
@@ -174,6 +224,14 @@ export function TournamentMatchesTab({
   };
 
   const assignBye = async (matchId: string, winningSide: 1 | 2) => {
+    const { t1, t2 } = sideNames(matchId);
+    const ok = await confirm({
+      title: "Give a bye?",
+      description: `${winningSide === 1 ? t1 : t2} goes through without playing.`,
+      confirmLabel: `Bye to ${winningSide === 1 ? t1 : t2}`,
+      confirmVariant: "primary",
+    });
+    if (!ok) return;
     setActingOn(matchId);
     try {
       await recordTournamentWalkover({
@@ -181,7 +239,7 @@ export function TournamentMatchesTab({
         p_winner_side: winningSide,
         p_umpire_id: null,
       });
-      toast.success("BYE assigned");
+      toast.success("BYE assigned", { action: undoAction(matchId), duration: 10000 });
       await load();
     } catch (error: any) {
       toast.error(error.message);
@@ -192,8 +250,8 @@ export function TournamentMatchesTab({
 
   const undoTournamentMatch = async (id: string) => {
     const ok = await confirm({
-      title: "Undo Tournament Match",
-      description: "Are you sure you want to undo this tournament match? This will clear the score, reset the bracket slot, and revert ELO for all players.",
+      title: "Undo this result?",
+      description: "The score (or walkover) is cleared, the next-round slot goes back to \"Winner of …\", any ELO change is reversed and the match is scheduled again.",
       confirmLabel: "Undo Match",
       confirmVariant: "danger",
     });
@@ -246,11 +304,8 @@ export function TournamentMatchesTab({
 
   const saveSchedule = async () => {
     if (!editSchedule) return;
-    let isoAt = editSchedule.at || null;
-    if (isoAt) {
-      const d = new Date(isoAt);
-      if (!isNaN(d.getTime())) isoAt = d.toISOString();
-    }
+    // The datetime-local value is IST wall time, whatever the device's zone.
+    const isoAt = fromDateTimeInputValue(editSchedule.at);
 
     const match = matches.find((m) => m.id === editSchedule.matchId);
     const court = cleanCourt(editSchedule.court);
@@ -419,7 +474,7 @@ export function TournamentMatchesTab({
                           {m.scheduled_at && (
                             <span className="text-[10px] text-muted-foreground flex items-center gap-1">
                               <CalendarDays className="w-3 h-3" />
-                              {new Date(m.scheduled_at).toLocaleString("en-IN", { weekday: "short", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                              {formatDateTime(m.scheduled_at, { weekday: "short", year: "auto" })}
                             </span>
                           )}
                         </div>
@@ -482,6 +537,7 @@ export function TournamentMatchesTab({
                         <div className="mt-2">
                           <MatchScoreDisplay
                             sets_history={m.sets_history}
+                            result_note={(m as { result_note?: string | null }).result_note}
                             team1_label={friendlySlotLabel(m.team1_label ?? "Team 1")}
                             team2_label={friendlySlotLabel(m.team2_label ?? "Team 2")}
                             winner_side={m.winner_side}
@@ -510,11 +566,11 @@ export function TournamentMatchesTab({
                             </button>
                             <button onClick={() => submitWalkover(m.id, 1)} disabled={busy}
                               className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-border-strong text-muted-foreground hover:bg-muted transition">
-                              <SkipForward className="w-3 h-3" /> W/O T1
+                              <SkipForward className="w-3 h-3" /> W/O → {shortSide(m.team1_label, "Side 1")}
                             </button>
                             <button onClick={() => submitWalkover(m.id, 2)} disabled={busy}
                               className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-border-strong text-muted-foreground hover:bg-muted transition">
-                              <SkipForward className="w-3 h-3" /> W/O T2
+                              <SkipForward className="w-3 h-3" /> W/O → {shortSide(m.team2_label, "Side 2")}
                             </button>
                             <button onClick={() => submitWalkover(m.id, 0)} disabled={busy}
                               className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-danger/40 text-danger hover:bg-danger/20 transition">
@@ -522,15 +578,15 @@ export function TournamentMatchesTab({
                             </button>
                             <button onClick={() => assignBye(m.id, 1)} disabled={busy}
                               className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-info/25 text-info hover:bg-info/10 transition">
-                              <SkipForward className="w-3 h-3" /> BYE T1
+                              <SkipForward className="w-3 h-3" /> Bye → {shortSide(m.team1_label, "Side 1")}
                             </button>
                             <button onClick={() => assignBye(m.id, 2)} disabled={busy}
                               className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-info/25 text-info hover:bg-info/10 transition">
-                              <SkipForward className="w-3 h-3" /> BYE T2
+                              <SkipForward className="w-3 h-3" /> Bye → {shortSide(m.team2_label, "Side 2")}
                             </button>
                           </>
                         )}
-                        {m.status === "completed" && !isByeMatch && (
+                        {(m.status === "completed" || m.status === "walkover") && !isByeMatch && (
                           <button
                             onClick={() => setCorrecting({ id: m.id, t1: m.team1_label ?? "Side 1", t2: m.team2_label ?? "Side 2" })}
                             className="flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] text-[11px] font-bold rounded-lg border border-primary/50 text-primary hover:bg-primary/5 transition"
@@ -539,7 +595,7 @@ export function TournamentMatchesTab({
                             <ShieldCheck className="w-3 h-3" /> Correct
                           </button>
                         )}
-                        {m.status === "completed" && isMasterAdmin && (
+                        {(m.status === "completed" || m.status === "walkover") && canManage && (
                           <>
                             <button onClick={() => undoTournamentMatch(m.id)} disabled={busy}
                               className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-danger text-danger hover:bg-danger/30 transition">
@@ -591,12 +647,7 @@ export function TournamentMatchesTab({
                         {!isByeMatch && (
                           <>
                             <button onClick={() => {
-                              let localAt = "";
-                              if (m.scheduled_at) {
-                                const d = new Date(m.scheduled_at);
-                                const pad = (n: number) => n.toString().padStart(2, '0');
-                                localAt = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-                              }
+                              const localAt = toDateTimeInputValue(m.scheduled_at);
                               const court = cleanCourt(m.court_number);
                               setEditSchedule({ matchId: m.id, court, at: localAt, otherCourt: court !== "" && !COURT_PRESETS.includes(court) });
                             }}
@@ -611,9 +662,9 @@ export function TournamentMatchesTab({
                         )}
                       </div>
 
-                      {isMasterAdmin && !isByeMatch && (
+                      {canManage && !isByeMatch && (
                         <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-dashed border-border-strong/40">
-                          {(isMasterAdmin || session?.user?.id === m.umpired_by) && m.status !== "completed" && (
+                          {m.status !== "completed" && m.status !== "walkover" && (
                             <button onClick={() => setAssignUmpire({ matchId: m.id, umpireId: m.umpired_by ?? "" })}
                               className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-border-strong text-muted-foreground hover:bg-muted transition">
                               <Users className="w-3 h-3" /> Umpire
@@ -631,8 +682,15 @@ export function TournamentMatchesTab({
                               if (!ok) return;
                               setActingOn(m.id);
                               try {
-                                await undoTournamentMatchRpc(m.id);
-                                toast.success("Match result undone through the audited bracket rollback");
+                                if (m.status === "completed" || m.status === "walkover") {
+                                  await undoTournamentMatchRpc(m.id);
+                                  toast.success("Match result undone through the audited bracket rollback");
+                                } else {
+                                  // A live match with no result: back to scheduled and off the live board.
+                                  await adminUpdateTournamentMatch(m.id, { status: "scheduled" }, "Reset a live match that has no result");
+                                  await MatchService.removeLiveMatch(m.id).catch(() => {});
+                                  toast.success("Match reset to scheduled");
+                                }
                                 await load();
                               } catch (error: any) {
                                 toast.error(error.message);
@@ -712,7 +770,7 @@ export function TournamentMatchesTab({
                           </div>
                         </div>
                       )}
-                      {isByeMatch && m.status !== "completed" && isMasterAdmin && (
+                      {isByeMatch && m.status !== "completed" && canManage && (
                         <button onClick={async () => {
                           setActingOn(m.id);
                           const wSide = m.team1_label === "BYE" ? 2 : 1;
@@ -894,7 +952,7 @@ export function TournamentMatchesTab({
                           </div>
                           <div className="flex-1">
                             <label className={labelCls}><CalendarDays className="w-3 h-3 inline mr-1" />Date & Time</label>
-                            <input type="datetime-local" value={editSchedule!.at ? editSchedule!.at.slice(0, 16) : ""}
+                            <input type="datetime-local" value={editSchedule!.at ?? ""}
                               onChange={(e) => setEditSchedule((p) => p && ({ ...p, at: e.target.value }))}
                               className={inputCls} />
                           </div>
@@ -990,7 +1048,7 @@ export function TournamentMatchesTab({
                     <div key={i} className={`grid grid-cols-4 gap-0 px-3 py-2 border-t border-border ${!row.found ? "bg-danger/20" : ""}`}>
                       <span className="font-bold text-soft">{row.matchCode}</span>
                       <span className="text-muted-foreground">{row.court || <span className="text-soft">—</span>}</span>
-                      <span className="text-muted-foreground">{row.at ? new Date(row.at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : <span className="text-soft">—</span>}</span>
+                      <span className="text-muted-foreground">{row.at ? (formatDateTime(row.at, { year: "auto" }) || row.at) : <span className="text-soft">—</span>}</span>
                       <span className={row.found && !row.wrongCategory ? "text-primary font-bold" : "text-danger font-bold"}>
                         {!row.found ? "✗ Not found" : row.wrongCategory ? "⚠️ Wrong Category" : "✓ Found"}
                       </span>

@@ -401,13 +401,9 @@ export const hubService = {
     };
   },
 
-  async notifyFindLost(params: {
-    type: string;
-    title: string;
-    author_name: string;
-    author_id: string;
-  }): Promise<void> {
-    await supabase.functions.invoke("notify-find-lost", { body: params });
+  /** Announce a new post. The function reads its title, type and author from the post. */
+  async notifyFindLost(postId: string): Promise<void> {
+    await supabase.functions.invoke("notify-find-lost", { body: { post_id: postId } });
   },
 };
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
+import { currentYearIST } from "@/lib/dates";
 
 interface GameStatsTabProps {
   playingLevel: string;
@@ -118,7 +119,7 @@ export function GameStatsTab({
             className="w-full px-4 py-3 rounded-xl border border-border-strong bg-muted text-foreground focus:ring-2 focus:ring-primary outline-none"
           >
             <option value="" disabled>Select Year</option>
-            {Array.from({ length: 40 }, (_, i) => new Date().getFullYear() - i).map((year) => (
+            {Array.from({ length: 40 }, (_, i) => currentYearIST() - i).map((year) => (
               <option key={year} value={year}>{year}</option>
             ))}
           </select>

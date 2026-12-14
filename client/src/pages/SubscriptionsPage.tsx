@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { subscriptionService, type TournamentSubscription, type PlayerSubscription } from "@/services/subscriptionService";
 import { PLAYER_PUBLIC_COLUMNS } from "@/lib/playerColumns";
 import { friendlySlotLabel } from "@/lib/slotLabel";
+import { formatDateTime } from "@/lib/dates";
 
 export default function SubscriptionsPage() {
   const { session, profile, refreshProfile } = useAuth();
@@ -506,7 +507,7 @@ export default function SubscriptionsPage() {
                             </span>
                             {m?.scheduled_at && (
                               <span className="text-[10px] font-bold text-muted-foreground">
-                                {new Date(m.scheduled_at).toLocaleDateString()} {new Date(m.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                {formatDateTime(m.scheduled_at, { year: "auto" })}
                               </span>
                             )}
                           </div>

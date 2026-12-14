@@ -16,10 +16,10 @@ import { supabase } from "@/lib/supabase";
 import { appPathFromUrl } from "@/lib/deepLink";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { GuestGate } from "@/components/GuestGate";
+import { PlayerPublicHeader } from "@/components/player-profile/PlayerPublicHeader";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { PwaInstallPrompt } from "./components/pwa/PwaInstallPrompt";
-import { PwaUpdatePrompt } from "./components/pwa/PwaUpdatePrompt";
 import Navigation from "./components/Navigation";
 import Footer from "./components/Footer";
 import { LegacyPulseRedirect } from "./components/routing/LegacyPulseRedirect";
@@ -54,6 +54,7 @@ import { ScrollProgress } from "./components/layout/ScrollProgress";
 import { ScrollToTop } from "./components/layout/ScrollToTop";
 import { RoutePersistence } from "./components/layout/RoutePersistence";
 import { PageViewTracker } from "./components/layout/PageViewTracker";
+import { WebUpdateWatcher } from "./components/layout/WebUpdateWatcher";
 import { AppProviders } from "./AppProviders";
 
 // NotFound is eagerly loaded (tiny, always needed as fallback)
@@ -132,7 +133,8 @@ function AppRoutes() {
   const [location] = useLocation();
 
   return (
-    <ErrorBoundary fallback={<PageErrorFallback />}>
+    // resetKey: after one screen crashes, moving to another screen renders again.
+    <ErrorBoundary fallback={<PageErrorFallback />} resetKey={location}>
       <Suspense fallback={<PageSkeleton />}>
         {/* Plain keyed div with a CSS fade (.route-enter). The old framer-motion
             AnimatePresence mode="wait" wrapper left pages stuck near opacity 0
@@ -206,7 +208,7 @@ function AppRoutes() {
             return null;
           }} />
           <Route path="/player/:id">
-            <GuestGate feature="Player Profile">
+            <GuestGate feature="Player Profile" preview={<PlayerPublicHeader />}>
               <ErrorBoundary fallback={<PageErrorFallback />}>
                 <PlayerProfile />
               </ErrorBoundary>
@@ -496,6 +498,7 @@ function AppContent() {
               <ScrollToTop />
               <RoutePersistence />
               <PageViewTracker />
+              <WebUpdateWatcher />
               <GlobalAuthGuard />
               {!location.startsWith("/tv") && <OnboardingTour />}
               <ScrollProgress />

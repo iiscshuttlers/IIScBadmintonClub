@@ -40,9 +40,17 @@ function Loading({ children }: { children: ReactNode }) {
  * set_tournament_round_rule). Admins who did not create the tournament use the
  * Manager. Team events keep their teams in the Manager.
  */
-/** The tournament's creator gets the set-up tools (the database lets them write these). */
-export function canHostSetup(tournament: { id?: string; created_by?: string | null } | null | undefined, userId: string | null | undefined): boolean {
-  return !!tournament?.id && !!userId && tournament.created_by === userId;
+/**
+ * The set-up tools (entries, scoring rules): the creator, and ORGANIZER
+ * officials, whom the database also lets write them (manager policies on
+ * participants and round rules, 20261205160000).
+ */
+export function canHostSetup(
+  tournament: { id?: string; created_by?: string | null } | null | undefined,
+  userId: string | null | undefined,
+  organiser = false,
+): boolean {
+  return !!tournament?.id && !!userId && (organiser || tournament.created_by === userId);
 }
 
 /** The Registration view: host, plus ORGANIZER officials (the RPCs check rights again). */
@@ -53,7 +61,7 @@ export function canManageRegistration(tournament: any, userId: string | null | u
 export function HostSetupSections({ tournament, heading = true, organiser = false }: { tournament: any; heading?: boolean; organiser?: boolean }) {
   const { session } = useAuth();
   const userId = session?.user?.id;
-  const isHost = canHostSetup(tournament, userId);
+  const isHost = canHostSetup(tournament, userId, organiser);
   const registration = canManageRegistration(tournament, userId, organiser);
   if (!isHost && !registration) return null;
 

@@ -17,6 +17,7 @@ import { themeColorFor, withAlpha, type ThemeColorToken } from "@/lib/themeColor
 import { downloadCSV } from "@/utils/csvUtils";
 import { TournamentMatchesTab } from "./TournamentMatchesTab";
 import type { Tournament, TournamentMatch, RoundRule } from "@/types/tournament";
+import { formatDate, formatDateTime, formatTime, istDayKey, todayIST } from "@/lib/dates";
 
 const cardCls = "bg-card rounded-2xl border border-border p-5 shadow-sm";
 
@@ -32,7 +33,7 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
   const [matches, setMatches] = useState<TournamentMatch[]>([]);
   const [_roundRules, setRoundRules] = useState<RoundRule[]>([]);
   const [loading, setLoading] = useState(true);
-  const [scheduleDate, setScheduleDate] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [scheduleDate, setScheduleDate] = useState<string>(() => todayIST());
   const [activeCategory, setActiveCategory] = useState(() => {
     const hash = window.location.hash.replace("#", "");
     const parts = hash.split("/");
@@ -142,12 +143,12 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
   const printDailySchedulePDF = async () => {
     const dateMatches = matches.filter(m => {
       if (!m.scheduled_at) return false;
-      const mDate = new Date(m.scheduled_at).toISOString().split("T")[0];
-      return mDate === scheduleDate;
+      // The IST day the match is on, not the UTC one (which is the day before until 05:30 IST).
+      return istDayKey(m.scheduled_at) === scheduleDate;
     });
 
     if (!dateMatches.length) {
-      toast.error(`No matches scheduled for ${scheduleDate}`);
+      toast.error(`No matches scheduled for ${formatDate(scheduleDate)}`);
       return;
     }
 
@@ -168,10 +169,7 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
     ];
 
     const rows = dateMatches.map((m, idx) => {
-      const scheduleStr = new Date(m.scheduled_at!).toLocaleString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+      const scheduleStr = formatTime(m.scheduled_at);
 
       let scoreStr = "-";
       if (m.status === "walkover") {
@@ -195,7 +193,7 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
       ];
     });
 
-    const sheetName = `Schedule - ${scheduleDate}`;
+    const sheetName = `Schedule - ${formatDate(scheduleDate)}`;
     const filename = `${tournament.name.replace(/\s+/g, '_')}_schedule_${scheduleDate}`;
     // The PDF is printed on white paper, so resolve colours from the light "paper" theme.
     const paperCard = themeColorFor("paper", "card");
@@ -225,9 +223,9 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
   const printDailyScheduleImage = async () => {
     const dateMatches = matches.filter(m => {
       if (!m.scheduled_at) return false;
-      return new Date(m.scheduled_at).toISOString().split("T")[0] === scheduleDate;
+      return istDayKey(m.scheduled_at) === scheduleDate;
     });
-    if (!dateMatches.length) { toast.error(`No matches scheduled for ${scheduleDate}`); return; }
+    if (!dateMatches.length) { toast.error(`No matches scheduled for ${formatDate(scheduleDate)}`); return; }
 
     dateMatches.sort((a, b) => {
       const catA = a.category || "", catB = b.category || "";
@@ -239,7 +237,7 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
 
     const header = ["Sr. No", "Category", "Time", "Court", "Match", "Round", "Team 1", "Team 2", "Score / Result"];
     const rows = dateMatches.map((m, idx) => {
-      const scheduleStr = new Date(m.scheduled_at!).toLocaleString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      const scheduleStr = formatTime(m.scheduled_at);
       let scoreStr = "-";
       if (m.status === "walkover") scoreStr = `W/O (${m.winner_side === 1 ? m.team1_label : m.team2_label})`;
       else if (m.sets_history?.length) scoreStr = m.sets_history.join(", ");
@@ -247,7 +245,7 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
       return [(idx + 1).toString(), m.category, scheduleStr, m.court_number ? `Court ${m.court_number}` : "-", m.match_code || "", m.round_name || `Round ${m.round}`, m.team1_label || "TBD", m.team2_label || "TBD", scoreStr];
     });
 
-    const sheetName = `Schedule - ${scheduleDate}`;
+    const sheetName = `Schedule - ${formatDate(scheduleDate)}`;
     const filename = `${tournament.name.replace(/\s+/g, '_')}_schedule_${scheduleDate}`;
     await exportToImage([{ name: sheetName, data: [header, ...rows] }], filename);
   };
@@ -265,14 +263,7 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
 
     const rows = catMatches.map((m) => {
       const scheduleStr = m.scheduled_at
-        ? new Date(m.scheduled_at).toLocaleString("en-IN", {
-            weekday: "short",
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })
+        ? formatDateTime(m.scheduled_at, { weekday: "short" })
         : "TBD";
 
       const courtStr = m.court_number ? `Court ${m.court_number}` : "";
@@ -304,7 +295,7 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
   if (!matches.length) return (
     <div className={`${cardCls} text-center py-10`}>
       <Swords className="w-10 h-10 text-soft mx-auto mb-3" />
-      <p className="text-muted-foreground font-bold">No bracket yet. Go to Participants tab and click Generate Bracket.</p>
+      <p className="text-muted-foreground font-bold">No draw yet. Make it from the Players tab (Generate draw), then it shows here.</p>
     </div>
   );
 
@@ -374,7 +365,11 @@ export function TournamentBracketTab({ tournament, isMasterAdmin }: TournamentBr
 
           {/* Admin Actions */}
           <div className="flex flex-wrap gap-2 w-full">
-            <button onClick={() => setShowBulkSchedule(true)}
+            <button onClick={() => {
+              // The bulk scheduler lives in the List view: switch to it so the button never does nothing.
+              setViewMode("list");
+              setShowBulkSchedule(true);
+            }}
               className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-info text-xs font-black text-info hover:bg-info/30 transition min-w-[120px]">
               <CalendarDays className="w-3.5 h-3.5 shrink-0" /> Bulk Schedule
             </button>

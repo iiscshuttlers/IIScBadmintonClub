@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { Clock, ExternalLink, MapPin, Trophy } from "lucide-react";
 import type { AutoAnnouncement } from "@/lib/autoAnnouncements";
+import { formatDateTime } from "@/lib/dates";
 
 /**
  * Body of a Feed post built from tournament data. Everything is rendered as
@@ -27,7 +28,7 @@ export function AutoPostBody({ post, compact = false }: { post: AutoAnnouncement
           {post.closesAt && (
             <span className="flex items-center gap-1.5 text-warning font-semibold">
               <Clock className="w-3.5 h-3.5" aria-hidden />
-              Closes {new Date(post.closesAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+              Closes {formatDateTime(post.closesAt)}
             </span>
           )}
         </div>
@@ -46,6 +47,24 @@ export function AutoPostBody({ post, compact = false }: { post: AutoAnnouncement
             </li>
           ))}
         </ul>
+      )}
+
+      {post.climbers && post.climbers.length > 0 && (
+        <div>
+          <p className="text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">Biggest climbers</p>
+          <ul className="space-y-1" aria-label="Biggest climbers in the club ranking">
+            {post.climbers.map((c) => (
+              <li key={c.name} className="flex items-center gap-2 leading-snug">
+                <span className="w-8 shrink-0 font-black tabular-nums text-success" aria-hidden>▲{c.up}</span>
+                <span className="min-w-0">
+                  <span className="text-soft font-semibold">{c.name}</span>
+                  <span className="text-muted-foreground"> now #{c.rank}</span>
+                  <span className="sr-only">, up {c.up} {c.up === 1 ? "place" : "places"}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {post.actions.length > 0 && (

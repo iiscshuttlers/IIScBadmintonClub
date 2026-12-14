@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { BwfMatchState } from "@/types/umpire";
 import { Loader2, ArrowLeft, X } from "lucide-react";
 import { fetchLiveMatchesRow, subscribeToTvScoreboard } from "@/services/matchService";
+import { formatTime } from "@/lib/dates";
 
 export default function TvScoreboard() {
   const { matchId } = useParams<{ matchId: string }>();
@@ -15,8 +16,7 @@ export default function TvScoreboard() {
   // Live clock
   useEffect(() => {
     const tick = () => {
-      const now = new Date();
-      setClock(now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }));
+      setClock(formatTime(new Date(), { clock: "24h", seconds: true }));
     };
     tick();
     const id = setInterval(tick, 1000);

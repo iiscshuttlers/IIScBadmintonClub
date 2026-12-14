@@ -1,23 +1,30 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useSearch } from "wouter";
 import { App as CapacitorApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { rememberTournamentReturnRoute, routeKey } from "@/lib/routeContinuity";
+import { parseSavedRoute, routeToRestore, serialiseRoute } from "@/lib/routeRestore";
 
 const ROUTE_KEY = "iiscshuttlers:last_route";
 
-// Routes we never want to restore into (transient / redirect-only entry points)
-const NO_RESTORE = new Set(["/", "/join", "/404"]);
+/** The Android app, or the website installed as an app (both relaunch at "/"). */
+function launchedAsApp(): boolean {
+  if (Capacitor.isNativePlatform()) return true;
+  try {
+    return ["standalone", "fullscreen", "minimal-ui"].some((mode) => window.matchMedia(`(display-mode: ${mode})`).matches);
+  } catch {
+    return false;
+  }
+}
 
 /**
- * Persists the current route to localStorage and restores it on a cold start.
+ * Persists the current route and, in the app, reopens it on a cold start.
  *
- * Both the Android (Capacitor WebView) and the desktop PWA relaunch at "/",
- * losing the user's place. On the first render after a cold start we detect
- * that we've landed on the default entry point ("/") and, if a meaningful
- * route was saved from a previous session, navigate back to it.
- *
- * We only restore when the app opened at "/", so explicit URLs (shared links,
- * deep links, browser refresh on a specific page) are always respected.
+ * The Android app and an installed web app relaunch at "/", losing the
+ * user's place, so they reopen the last screen if it was left in the last
+ * few hours (lib/routeRestore). A browser tab that opens "/" asked for Home
+ * and stays there; explicit URLs (shared links, deep links, refresh) are
+ * always respected.
  */
 export function RoutePersistence() {
   const [location, setLocation] = useLocation();
@@ -41,11 +48,12 @@ export function RoutePersistence() {
     if (location !== "/") return;
 
     try {
-      const saved = localStorage.getItem(ROUTE_KEY);
-      if (saved && !NO_RESTORE.has(saved.split("?")[0].split("#")[0])) {
-        // replace so the "/" cold-start entry doesn't sit in history
-        setLocation(saved, { replace: true });
-      }
+      const target = routeToRestore(parseSavedRoute(localStorage.getItem(ROUTE_KEY)), {
+        launchedAsApp: launchedAsApp(),
+        now: Date.now(),
+      });
+      // replace so the "/" cold-start entry doesn't sit in history
+      if (target) setLocation(target, { replace: true });
     } catch {
       // localStorage unavailable (private mode, etc.) — nothing to restore
     }
@@ -57,7 +65,7 @@ export function RoutePersistence() {
     const saveState = () => {
       try {
         const full = routeKey(location, window.location.search, window.location.hash);
-        localStorage.setItem(ROUTE_KEY, full);
+        localStorage.setItem(ROUTE_KEY, serialiseRoute(full, Date.now()));
         rememberTournamentReturnRoute(full);
       } catch {
         // ignore write failures

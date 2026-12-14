@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Preferences } from "@capacitor/preferences";
 import { supabase } from "@/lib/supabase";
 import { computeTournamentStatus } from "@/lib/tournaments";
-import { buildAdminActionCards, countDelayedMatches, countScheduleConflicts, type AdminActionCard, type TournamentActionInput } from "@/lib/adminActions";
+import { buildAdminActionCards, countDelayedMatches, countScheduleConflicts, type AdminActionCard, type AdminQueues, type TournamentActionInput } from "@/lib/adminActions";
 import { parseOfflineQueue } from "@/lib/umpire/offlineQueue";
 import type { UnavailableCourtPeriod } from "@/lib/courtConflicts";
+import { todayIST } from "@/lib/dates";
 
 const OFFLINE_QUEUE_KEY = "umpire_offline_queue_v1"; // same key as useOfflineUmpireSync
 
@@ -12,6 +13,57 @@ async function countRows(query: PromiseLike<{ count: number | null; error: unkno
   const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
+}
+
+/** A count that may fail on its own (a table missing on an older schema): null, never 0. */
+async function maybeCount(query: PromiseLike<{ count: number | null; error: unknown }>): Promise<number | null> {
+  try {
+    const { count, error } = await query;
+    return error ? null : count ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+// Tables newer than the generated types are read through an untyped client.
+const anyDb = supabase as unknown as { from: (t: string) => any };
+
+async function adminQueues(now = new Date()): Promise<AdminQueues> {
+  const since3d = new Date(now.getTime() - 3 * 86_400_000).toISOString();
+  // Tournament start dates are IST calendar days.
+  const weekAhead = todayIST(new Date(now.getTime() + 7 * 86_400_000));
+  const today = todayIST(now);
+  const head = { count: "exact", head: true } as const;
+  const [pendingRegistrations, pendingClaims, unapprovedPlayers, newFeedback, openReports, failedDeliveries, drafts] = await Promise.all([
+    maybeCount(anyDb.from("tournament_registrations").select("id", head).eq("status", "pending")),
+    maybeCount(anyDb.from("player_claim_requests").select("id", head).eq("status", "pending")),
+    maybeCount(supabase.from("players").select("id", head).eq("is_approved", false).eq("is_guest", false).is("deleted_at", null)),
+    maybeCount(anyDb.from("user_feedback").select("id", head).eq("status", "new")),
+    maybeCount(anyDb.from("user_reports").select("id", head).eq("status", "open")),
+    maybeCount(anyDb.from("scheduled_notifications").select("id", head).eq("status", "failed").gte("created_at", since3d)),
+    supabase
+      .from("tournaments")
+      .select("id, name, start_date")
+      .eq("status", "draft")
+      .gte("start_date", today)
+      .lte("start_date", weekAhead)
+      .then((r) => (r.error ? null : r.data), () => null),
+  ]);
+  return {
+    pendingRegistrations,
+    pendingClaims,
+    unapprovedPlayers,
+    newFeedback,
+    openReports,
+    failedDeliveries,
+    draftsStartingSoon: drafts
+      ? drafts.map((t) => ({
+          id: t.id,
+          name: t.name ?? "A tournament",
+          days: Math.max(0, Math.round((Date.parse(String(t.start_date)) - Date.parse(today)) / 86_400_000)),
+        }))
+      : null,
+  };
 }
 
 async function unsyncedOnThisDevice(): Promise<number | null> {
@@ -79,18 +131,23 @@ export function useAdminActionItems(enabled: boolean) {
     refetchOnWindowFocus: true,
     retry: 1,
     queryFn: async (): Promise<AdminActionCard[]> => {
-      const [tournaments, guestIdentities, unsynced] = await Promise.all([
+      const recentGuests = new Date(Date.now() - 14 * 86_400_000).toISOString();
+      const [tournaments, guestIdentities, unsynced, queues] = await Promise.all([
         tournamentInputs(),
+        // New guests only: genuine outside entrants stay guests for good, so
+        // counting every guest kept this card up permanently.
         countRows(
-          supabase.from("players").select("id", { count: "exact", head: true }).eq("is_guest", true).is("deleted_at", null),
+          supabase.from("players").select("id", { count: "exact", head: true }).eq("is_guest", true).is("deleted_at", null).gte("created_at", recentGuests),
         ),
         unsyncedOnThisDevice(),
+        adminQueues(),
       ]);
       // Plain array of plain objects: the query cache is persisted.
       return buildAdminActionCards({
         tournaments,
         guestIdentities,
         unsyncedOnThisDevice: unsynced,
+        queues,
       });
     },
   });

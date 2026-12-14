@@ -29,6 +29,7 @@ import {
   possibleKinds,
   settledKind,
 } from "@/lib/pairRules";
+import { formatDate } from "@/lib/dates";
 
 type Mode = "players" | "pairs";
 type Ranks = { overall: number; singles: number; doubles: number; mixed: number };
@@ -693,8 +694,6 @@ function TapeRow({
   );
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-
 /** A past meeting as a small scoreboard: side A on top, game scores in columns. */
 function MeetingCard({ meeting: m, labelOf }: { meeting: ComparisonMeeting; labelOf: (ids: string[]) => string }) {
   const { row } = m;
@@ -703,7 +702,7 @@ function MeetingCard({ meeting: m, labelOf }: { meeting: ComparisonMeeting; labe
   const w = winnerOf(row);
   const aWon = w == null ? null : w === m.aSide;
   const games = gamesFromA(row.score, m.aSide);
-  const date = row.date ? dateFormat.format(new Date(row.date)) : null;
+  const date = row.date ? formatDate(row.date) || null : null;
   const rawScore = !games.length && row.score ? row.score.replace(/\s*\[.*\]/, "") : null;
 
   const card = (

@@ -1,4 +1,5 @@
 import { DISCIPLINE_LABELS, type MatchView } from "@/lib/matchView";
+import { addDays, formatDate, todayIST } from "@/lib/dates";
 
 /**
  * Presentation grouping for match lists, modelled on how BWF results pages
@@ -38,18 +39,13 @@ export function groupByEventRound(views: MatchView[]): MatchGroup[] {
   return Array.from(groups.values());
 }
 
-function ymd(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** "Today" / "Tomorrow" / "Yesterday", else "Sat 15 Nov". `day` is local YYYY-MM-DD. */
+/** "Today" / "Tomorrow" / "Yesterday", else "Sat, 15 Nov". `day` is an IST YYYY-MM-DD. */
 export function dayChipLabel(day: string, now: Date = new Date()): string {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const offset = (n: number) => ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n));
-  if (day === offset(0)) return "Today";
-  if (day === offset(1)) return "Tomorrow";
-  if (day === offset(-1)) return "Yesterday";
-  return new Date(`${day}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  const today = todayIST(now);
+  if (day === today) return "Today";
+  if (day === addDays(today, 1)) return "Tomorrow";
+  if (day === addDays(today, -1)) return "Yesterday";
+  return formatDate(day, { weekday: "short", year: "never" });
 }
 
 /** Courts that currently host a live match (plain array, sorted naturally). */

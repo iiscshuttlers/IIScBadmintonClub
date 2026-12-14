@@ -5,25 +5,17 @@ export async function optimizeImage(
 ): Promise<File> {
   let blob: Blob = file;
 
-  // Handle HEIC/HEIF files if the CDN script is loaded
-  if (
-    file.name.toLowerCase().endsWith(".heic") ||
-    file.name.toLowerCase().endsWith(".heif") ||
-    file.type === "image/heic"
-  ) {
-    if (typeof window !== "undefined" && (window as any).heic2any) {
-      try {
-        const result = await (window as any).heic2any({
-          blob: file,
-          toType: "image/jpeg",
-          quality: 0.8,
-        });
-        blob = Array.isArray(result) ? result[0] : result;
-      } catch (e) {
-        console.error("HEIC conversion failed", e);
-      }
-    } else {
-      console.warn("heic2any script not loaded, uploading original file");
+  // iPhone photos (HEIC/HEIF) can't be drawn on a canvas in most browsers:
+  // convert them to JPEG first. The converter (~1.3 MB) loads only here.
+  // It used to come from a CDN <script> in index.html pinned to a version
+  // that never existed (heic2any@0.1.1), so it silently never loaded.
+  if (isHeic(file)) {
+    try {
+      const { default: heic2any } = await import("heic2any");
+      const result = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.8 });
+      blob = Array.isArray(result) ? result[0] : result;
+    } catch (e) {
+      console.error("HEIC conversion failed, uploading the original file", e);
     }
   }
 
@@ -79,4 +71,10 @@ export async function optimizeImage(
 
     img.src = url;
   });
+}
+
+/** HEIC/HEIF by extension or type (Android often reports an empty type). */
+export function isHeic(file: Pick<File, "name" | "type">): boolean {
+  const name = file.name.toLowerCase();
+  return name.endsWith(".heic") || name.endsWith(".heif") || file.type === "image/heic" || file.type === "image/heif";
 }

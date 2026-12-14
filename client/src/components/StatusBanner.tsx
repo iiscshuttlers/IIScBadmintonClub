@@ -5,6 +5,7 @@ import { activeTickerFlyers } from "@/lib/homeBanners";
 import { feedService } from "@/services/feedService";
 import { Link, useLocation } from "wouter";
 import { X } from "lucide-react";
+import { addDays, daysBetween, formatDate, todayIST } from "@/lib/dates";
 
 type Holiday = { date: string; name: string };
 type Event = {
@@ -83,14 +84,8 @@ export default function StatusBanner() {
         // Same rules the admin Content hub previews with (lib/homeBanners).
         setDynamicFlyers(activeTickerFlyers(baseFlyers, announcements) as DynamicFlyer[]);
 
-        const today = new Date().toLocaleDateString("en-CA", {
-          timeZone: "Asia/Kolkata",
-        });
-        const tomorrowDate = new Date();
-        tomorrowDate.setDate(tomorrowDate.getDate() + 1);
-        const tomorrow = tomorrowDate.toLocaleDateString("en-CA", {
-          timeZone: "Asia/Kolkata",
-        });
+        const today = todayIST();
+        const tomorrow = addDays(today, 1);
 
         const msgs: BannerMessage[] = [];
 
@@ -115,14 +110,9 @@ export default function StatusBanner() {
         holidays.forEach((h: Holiday) => {
           if (!h.date) return;
           if (h.date !== today && h.date !== tomorrow) {
-            const diff =
-              (new Date(h.date).getTime() - new Date(today).getTime()) /
-              (1000 * 3600 * 24);
+            const diff = daysBetween(today, h.date);
             if (diff === 2) {
-              const readable = new Date(h.date).toLocaleDateString("en-IN", {
-                day: "numeric",
-                month: "short",
-              });
+              const readable = formatDate(h.date, { year: "never" });
               msgs.push({
                 text: `📅 Courts closed on ${readable} — ${h.name}`,
                 colorClass: "text-primary-foreground font-bold drop-shadow-sm",
@@ -134,9 +124,7 @@ export default function StatusBanner() {
         // 2. Events
         events.forEach((e: Event) => {
           if (!e.date) return;
-          const diff =
-            (new Date(e.date).getTime() - new Date(today).getTime()) /
-            (1000 * 3600 * 24);
+          const diff = daysBetween(today, e.date);
           if (diff >= 0 && diff <= 7) {
             msgs.push({
               text: `🎉 Upcoming: ${e.title}`,

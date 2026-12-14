@@ -3,6 +3,15 @@ import type { BwfMatchState, CardTarget, CardType } from "@/types/umpire";
 
 interface UmpireStoreState {
   match: BwfMatchState | null;
+  /**
+   * Which match the state above belongs to (tournament match id, or the
+   * friendly id). The engine reuses the store only when this is the match it
+   * was opened for; anything else is reset first, so opening match B can never
+   * show (or auto-save) match A.
+   */
+  matchKey: string | null;
+  /** The result of the match in the store has been saved. */
+  hasSaved: boolean;
   cards: Record<CardTarget, CardType[]>;
   
   // Modals & Overlays
@@ -32,6 +41,8 @@ interface UmpireStoreState {
 
   // Actions
   setMatch: (match: BwfMatchState | null) => void;
+  setMatchKey: (key: string | null) => void;
+  setHasSaved: (saved: boolean) => void;
   updateMatch: (updates: Partial<BwfMatchState>) => void;
   setCards: (cards: Record<CardTarget, CardType[]>) => void;
   
@@ -61,6 +72,8 @@ interface UmpireStoreState {
 
 const initialState = {
   match: null,
+  matchKey: null as string | null,
+  hasSaved: false,
   cards: { t1p1: [], t1p2: [], t2p1: [], t2p2: [] } as Record<CardTarget, CardType[]>,
   
   showLog: false,
@@ -89,6 +102,8 @@ export const useUmpireStore = create<UmpireStoreState>((set) => ({
   ...initialState,
   
   setMatch: (match) => set({ match }),
+  setMatchKey: (matchKey) => set({ matchKey }),
+  setHasSaved: (hasSaved) => set({ hasSaved }),
   updateMatch: (updates) => set((state) => ({ 
     match: state.match ? { ...state.match, ...updates } : null 
   })),

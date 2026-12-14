@@ -38,9 +38,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
         client={queryClient}
         persistOptions={{
           persister,
-          // Bumped when cached shapes change for privacy reasons: discards
-          // caches written before player contact details were restricted.
-          buster: "player-contact-privacy-1",
+          // Discards the saved cache whenever the build changes, so new code
+          // never reads data shaped by an older build (and the old privacy
+          // bust of "player-contact-privacy-1" still applies).
+          buster: `player-contact-privacy-1:${import.meta.env.VITE_BUILD_ID ?? "dev"}`,
           dehydrateOptions: {
             // Queries holding private data opt out with meta: { persist: false }.
             // Same as the library default (successful queries) plus the opt-out.

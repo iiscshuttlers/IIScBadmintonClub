@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import { istParts } from "@/lib/dates";
 
 export interface PersonalMatch {
   id: string;
@@ -182,7 +183,7 @@ export function usePlayerPersonal(playerId: string | undefined) {
           id: m.id,
           tournament_id: m.tournament_id,
           tournament_name: m.tournaments?.name ?? "Tournament",
-          tournament_year: startDate ? new Date(startDate).getFullYear() : null,
+          tournament_year: startDate ? istParts(startDate)?.year ?? null : null,
           category: m.category,
           group: categoryGroup(m.category),
           round_name: m.round_name,

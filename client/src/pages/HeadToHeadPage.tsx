@@ -24,6 +24,7 @@ import {
   settledKind,
   type Gender,
 } from "@/lib/pairRules";
+import { formatDate } from "@/lib/dates";
 
 /**
  * Compare any two players or any two pairs (WP8):
@@ -320,7 +321,7 @@ export default function HeadToHeadPage() {
 }
 
 function MeetingRow({ m, aName }: { m: ComparisonMeeting; aName: string }) {
-  const date = m.row.date ? new Date(m.row.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Date unknown";
+  const date = formatDate(m.row.date) || "Date unknown";
   const outcome =
     m.eligibility === "excluded"
       ? `Not counted — ${m.excludedReason}`

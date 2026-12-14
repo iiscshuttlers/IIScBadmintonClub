@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { AdminLoading, AdminEmptyState } from "../AdminPanel";
+import { fileDateStamp, formatDate } from "@/lib/dates";
 
 /** Message of a caught error (the services throw Error / PostgrestError). */
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -171,7 +172,7 @@ export function PlayersManager() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `players_export_${new Date().toISOString().split("T")[0]}.csv`;
+    a.download = `players_export_${fileDateStamp()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -753,7 +754,7 @@ export function PlayersManager() {
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-foreground">{u.email}</div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      Account Created: {new Date(u.created_at).toLocaleDateString()}
+                      Account Created: {formatDate(u.created_at)}
                     </div>
                   </div>
                   <div className="flex gap-2 shrink-0">
@@ -834,6 +835,19 @@ export function PlayersManager() {
                           {p.is_retired && (
                             <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-danger/10 text-danger whitespace-nowrap">
                               Retired
+                            </span>
+                          )}
+                          {/* Every admin sees the role; only master admins can change it. */}
+                          {!isMainAdmin && p.role && p.role !== "user" && (
+                            <span
+                              className={cn(
+                                "text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider whitespace-nowrap border",
+                                p.role === "master_admin" ? "bg-danger/10 text-danger border-danger/20" :
+                                p.role === "admin" ? "bg-warning/10 text-warning border-warning/20" :
+                                "bg-primary/10 text-primary border-primary/20",
+                              )}
+                            >
+                              {p.role === "master_admin" ? "Master admin" : p.role === "admin" ? "Admin" : "Umpire"}
                             </span>
                           )}
                           {isMainAdmin && (

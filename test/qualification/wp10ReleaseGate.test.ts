@@ -165,11 +165,12 @@ describe("WP10 integrated release gate", () => {
   });
 
   it("keeps manual team-tie winner changes locked out of direct table writes", () => {
-    const teamService = read("client/src/services/teamService.ts");
+    // teamService is composed from services/team/*; tie methods live in ties.ts.
+    const teamService = read("client/src/services/team/ties.ts");
     const manager = read("client/src/components/admin/TeamTournamentManager.tsx");
 
     const resolveStart = teamService.indexOf("async resolveTieWithScores");
-    const resolveEnd = teamService.indexOf("async getTournamentConfigForLineup", resolveStart);
+    const resolveEnd = teamService.indexOf("async createTieRpc", resolveStart);
     const resolveBody = teamService.slice(resolveStart, resolveEnd);
     expect(resolveBody).toContain("coordinated tie recalculation RPC");
     expect(resolveBody).not.toContain(".from('tournament_matches')");

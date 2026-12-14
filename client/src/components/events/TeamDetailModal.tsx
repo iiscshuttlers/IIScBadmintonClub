@@ -466,7 +466,7 @@ export function TeamDetailModal({
                               </span>
                             )}
                             {member.player.is_guest && (
-                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-muted-strong text-soft">
+                              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-muted-strong text-soft">
                                 Guest
                               </span>
                             )}

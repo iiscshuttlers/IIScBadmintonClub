@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchAceTraining } from "@/services/aceService";
 import { Dumbbell, ActivitySquare, Target, AlertTriangle } from "lucide-react";
+import { formatDate } from "@/lib/dates";
 
 export function TrainingSection() {
   const { session } = useAuth();
@@ -92,7 +93,7 @@ export function TrainingSection() {
                         <p className="text-xs text-muted-foreground capitalize">{session.type} • {session.duration_mins} mins</p>
                       </div>
                       <div className="bg-muted-strong px-2 py-1 rounded text-xs font-medium text-soft">
-                        {new Date(session.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                        {formatDate(session.date, { year: "auto" })}
                       </div>
                     </div>
                   ))}

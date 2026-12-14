@@ -1,5 +1,6 @@
 import { AlertTriangle, ArrowRight, Bell, CalendarDays, CheckCircle2, Home, Info, ListChecks, Megaphone, Plus, Wrench } from "lucide-react";
-import { activeTickerFlyers, buildHomeBanners, isoDay, todayIST } from "@/lib/homeBanners";
+import { activeTickerFlyers, buildHomeBanners, isoDay } from "@/lib/homeBanners";
+import { todayIST } from "@/lib/dates";
 import { contentAttention, pollStatus, type ContentKey, type ContentTab } from "./contentModel";
 import { useContentStore } from "./contentStore";
 import { HomePreview } from "./HomePreview";

@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { currentYearIST } from "@/lib/dates";
 
 /**
  * Start a new tournament from a past one: copies format/settings, per-round
@@ -31,7 +32,7 @@ export const CLONED_COLUMNS = [
   "auto_reminders_enabled",
 ] as const;
 
-export function cloneName(name: string, year = new Date().getFullYear()): string {
+export function cloneName(name: string, year = currentYearIST()): string {
   const base = name.replace(/\s*\(copy\)\s*$/i, "").trim();
   // "Invicta 2025" → "Invicta 2026"; otherwise append "(copy)".
   const m = base.match(/^(.*?)(\b(?:19|20)\d{2}\b)(.*)$/);
@@ -45,7 +46,7 @@ export function buildClonePayload(src: Record<string, any>, createdBy: string | 
   return {
     ...payload,
     name: cloneName(src.name ?? "Tournament"),
-    year: new Date().getFullYear(),
+    year: currentYearIST(),
     status: "draft",
     created_by: createdBy ?? null,
   };

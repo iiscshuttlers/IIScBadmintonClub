@@ -1,4 +1,5 @@
 import { courtKey } from "@/lib/matchView";
+import { formatTime } from "@/lib/dates";
 
 export interface CourtScheduledMatch {
   id: string;
@@ -202,8 +203,7 @@ export function suggestAlternativeSlots(
 
       if (!conflicts.has(targetMatch.id)) {
         // No conflicts found for this slot!
-        const dateObj = new Date(candTime);
-        const timeLabel = dateObj.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const timeLabel = formatTime(candTime);
         const courtLabel = c.toUpperCase().startsWith("C") ? c : `Court ${c}`;
         suggestions.push({
           court: c,

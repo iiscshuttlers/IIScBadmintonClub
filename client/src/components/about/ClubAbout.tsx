@@ -159,7 +159,7 @@ export function ClubAbout() {
                   )}
                 </button>
                 <div className="min-w-0 w-full">
-                  <span className="inline-block text-[9px] font-black text-primary uppercase tracking-widest mb-1 px-2 py-0.5 bg-primary/20 rounded-full border border-primary/20">
+                  <span className="inline-block text-[10px] font-black text-primary uppercase tracking-widest mb-1 px-2 py-0.5 bg-primary/20 rounded-full border border-primary/20">
                     {member.title}
                   </span>
                   {member.playerId ? (

@@ -19,6 +19,7 @@ import {
 import { courtLabel } from "@/lib/matchView";
 import { useCheckinAction, useTournamentReadiness, type CheckinTournament, type TournamentReadiness } from "@/hooks/queries/useCheckins";
 import { PresenceChip, SmallButton } from "./CheckinBits";
+import { istDayKey, todayIST } from "@/lib/dates";
 
 /**
  * Player side of check-in: the "I'm here" panel and each match's
@@ -29,15 +30,11 @@ import { PresenceChip, SmallButton } from "./CheckinBits";
 const CLOSED = new Set(["draft", "deleted", "completed", "archived"]);
 const EXPIRY_WARN_MS = 10 * 60_000;
 
-function localDay(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** Match day: a match of theirs is scheduled today, or play spans today. */
+/** Match day (IST): a match of theirs is scheduled today, or play spans today. */
 export function isMatchDay(mine: ReadinessMatch[], tournament: CheckinTournament | null, now: number): boolean {
   if (!tournament || CLOSED.has(tournament.status ?? "")) return false;
-  const today = localDay(new Date(now));
-  if (mine.some((m) => m.scheduled_at && localDay(new Date(m.scheduled_at)) === today)) return true;
+  const today = todayIST(now);
+  if (mine.some((m) => m.scheduled_at && istDayKey(m.scheduled_at) === today)) return true;
   if (tournament.status === "active") return true;
   const start = tournament.start_date ?? null;
   const end = tournament.end_date ?? tournament.start_date ?? null;

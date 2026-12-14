@@ -172,19 +172,18 @@ export const adminService = {
     if (error) throw error;
   },
 
+  /**
+   * Roles change only through set_player_role, which allows master admins
+   * only and keeps the last master admin. (There used to be a fallback here
+   * that wrote players.role directly whenever the RPC refused, so a plain
+   * admin could promote anyone, themselves included.)
+   */
   async updatePlayerRole(playerId: string, role: string): Promise<void> {
     const { error } = await supabase.rpc("set_player_role", {
       p_id: playerId,
       p_role: role,
     });
-    if (error) {
-      // Fallback direct update if RPC is missing
-      const { error: directErr } = await supabase
-        .from("players")
-        .update({ role })
-        .eq("id", playerId);
-      if (directErr) throw directErr;
-    }
+    if (error) throw error;
   },
 
   async updatePlayerRetirement(playerId: string, isRetired: boolean): Promise<void> {
@@ -353,10 +352,21 @@ export const adminService = {
     );
   },
 
+  /**
+   * Every row of a table, read in pages of 1000: a plain select stops at the
+   * API's 1000-row cap without saying so, so big tables were cut short.
+   */
   async exportTable(tableName: string): Promise<Record<string, Json>[]> {
-    const { data, error } = await untypedTables.from(tableName).select("*");
-    if (error) throw error;
-    return data ?? [];
+    const page = 1000;
+    const rows: Record<string, Json>[] = [];
+    for (let from = 0; ; from += page) {
+      const { data, error } = await untypedTables.from(tableName).select("*").range(from, from + page - 1);
+      if (error) throw error;
+      rows.push(...((data ?? []) as Record<string, Json>[]));
+      if (!data || data.length < page) break;
+      if (rows.length >= 200_000) break; // safety stop
+    }
+    return rows;
   },
 
   async getNotificationQueueStats(): Promise<{ unsent: number; sent: number }> {

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ShieldCheck, ShieldX, Search, Loader2 } from "lucide-react";
 import { verifyCertificate, type VerifiedCertificate } from "@/lib/certificateRegistry";
 import { PLACEMENT_META, expandCategory, formatCertDate } from "@/lib/certificate";
+import { formatDate } from "@/lib/dates";
 
 function CertificateResult({ cert }: { cert: VerifiedCertificate }) {
   const meta = PLACEMENT_META[cert.placement];
@@ -29,7 +30,7 @@ function CertificateResult({ cert }: { cert: VerifiedCertificate }) {
         {cert.event_date && <p>{formatCertDate(cert.event_date)}</p>}
       </div>
       <p className="text-xs text-muted-foreground">
-        Issued {new Date(cert.issued_at).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+        Issued {formatDate(cert.issued_at, { month: "long" })}
       </p>
     </div>
   );

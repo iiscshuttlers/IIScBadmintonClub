@@ -1,12 +1,11 @@
 import { useState, useEffect, useRef } from "react";
+import { useHistoryStep } from "@/hooks/useHistoryStep";
 import { useLiveSiteData } from "@/hooks/useMatches";
 import { isByeLabel } from "@/lib/umpire/umpireStateLogic";
 import { 
   fetchActiveTournamentId, 
   getLiveMatchesFromSiteData, 
-  fetchMatchScoreAndSets, 
   fetchRecentCompletedMatches, 
-  fetchStoredPointLog,
   subscribeToLiveMatches 
 } from "@/services/matchService";
 import { teamService } from "@/services/teamService";
@@ -14,13 +13,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { UmpireEngine } from "./UmpireEngine";
 import { BwfMatchState, MatchEditState } from "@/types/umpire";
 import { Play, Tv2, AlertTriangle, Swords, Lock, CalendarX, ChevronDown, ChevronUp, Clock, Hash, Search, Filter, CheckCircle2, User, Trophy } from "lucide-react";
-import { format } from "date-fns";
 import { useUmpireStore } from "@/store/umpireStore";
 import { fetchSiteData } from "@/lib/siteData";
 import { BeautifulScoreDisplay } from "@/components/feed/BeautifulScoreDisplay";
 import { UmpireTournamentTab, type TournamentMatchForUmpire } from "./UmpireTournamentTab";
 import { toast } from "sonner";
-import { recoverMatchFromTournamentRow, splitSets } from "@/lib/umpire/resumeRecovery";
+import { loadResumeState, type ResumableRow } from "@/lib/umpire/resumeMatch";
+import { useMyOfficialTournamentIds } from "@/hooks/queries/useMyOfficialTournaments";
+import { fetchActiveTournamentIdAmong } from "@/services/tournament/tournaments";
 import { RecentMatchCard, type RecentMatchData } from "./RecentMatchCard";
 
 const SETUP_STORAGE_KEY = "umpire_setup_matches_v1";
@@ -53,7 +53,11 @@ export function UmpireTab({
     })();
     return () => { cancelled = true; };
   }, [tournamentId, profile?.id]);
-  const hasElevatedRole = hasGlobalElevatedRole || isTournamentOfficial;
+  // Officials added to a tournament (no club umpire role) can run its matches too.
+  const officialIdsQuery = useMyOfficialTournamentIds();
+  const officialIds = officialIdsQuery.data ?? [];
+  const officialOnly = !hasGlobalElevatedRole && officialIds.length > 0;
+  const hasElevatedRole = hasGlobalElevatedRole || isTournamentOfficial || (!tournamentId && officialOnly);
   const [hasActiveTournament, setHasActiveTournament] = useState(Boolean(tournamentId));
   const canRunTournament = hasElevatedRole && hasActiveTournament;
   const [activeMatches, setActiveMatches] = useState<(BwfMatchState | MatchEditState | TournamentMatchForUmpire)[]>(() => {
@@ -65,23 +69,36 @@ export function UmpireTab({
       return [];
     }
   });
-  const [activeMatchIndex, setActiveMatchIndex] = useState<number>(() => {
-    // Restore last active tab index
-    try {
-      const saved = localStorage.getItem(SETUP_STORAGE_KEY);
-      const matches = saved ? JSON.parse(saved) : [];
-      return matches.length > 0 ? 0 : -1;
-    } catch {
-      return -1;
-    }
-  });
+  // The open match is a history step (lib back-navigation rule): opening a
+  // match from the list adds an entry, so the phone's Back key and the
+  // browser's Back return to the list instead of leaving the page. Switching
+  // between open matches, closing one and auto-selecting replace the entry.
+  const matchStep = useHistoryStep<number>(
+    "umpire-match",
+    () => {
+      // Restore last active tab index
+      try {
+        const saved = localStorage.getItem(SETUP_STORAGE_KEY);
+        const matches = saved ? JSON.parse(saved) : [];
+        return matches.length > 0 ? 0 : -1;
+      } catch {
+        return -1;
+      }
+    },
+    (index) => (index >= 0 ? -1 : undefined),
+  );
+  const activeMatchIndex = matchStep.value;
+  const setActiveMatchIndex = (next: number) => {
+    const opening = matchStep.value < 0 && next >= 0;
+    matchStep.go(next, { replace: !opening });
+  };
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const resetUmpireStore = useUmpireStore((s) => s.reset);
 
   // Auto-select the first match if we just loaded some and none was selected
   useEffect(() => {
     if (activeMatches.length > 0 && activeMatchIndex === -1 && activeMatches.length === 1) {
-      setActiveMatchIndex(0);
+      matchStep.go(0, { replace: true });
     }
   }, [activeMatches.length, activeMatchIndex]);
 
@@ -112,11 +129,13 @@ export function UmpireTab({
       setHasActiveTournament(true);
       return;
     }
-    fetchActiveTournamentId().then((id) => {
+    // Club umpires get the active tournament; officials get the active one they officiate.
+    const pick = officialOnly ? fetchActiveTournamentIdAmong(officialIds) : fetchActiveTournamentId();
+    pick.then((id) => {
       setHasActiveTournament(Boolean(id));
       setResolvedTournamentId(id ?? undefined);
     });
-  }, [tournamentId]);
+  }, [tournamentId, officialOnly, officialIds.join(",")]);
 
   useEffect(() => {
     if (!session?.user?.id) return;
@@ -197,96 +216,24 @@ export function UmpireTab({
     resetUmpireStore();
   };
 
-  /**
-   * Overlay the bracket's current team labels onto a resumed live-match
-   * snapshot. Only names and the player ids behind them are touched — scores,
-   * games, serve state, point log and status are taken from the snapshot
-   * untouched, so resuming can never alter the state of a match in play.
-   */
-  const withFreshTeamNames = (liveState: any, bracketRow: any) => {
-    if (!liveState || !bracketRow) return liveState;
-
-    const splitTeam = (label: string | null | undefined): string[] =>
-      (label ?? "").split(/[&,]/).map((s: string) => s.trim()).filter(Boolean);
-
-    const applySide = (
-      side: any,
-      label: string | null | undefined,
-      p1Id: string | null | undefined,
-      p2Id: string | null | undefined,
-    ) => {
-      const names = splitTeam(label);
-      if (!names.length) return side; // nothing usable in the bracket — keep the snapshot
-      return {
-        ...side,
-        p1Name: names[0] ?? side?.p1Name,
-        // Only fill p2 for a genuine doubles pairing; never invent one.
-        ...(names.length > 1 ? { p2Name: names[1] } : {}),
-        ...(p1Id ? { p1Id } : {}),
-        ...(p2Id ? { p2Id } : {}),
-        teamName: label ?? side?.teamName,
-      };
-    };
-
-    return {
-      ...liveState,
-      t1: applySide(liveState.t1, bracketRow.team1_label, bracketRow.player1_id, bracketRow.player3_id),
-      t2: applySide(liveState.t2, bracketRow.team2_label, bracketRow.player2_id, bracketRow.player4_id),
-    };
-  };
-
   const startMatch = async (m: any) => {
     try { localStorage.removeItem(SETUP_STORAGE_KEY); } catch { /* intentional — localStorage unavailable */ }
     resetUmpireStore();
 
     if (m.status === "in_progress" && m.match_code) {
-      const liveData = await getLiveMatchesFromSiteData();
-      const liveState = liveData?.[m.id];
-
-      if (liveState) {
+      // Same resume rules as everywhere else (lib/umpire/resumeMatch): the live
+      // snapshot with fresh team names, else the score still on the match row.
+      const resumed = await loadResumeState(m as ResumableRow, {
+        id: session!.user.id,
+        name: profile?.full_name || session!.user.email?.split("@")[0] || "Umpire",
+      });
+      if (resumed.state) {
+        const state = resumed.state;
         setActiveMatches(prev => {
           setActiveMatchIndex(prev.length);
-          // The snapshot froze the team names at the moment the match started,
-          // so a participant fixed up afterwards (a partner supplied late, a
-          // typo corrected) never showed here. Re-apply the current bracket
-          // labels while keeping every bit of scoring state from the snapshot.
-          return [...prev, withFreshTeamNames(liveState, m)];
+          return [...prev, state];
         });
-        return;
-      }
-
-      // The row says the match is in progress but its live snapshot is gone.
-      // Resuming used to fall through to the pre-fill path below and silently
-      // restart the match at 0-0, throwing away every game already played.
-      // The tournament row still holds the score and completed sets, so
-      // recover from that instead.
-      const row = await fetchMatchScoreAndSets(m.id);
-
-      const { completed, current } = splitSets(row ?? { score: null, sets_history: null });
-      if (completed.length > 0 || current[0] > 0 || current[1] > 0) {
-        // Server copy of the point log (kept since the point-log migration);
-        // used only if it agrees with the row's score. Failure is non-fatal.
-        const storedLog = await fetchStoredPointLog(m.id);
-        const recovered = recoverMatchFromTournamentRow(
-          m,
-          row ?? { score: null, sets_history: null },
-          {
-            id: session!.user.id,
-            name: profile?.full_name || session!.user.email?.split("@")[0] || "Umpire",
-          },
-          (storedLog as { points?: unknown } | null)?.points,
-        );
-        setActiveMatches(prev => {
-          setActiveMatchIndex(prev.length);
-          return [...prev, recovered];
-        });
-        toast(
-          `Recovered ${completed.length > 0 ? completed.join(", ") + " | " : ""}${current[0]}-${current[1]}. ` +
-          (recovered.pointLog.length > 0
-            ? "The point log and serving side were restored — check which player is serving before continuing."
-            : "The point log and serve order could not be restored — check who is serving before continuing."),
-          { duration: 10000, icon: "⚠️" },
-        );
+        if (resumed.notice) toast(resumed.notice, { duration: 10000, icon: "⚠️" });
         return;
       }
     }
@@ -393,11 +340,14 @@ export function UmpireTab({
                   </h2>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Launch a friendly scrimmage with BWF scoring rules or pick assigned tournament matches.
+                  {tournamentId
+                    ? "Pick a match below to score it live."
+                    : "Pick a tournament match to score it live, or open a practice scoreboard (practice scores aren't saved)."}
                 </p>
               </div>
 
-              {/* Start Friendly Match Button */}
+              {/* Practice scoreboard: a live board for casual games; nothing is recorded. */}
+              {!tournamentId && (
               <div className="shrink-0">
                 <button
                   onClick={() => startMatch({
@@ -407,9 +357,10 @@ export function UmpireTab({
                   className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-primary to-success text-primary-foreground font-black text-xs shadow-md shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Swords className="w-3.5 h-3.5" />
-                  Start Friendly Match
+                  Practice scoreboard
                 </button>
               </div>
+              )}
             </div>
 
             {/* Tournament Matches Section */}
@@ -419,7 +370,12 @@ export function UmpireTab({
                   <Trophy className="w-3.5 h-3.5 text-gold" />
                   <h3 className="text-xs font-black text-soft uppercase tracking-wider">Tournament Matches</h3>
                 </div>
-                <UmpireTournamentTab onStartMatch={startMatch} tournamentId={resolvedTournamentId} tournament={tournament} />
+                <UmpireTournamentTab
+                  onStartMatch={startMatch}
+                  tournamentId={tournamentId ?? (officialOnly ? undefined : resolvedTournamentId)}
+                  tournament={tournament}
+                  allowedTournamentIds={!tournamentId && officialOnly ? officialIds : null}
+                />
               </div>
             )}
 
@@ -440,9 +396,9 @@ export function UmpireTab({
                   <>
                     <Lock className="w-5 h-5 text-warning shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-xs font-bold text-warning">Umpire Role Required for Tournament Fixtures</p>
+                      <p className="text-xs font-bold text-warning">Only officials can score tournament matches</p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
-                        You are currently signed in without the official Umpire or Admin credential. Contact the club desk to unlock tournament scorekeeping.
+                        Ask the tournament's organiser to add you as an Umpire or Referee (Manage → Officials), or ask the club for the umpire role.
                       </p>
                     </div>
                   </>

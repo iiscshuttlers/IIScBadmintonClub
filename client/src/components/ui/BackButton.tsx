@@ -45,7 +45,7 @@ export function BackButton({
         goBack();
       }}
       className={cn(
-        children ? undefined : "inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary transition cursor-pointer",
+        children ? undefined : "inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-muted-foreground hover:text-primary transition cursor-pointer",
         className,
       )}
     >

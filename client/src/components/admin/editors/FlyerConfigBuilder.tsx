@@ -9,6 +9,7 @@ import {
   Holiday, Announcement, EventItem, Chapter, VideoItem, Player, FlyerItem, DynamicFlyer, AuthUser,
   inputCls, labelCls, cardCls, colorSwatchCls, toHex, parseTime, fmtTime
 } from "./shared";
+import { toDateInputValue } from "@/lib/dates";
 
 // Flyer colours are content the admin picks and stores, not UI styling, so the
 // colour pickers fall back to fixed values that do not follow the theme.
@@ -96,7 +97,7 @@ export function FlyerConfigBuilder({
             <label className={labelCls}>Start Date</label>
             <input
               type="date"
-              value={f.startDate || ""}
+              value={toDateInputValue(f.startDate)}
               onChange={(e) => update("startDate", e.target.value)}
               className={inputCls}
             />
@@ -105,7 +106,7 @@ export function FlyerConfigBuilder({
             <label className={labelCls}>End Date</label>
             <input
               type="date"
-              value={f.endDate || ""}
+              value={toDateInputValue(f.endDate)}
               onChange={(e) => update("endDate", e.target.value)}
               className={inputCls}
             />

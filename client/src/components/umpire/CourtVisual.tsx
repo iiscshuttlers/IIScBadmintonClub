@@ -110,52 +110,52 @@ export function CourtVisual({
         {/* Left side */}
         <div className="relative flex flex-col h-full w-[44%]">
           <div
-            className={`absolute w-full truncate text-[9px] md:text-[11px] font-black uppercase ${nameColor("left", 0)} ${onSwitchServer && leftIsServer ? "pointer-events-auto cursor-pointer" : ""}`}
+            className={`absolute w-full truncate text-[10px] md:text-[11px] font-black uppercase ${nameColor("left", 0)} ${onSwitchServer && leftIsServer ? "pointer-events-auto cursor-pointer" : ""}`}
             style={{ top: topPct("left", 0) }}
             onClick={onSwitchServer && leftIsServer ? onSwitchServer : undefined}
           >
             {leftP1Name || "T1"}
-            {leftIsServer && serverPlayerIndex === 0 && <span className="block text-[7px] text-primary">SERVER</span>}
-            {!leftIsServer && (!isDoubles || receiverPlayerIndex === 0) && <span className="block text-[7px] text-warning">RECEIVER</span>}
+            {leftIsServer && serverPlayerIndex === 0 && <span className="block text-[10px] text-primary">SERVER</span>}
+            {!leftIsServer && (!isDoubles || receiverPlayerIndex === 0) && <span className="block text-[10px] text-warning">RECEIVER</span>}
           </div>
           {isDoubles && leftP2Name && (
             <div
-              className={`absolute w-full truncate text-[9px] md:text-[11px] font-black uppercase ${nameColor("left", 1)} ${onSwitchServer && leftIsServer ? "pointer-events-auto cursor-pointer" : ""}`}
+              className={`absolute w-full truncate text-[10px] md:text-[11px] font-black uppercase ${nameColor("left", 1)} ${onSwitchServer && leftIsServer ? "pointer-events-auto cursor-pointer" : ""}`}
               style={{ top: topPct("left", 1) }}
               onClick={onSwitchServer && leftIsServer ? onSwitchServer : undefined}
             >
               {leftP2Name}
-              {leftIsServer && serverPlayerIndex === 1 && <span className="block text-[7px] text-primary">SERVER</span>}
-              {!leftIsServer && receiverPlayerIndex === 1 && <span className="block text-[7px] text-warning">RECEIVER</span>}
+              {leftIsServer && serverPlayerIndex === 1 && <span className="block text-[10px] text-primary">SERVER</span>}
+              {!leftIsServer && receiverPlayerIndex === 1 && <span className="block text-[10px] text-warning">RECEIVER</span>}
             </div>
           )}
         </div>
         {/* Right side */}
         <div className="relative flex flex-col h-full w-[44%] text-right items-end">
           <div
-            className={`absolute w-full truncate text-[9px] md:text-[11px] font-black uppercase ${nameColor("right", 0)} ${onSwitchServer && !leftIsServer ? "pointer-events-auto cursor-pointer" : ""}`}
+            className={`absolute w-full truncate text-[10px] md:text-[11px] font-black uppercase ${nameColor("right", 0)} ${onSwitchServer && !leftIsServer ? "pointer-events-auto cursor-pointer" : ""}`}
             style={{ top: topPct("right", 0) }}
             onClick={onSwitchServer && !leftIsServer ? onSwitchServer : undefined}
           >
             {rightP1Name || "T2"}
-            {!leftIsServer && serverPlayerIndex === 0 && <span className="block text-[7px] text-primary">SERVER</span>}
-            {leftIsServer && (!isDoubles || receiverPlayerIndex === 0) && <span className="block text-[7px] text-warning">RECEIVER</span>}
+            {!leftIsServer && serverPlayerIndex === 0 && <span className="block text-[10px] text-primary">SERVER</span>}
+            {leftIsServer && (!isDoubles || receiverPlayerIndex === 0) && <span className="block text-[10px] text-warning">RECEIVER</span>}
           </div>
           {isDoubles && rightP2Name && (
             <div
-              className={`absolute w-full truncate text-[9px] md:text-[11px] font-black uppercase ${nameColor("right", 1)} ${onSwitchServer && !leftIsServer ? "pointer-events-auto cursor-pointer" : ""}`}
+              className={`absolute w-full truncate text-[10px] md:text-[11px] font-black uppercase ${nameColor("right", 1)} ${onSwitchServer && !leftIsServer ? "pointer-events-auto cursor-pointer" : ""}`}
               style={{ top: topPct("right", 1) }}
               onClick={onSwitchServer && !leftIsServer ? onSwitchServer : undefined}
             >
               {rightP2Name}
-              {!leftIsServer && serverPlayerIndex === 1 && <span className="block text-[7px] text-primary">SERVER</span>}
-              {leftIsServer && receiverPlayerIndex === 1 && <span className="block text-[7px] text-warning">RECEIVER</span>}
+              {!leftIsServer && serverPlayerIndex === 1 && <span className="block text-[10px] text-primary">SERVER</span>}
+              {leftIsServer && receiverPlayerIndex === 1 && <span className="block text-[10px] text-warning">RECEIVER</span>}
             </div>
           )}
         </div>
       </div>
 
-      <div className="absolute top-1 left-1/2 -translate-x-1/2 text-[8px] text-muted-foreground font-bold uppercase tracking-widest pointer-events-none">NET</div>
+      <div className="absolute top-1 left-1/2 -translate-x-1/2 text-[10px] text-muted-foreground font-bold uppercase tracking-widest pointer-events-none">NET</div>
     </div>
   );
 }

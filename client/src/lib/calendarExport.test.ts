@@ -67,4 +67,20 @@ describe("calendarExport", () => {
     expect(ics).toContain("DTEND;VALUE=DATE:20261103");
     expect(tournamentToEvent({ id: "t2", name: "X", start_date: null })).toBeNull();
   });
+
+  it("keeps tournament days on the IST calendar whatever the device zone", () => {
+    const original = process.env.TZ;
+    try {
+      for (const zone of ["America/Los_Angeles", "Pacific/Kiritimati", "UTC"]) {
+        process.env.TZ = zone;
+        const e = tournamentToEvent({ id: "t1", name: "Invicta", start_date: "2026-11-01", end_date: "2026-11-02" })!;
+        const ics = buildIcs([e], "Test", NOW);
+        expect(ics, zone).toContain("DTSTART;VALUE=DATE:20261101");
+        expect(ics, zone).toContain("DTEND;VALUE=DATE:20261103");
+      }
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
+  });
 });

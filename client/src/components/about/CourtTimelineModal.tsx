@@ -3,6 +3,7 @@ import { X, CalendarRange, CalendarX, Trophy, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatTime12h } from "./courtSchedule.utils";
 import type { CourtReservation } from "./courtSchedule.types";
+import { formatDate } from "@/lib/dates";
 
 export interface TimelineGroupItem {
   id: string;
@@ -230,13 +231,7 @@ export function CourtTimelineModal({
                   <div className="relative pl-6 sm:pl-8 space-y-3.5 border-l-2 border-border ml-4 sm:ml-5 pt-1 pb-2">
                     {group.items.map((item) => {
                       const isHoliday = item.type === "holiday";
-                      const d = new Date(item.date + "T12:00:00");
-                      const formattedDate = d.toLocaleDateString("en-IN", {
-                        weekday: "short",
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      });
+                      const formattedDate = formatDate(item.date, { weekday: "short" });
 
                       return (
                         <div key={item.id} className="relative group">
@@ -268,7 +263,7 @@ export function CourtTimelineModal({
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span
                                   className={cn(
-                                    "text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                                    "text-[10px] sm:text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border",
                                     isHoliday
                                       ? "bg-danger/25 text-danger border-danger"
                                       : "bg-success/20 text-success border-success/40"

@@ -9,6 +9,7 @@ import { computeStakes, formatRange, DEFAULT_ELO_CONFIG, type Stakes } from "@/l
 import { matchOutcome } from "@/lib/matchView";
 import { SidesVs } from "@/components/match/MatchPrimitives";
 import { categoryTextClass as catColor } from "@/lib/categoryColors";
+import { formatDateTime } from "@/lib/dates";
 
 const LIVE_STATUSES = new Set(["in_progress", "playing", "live", "ongoing"]);
 /** Finished matches: played out, or decided by walkover. */
@@ -120,7 +121,7 @@ export function MyMatchesStrip({
 
   const addToCalendar = async () => {
     try {
-      await shareIcs(calendarEvents, "my-matches", "My IISc Shuttlers matches");
+      await shareIcs(calendarEvents, "my-matches", "My IISc Badminton Club matches");
     } catch (e: any) {
       if (e?.message?.toLowerCase?.().includes("cancel")) return; // share sheet dismissed
       toast.error("Couldn't create the calendar file.");
@@ -177,13 +178,13 @@ export function MyMatchesStrip({
               <div className="flex items-center gap-3 p-2.5 rounded-xl bg-muted/60 border border-border-strong/60 hover:border-primary/40 transition-colors cursor-pointer">
                 <div className="shrink-0">
                   {isLive ? (
-                    <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-live/20 text-live text-[9px] font-black uppercase">
+                    <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-live/20 text-live text-[10px] font-black uppercase">
                       <Radio className="w-2.5 h-2.5 animate-pulse" /> Live
                     </span>
                   ) : isDone ? (
-                    <span className="px-1.5 py-0.5 rounded-md bg-faint/40 text-soft text-[9px] font-black uppercase">Done</span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-faint/40 text-soft text-[10px] font-black uppercase">Done</span>
                   ) : (
-                    <span className="px-1.5 py-0.5 rounded-md bg-success/20 text-success text-[9px] font-black uppercase">Upcoming</span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-success/20 text-success text-[10px] font-black uppercase">Upcoming</span>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -203,12 +204,7 @@ export function MyMatchesStrip({
                     ) : m.scheduled_at ? (
                       <span className="shrink-0 flex items-center gap-1 text-[10px] text-info font-bold whitespace-nowrap">
                         <Clock className="w-3 h-3" />
-                        {new Date(m.scheduled_at).toLocaleString([], {
-                          month: "short",
-                          day: "numeric",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
+                        {formatDateTime(m.scheduled_at, { year: "never" })}
                       </span>
                     ) : null}
                   </div>

@@ -6,6 +6,7 @@ import { Bell, Clock } from "lucide-react";
 import { setUserMatchAlert, removeUserMatchAlert } from "@/services/matchService";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { formatTime, toTimestamp } from "@/lib/dates";
 
 interface NotificationModalProps {
   isOpen: boolean;
@@ -54,10 +55,9 @@ export function NotificationModal({
 
   let notificationTimeStr = "";
   if (matchTime && !isNaN(totalMins)) {
-    const notifyDate = new Date(matchTime);
-    if (!isNaN(notifyDate.getTime())) {
-      notifyDate.setMinutes(notifyDate.getMinutes() - totalMins);
-      notificationTimeStr = notifyDate.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+    const scheduled = toTimestamp(matchTime);
+    if (!isNaN(scheduled)) {
+      notificationTimeStr = formatTime(scheduled - totalMins * 60_000);
     }
   }
 
@@ -136,7 +136,7 @@ export function NotificationModal({
                 onChange={(e) => setHours(e.target.value)}
                 className="w-14 text-center text-lg font-black bg-muted border-border-strong h-10"
               />
-              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Hours</span>
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Hours</span>
             </div>
             <span className="text-2xl font-black text-muted-foreground mb-4">:</span>
             <div className="flex flex-col items-center gap-1">
@@ -149,7 +149,7 @@ export function NotificationModal({
                 onChange={(e) => setMinutes(e.target.value)}
                 className="w-14 text-center text-lg font-black bg-muted border-border-strong h-10"
               />
-              <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Mins</span>
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Mins</span>
             </div>
           </div>
           

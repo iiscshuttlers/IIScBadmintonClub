@@ -1,5 +1,6 @@
 import { fetchSiteData } from "@/lib/siteData";
 import { supabase } from "@/lib/supabase";
+import { formatDate, todayIST } from "@/lib/dates";
 
 export interface FinalsWinner {
   category: string;
@@ -94,21 +95,28 @@ export type FormStatus = "open" | "closing_soon" | "closed" | "disabled";
 
 /** Automatically compute the logical status of a tournament based on today's date */
 export function computeTournamentStatus(t: { status: string, start_date?: string | null, end_date?: string | null }): string {
-  if (t.status === "draft" || t.status === "archived") return t.status;
-  
+  // Organiser decisions win: drafts, trash, archive and an early "Finish".
+  if (["draft", "archived", "deleted", "completed"].includes(t.status)) return t.status;
+
   if (t.start_date) {
-    const now = new Date();
-    // Use local timezone to get today's date string YYYY-MM-DD
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    // Today in IST, the club's calendar, whatever the device's zone.
+    const todayStr = todayIST();
     const start = t.start_date;
     const end = t.end_date || t.start_date;
-    
+
+    // Gone live early (e.g. the evening before): live until its last day.
+    if (t.status === "active") return todayStr > end ? "completed" : "active";
     if (todayStr < start) return "upcoming";
-    if (todayStr >= start && todayStr <= end) return "active";
-    if (todayStr > end) return "completed";
+    if (todayStr <= end) return "active";
+    return "completed";
   }
-  
+
   return t.status;
+}
+
+/** Live right now by the shared rule above (what Home and the Tournaments page call "live"). */
+export function isTournamentLive(t: { status: string, start_date?: string | null, end_date?: string | null }): boolean {
+  return computeTournamentStatus(t) === "active";
 }
 
 /**
@@ -170,12 +178,7 @@ export async function fetchTournamentConfig(): Promise<TournamentConfig> {
 
 /** Human-readable date(s) for the info card. */
 export function tournamentDatesDisplay(c: TournamentConfig): string {
-  const fmt = (d: string) =>
-    new Date(d + "T00:00:00").toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+  const fmt = (d: string) => formatDate(d) || d;
   if (c.startDate && c.endDate) {
     if (c.startDate === c.endDate) return fmt(c.startDate);
     return `${fmt(c.startDate)} – ${fmt(c.endDate)}`;

@@ -8,6 +8,8 @@ allowBuilds:
   esbuild: true
   protobufjs: true
   puppeteer: true
+  # The pnpm devDependency's install script isn't needed (CI uses packageManager).
+  pnpm: false
   sharp: true
 
 minimumReleaseAgeExclude:
