@@ -1,6 +1,6 @@
 {
-  "versionCode": 439,
-  "versionName": "4.39",
+  "versionCode": 440,
+  "versionName": "4.40",
   "downloadUrl": "https://play.google.com/store/apps/details?id=shuttlers.iisc.com",
-  "changelog": "Organisers can link entries to app accounts; tap This is me on your entry\nUmpires get a Score a match shortcut from the venue QR\nYou are now asked to update when a new version is out\nNotification and readability fixes"
+  "changelog": "Club Night: a quick knockout with a join QR and one-tap draw\nSeason race and season awards in Rankings\nTournament recap, prize ceremony mode and printable score sheets\nUmpire rota, volunteer sign-up and umpire practice mode\nHead-to-court alerts, morning summary for followers and a calendar link\nRating preview, play-time estimate, reschedule requests and score reports"
 }

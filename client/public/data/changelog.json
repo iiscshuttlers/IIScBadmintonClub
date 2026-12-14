@@ -1,5 +1,18 @@
 [
   {
+    "versionCode": 440,
+    "versionName": "4.40",
+    "date": "2026-12-14T22:33:01.005Z",
+    "changes": [
+      "Club Night: a quick knockout with a join QR and one-tap draw",
+      "Season race and season awards in Rankings",
+      "Tournament recap, prize ceremony mode and printable score sheets",
+      "Umpire rota, volunteer sign-up and umpire practice mode",
+      "Head-to-court alerts, morning summary for followers and a calendar link",
+      "Rating preview, play-time estimate, reschedule requests and score reports"
+    ]
+  },
+  {
     "versionCode": 439,
     "versionName": "4.39",
     "date": "2026-12-06T06:06:45.384Z",
