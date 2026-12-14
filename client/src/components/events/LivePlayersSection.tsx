@@ -16,6 +16,7 @@ import { publishedSeedCount } from "@/lib/seeding";
 import { claimRole } from "@/lib/entryLinking";
 import { claimEntry, fetchEntryClaims } from "@/services/tournament/entryLinks";
 import { offerAlertsAfterFollow } from "@/components/notifications/AlertsNudge";
+import { PartnerBoard } from "@/components/partners/PartnerBoard";
 import { toast } from "sonner";
 
 interface Participant {
@@ -86,6 +87,12 @@ export function LivePlayersSection({
     () => (Array.isArray(regRows) ? regRows : []).filter((r) => r.looking_for_partner).map((r) => r.id),
     [regRows],
   );
+  // Partner board: department under each looking player's name.
+  const deptByEntry = useMemo(() => {
+    const out: Record<string, string | null> = {};
+    for (const list of Object.values(allParticipants)) for (const p of list) out[p.id] = p.player?.department ?? null;
+    return out;
+  }, [allParticipants]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   // "This is me": entries typed in by name that match the signed-in player.
@@ -311,6 +318,18 @@ export function LivePlayersSection({
 
   return (
     <div className="space-y-6">
+      {/* In-app registration: players entered alone and looking for a doubles partner. */}
+      {flagOn && tournament && (
+        <PartnerBoard
+          tournament={tournament}
+          categories={categories}
+          rows={regRows}
+          windows={windows}
+          isVisible={visibleCat}
+          departmentOf={(id) => deptByEntry[id]}
+        />
+      )}
+
       {/* Category Tabs */}
       <div className="flex flex-wrap gap-2 pb-3">
         {activeCategories.map((cat) => (

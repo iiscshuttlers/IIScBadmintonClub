@@ -1,7 +1,15 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MyTournamentCard } from "@/components/home/MyTournamentCard";
 import type { MatchView } from "@/lib/matchView";
+import type { PlayEstimate } from "@/lib/playEstimate";
+
+// The card's estimate reads live court queues; the queue maths has its own tests.
+let estimate: PlayEstimate | null = null;
+vi.mock("@/hooks/queries/usePlayEstimate", () => ({ usePlayEstimate: () => estimate }));
+beforeEach(() => {
+  estimate = null;
+});
 
 function match(id: string, overrides: Partial<MatchView> = {}): MatchView {
   return {
@@ -60,5 +68,20 @@ describe("MyTournamentCard", () => {
     expect(screen.getByText("Other entries")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /MS · Semi-final/ })).toHaveAttribute("href", `/tournaments/${ms.tournamentId}/matches/${ms.id}`);
     expect(screen.getByRole("link", { name: "See all 2" })).toHaveAttribute("href", "/my-matches");
+  });
+  it("shows when the next match is expected to start", () => {
+    estimate = {
+      court: "2",
+      ahead: 2,
+      startAt: Date.parse("2026-11-15T10:50:00.000Z"),
+      anyMinute: false,
+      lateByMin: 20,
+      matchMinutes: 30,
+      basis: "today",
+    };
+    const primary = match("00000000-0000-4000-8000-000000000302");
+    render(<MyTournamentCard summary={{ primary, otherMatches: [] }} myPlayerId="me" tournamentNames={{}} />);
+    expect(screen.getByText(/Expected around 4:20/)).toBeInTheDocument();
+    expect(screen.getByText("2 matches ahead on Court 2 · about 20 min behind schedule")).toBeInTheDocument();
   });
 });

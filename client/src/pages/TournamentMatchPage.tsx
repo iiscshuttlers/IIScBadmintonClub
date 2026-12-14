@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, TrendingUp } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { RATED_PLAYER_COLUMNS, previewLine, previewRatingChanges, readRatingConfig, type RatedPlayer } from "@/lib/ratingPreview";
 import {
   fetchTournamentMatchByCode,
   fetchTournamentMatchForRoute,
@@ -28,6 +30,11 @@ import { MatchWhosHere } from "@/components/checkin/MatchWhosHere";
 import { decodePoints, nextServer } from "@/lib/pointLog";
 import { MatchStickyHeader } from "@/components/match/MatchStickyHeader";
 import { formatTime } from "@/lib/dates";
+import { PlayEstimateNote } from "@/components/match/PlayEstimateNote";
+import { RescheduleRequestPanel } from "@/components/match/RescheduleRequestPanel";
+import { MatchVideoCard } from "@/components/match/MatchVideoCard";
+import { ScoreReportPanel } from "@/components/match/ScoreReportPanel";
+import { useNavigationAuth } from "@/hooks/useNavigationAuth";
 
 interface RouteMatchData {
   match: MatchRow & {
@@ -92,6 +99,7 @@ export default function TournamentMatchPage() {
   });
 
   const pointLog = useMatchPointLog(tournamentId, matchId, tState.kind === "ready");
+  const { myPlayerId } = useNavigationAuth();
   const scoreCardRef = useRef<HTMLElement>(null);
   const rallies = useMemo(() => decodePoints(pointLog.data?.points), [pointLog.data?.points]);
   const view: MatchView | null = mQuery.data ? toMatchView(mQuery.data.match, buildSeedIndex(mQuery.data.seeds)) : null;
@@ -115,6 +123,7 @@ export default function TournamentMatchPage() {
   // Whoever won the last rally serves next; only meaningful while live.
   const serving = view.state === "live" ? nextServer(rallies) : null;
   const lastUpdated = mQuery.dataUpdatedAt ? formatTime(mQuery.dataUpdatedAt) : null;
+  const isMine = !!myPlayerId && view.sides.some((s) => s.playerIds.includes(myPlayerId));
 
   // Stats (route key "points"): the full point-by-point view when a stored
   // log exists, otherwise stats from the game scores. No scores at all (not
@@ -175,6 +184,18 @@ export default function TournamentMatchPage() {
         </article>
         <MatchStickyHeader view={view} watch={scoreCardRef} serving={serving} />
 
+        {/* About when this match starts, from its court's queue (scheduled matches only). */}
+        <PlayEstimateNote view={view} mine={isMine} />
+
+        {/* Rated tournaments: about how much each side's rating would move. */}
+        <RatingPreviewCard match={match} view={view} countsForRating={t.counts_for_elo === true} />
+
+        {/* Players ask to move a scheduled match; organisers/referees decide. */}
+        <RescheduleRequestPanel view={view} tournament={t} myPlayerId={myPlayerId} />
+
+        {/* The match's YouTube video, and linking one for managers. */}
+        <MatchVideoCard view={view} tournamentId={t.id} tournamentName={t.name} />
+
         {/* Check-in: who is here and when they were called (signed-in only). */}
         <MatchWhosHere tournamentId={t.id} matchId={view.id} />
 
@@ -217,8 +238,83 @@ export default function TournamentMatchPage() {
             />
           )}
         </section>
+
+        {/* Finished matches: "Score looks wrong?" and the officials' open reports. */}
+        <ScoreReportPanel view={view} tournamentId={t.id} myPlayerId={myPlayerId} />
       </div>
     </div>
+  );
+}
+
+/** Players' ratings and the club's rating settings (site_data elo_config). */
+async function fetchRatingPreviewData(ids: string[]): Promise<{ players: RatedPlayer[]; config: unknown }> {
+  const [players, cfg] = await Promise.all([
+    supabase.from("players").select(RATED_PLAYER_COLUMNS).in("id", ids),
+    supabase.from("site_data").select("value").eq("key", "elo_config").maybeSingle(),
+  ]);
+  if (players.error) throw players.error;
+  // Settings missing or unreadable: the server's defaults apply.
+  return { players: (players.data ?? []) as RatedPlayer[], config: cfg.error ? null : (cfg.data?.value ?? null) };
+}
+
+const PREVIEW_STATES = new Set(["unscheduled", "scheduled", "live"]);
+
+/**
+ * "Win: about +X · Lose: about −Y" per side, for matches not yet decided in
+ * tournaments that count for rating. Hidden for No-ELO tournaments, byes and
+ * sides still to be decided.
+ */
+function RatingPreviewCard({
+  match,
+  view,
+  countsForRating,
+}: {
+  match: RouteMatchData["match"];
+  view: MatchView;
+  countsForRating: boolean;
+}) {
+  const ids = [match.player1_id, match.player3_id, match.player2_id, match.player4_id].filter((x): x is string => !!x);
+  const show =
+    countsForRating &&
+    PREVIEW_STATES.has(view.state) &&
+    !!match.player1_id &&
+    !!match.player2_id &&
+    !view.sides.some((s) => s.isBye || s.isTbd);
+  const q = useQuery({
+    queryKey: ["rating-preview", match.id, ids.join(",")],
+    queryFn: () => fetchRatingPreviewData(ids),
+    enabled: show,
+    staleTime: 5 * 60_000,
+  });
+  if (!show || !q.data) return null;
+  const preview = previewRatingChanges({
+    category: match.category,
+    sides: [
+      { playerId: match.player1_id, partnerId: match.player3_id },
+      { playerId: match.player2_id, partnerId: match.player4_id },
+    ],
+    players: q.data.players,
+    config: readRatingConfig(q.data.config),
+  });
+  if (!preview) return null;
+
+  return (
+    <section aria-label="Rating at stake" className="bg-card rounded-3xl border border-border shadow-sm px-5 py-4" data-testid="rating-preview">
+      <p className="flex items-center gap-2 text-sm font-black text-foreground">
+        <TrendingUp className="h-4 w-4 shrink-0 text-primary" aria-hidden /> Rating at stake
+      </p>
+      <ul className="mt-2 space-y-2">
+        {view.sides.map((side, i) => (
+          <li key={i} className="min-w-0">
+            <span className="block truncate text-sm font-bold text-foreground">{side.label}</span>
+            <span className="block text-xs text-soft tabular-nums">{previewLine(preview[i])}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        Beating a higher-rated side earns more, and newer players move faster. A three-game or one-sided result moves ratings a little more.
+      </p>
+    </section>
   );
 }
 

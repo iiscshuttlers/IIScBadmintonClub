@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { PlayerSelect } from "@/components/ui/PlayerSelect";
 import { Loader2, Plus, Trash2, Gavel, Flag, UserCog, ShieldCheck, X, Phone } from "lucide-react";
 import { isTournamentFinished, type ContactsMode } from "@/lib/tournamentContacts";
+import { UmpireRotaCard } from "@/components/officials/UmpireRotaCard";
+import { VolunteerOffersCard } from "@/components/officials/VolunteerOffersCard";
 
 const CONTACT_OPTIONS: { mode: ContactsMode; label: string; desc: string }[] = [
   { mode: "hidden", label: "Hidden", desc: "No one sees phone numbers, including officials and admins." },
@@ -154,6 +156,19 @@ export function TournamentOfficialsPanel({ tournament }: { tournament: { id: str
     }
   };
 
+  // Rota names: the official's own row first, then the club's player list.
+  const nameOf = useCallback(
+    (userId: string | null) => {
+      if (!userId) return "Unassigned";
+      return (
+        officials.find((o) => o.user_id === userId)?.user?.full_name ||
+        players.find((p) => p.id === userId)?.full_name ||
+        "Unknown official"
+      );
+    },
+    [officials, players],
+  );
+
   const cardCls = "bg-card rounded-2xl border border-border p-5 shadow-sm";
 
   return (
@@ -251,6 +266,9 @@ export function TournamentOfficialsPanel({ tournament }: { tournament: { id: str
         )}
       </div>
 
+      {/* Members' offers to umpire or referee (from the tournament page) */}
+      <VolunteerOffersCard tournamentId={tournament.id} canManage={canManage} onAccepted={load} />
+
       {/* Current officials grouped by role */}
       <div className={cardCls}>
         {loading ? (
@@ -316,6 +334,11 @@ export function TournamentOfficialsPanel({ tournament }: { tournament: { id: str
           </div>
         )}
       </div>
+
+      {/* Umpire rota: who umpires which court, and when */}
+      {!loadError && (
+        <UmpireRotaCard tournamentId={tournament.id} officials={officials} canManage={canManage} nameOf={nameOf} />
+      )}
 
       {/* Contact sharing toggle */}
       {canManage && (

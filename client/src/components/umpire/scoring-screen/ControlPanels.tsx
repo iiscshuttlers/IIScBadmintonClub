@@ -86,7 +86,8 @@ export function SettingsActions({
   receivingTeamIsDoubles,
   setIsDirectScoreOpen,
   setIsEditSetupOpen,
-}: Pick<UmpireScoringScreenProps, "match" | "tournamentMatch" | "updateMatch" | "setIsDirectScoreOpen" | "setIsEditSetupOpen"> & {
+  practice = false,
+}: Pick<UmpireScoringScreenProps, "match" | "tournamentMatch" | "updateMatch" | "setIsDirectScoreOpen" | "setIsEditSetupOpen" | "practice"> & {
   servingTeamIsDoubles: boolean;
   receivingTeamIsDoubles: boolean;
 }) {
@@ -137,9 +138,9 @@ export function SettingsActions({
       <button onClick={() => setIsEditSetupOpen(true)} className="py-2.5 px-2 bg-foreground/[0.04] hover:bg-foreground/[0.08] text-soft font-bold text-[10px] sm:text-xs rounded-xl flex justify-center items-center gap-1.5 border border-foreground/[0.06] hover:border-foreground/[0.12] transition">
         <Settings className="w-3.5 h-3.5 text-muted-foreground shrink-0" /> Edit Setup
       </button>
-      <button onClick={() => { window.location.href = `${import.meta.env.BASE_URL}tv/camera/${tournamentMatch?.id || match.id || ""}`; }} className="py-2.5 px-2 bg-danger/10 hover:bg-danger/20 text-danger font-bold text-[10px] sm:text-xs rounded-xl flex justify-center items-center gap-1.5 border border-danger/20 hover:border-danger/40 transition cursor-pointer">
+      {!practice && <button onClick={() => { window.location.href = `${import.meta.env.BASE_URL}tv/camera/${tournamentMatch?.id || match.id || ""}`; }} className="py-2.5 px-2 bg-danger/10 hover:bg-danger/20 text-danger font-bold text-[10px] sm:text-xs rounded-xl flex justify-center items-center gap-1.5 border border-danger/20 hover:border-danger/40 transition cursor-pointer">
         <Camera className="w-3.5 h-3.5 shrink-0" /> Broadcast
-      </button>
+      </button>}
     </>
   );
 }
@@ -158,8 +159,10 @@ export function MoreActions({
   setShowLog,
   handleClose,
   setConfirmAction,
+  practice = false,
 }: Pick<
   UmpireScoringScreenProps,
+  | "practice"
   | "match"
   | "tournamentMatch"
   | "forceEndSet"
@@ -225,7 +228,8 @@ export function MoreActions({
       >
         <X className="w-3.5 h-3.5 shrink-0" /> Cancel
       </button>
-      <button
+      {/* Abort writes to the live board and the match row: never in practice. */}
+      {!practice && <button
         onClick={() => setConfirmAction({
           title: "Abort Match",
           message: "Are you sure you want to permanently abort this match and delete its records?",
@@ -253,7 +257,7 @@ export function MoreActions({
         className="py-2.5 px-2 bg-foreground/[0.03] hover:bg-danger/10 text-danger font-bold text-[10px] sm:text-xs rounded-xl flex justify-center items-center gap-1.5 border border-foreground/[0.05] hover:border-danger/20 transition"
       >
         <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Abort
-      </button>
+      </button>}
     </>
   );
 }

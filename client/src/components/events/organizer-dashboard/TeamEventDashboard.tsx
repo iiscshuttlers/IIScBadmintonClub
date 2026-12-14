@@ -9,6 +9,8 @@ import { calculateMinRosterRequirements, normalizeGender } from '@/lib/teamLineu
 import type { TieFormatConfig, TieFormatConfigObject, TieFormatRubber } from '@/types/teamTie';
 import type { OrganizerDashboardProps, OrganizerTie, OrganizerTeam, Bottleneck } from './types';
 import { plural, DashboardHeader, AttentionCards, type ViewTab, ViewTabs } from './shared';
+import { PlayerRequestsCard } from './PlayerRequestsCard';
+import { PrintSheetsLink } from '@/components/print/PrintSheetsLink';
 import { useOrganizerTeamData } from './useOrganizerTeamData';
 import { TiesSection } from './TiesSection';
 import { TeamRostersSection } from './TeamRostersSection';
@@ -288,6 +290,9 @@ export function TeamEventDashboard({ tournamentId, tournament }: OrganizerDashbo
         ]}
       />
 
+      {/* Reschedule requests and wrong-score reports waiting on the officials. */}
+      <PlayerRequestsCard tournamentId={tournamentId} />
+
       <ViewTabs<View> tabs={tabs} value={view} onChange={(v) => setChosenView(v)} idBase="org-team" />
 
       <div id="org-team-panel" role="tabpanel" aria-labelledby={`org-team-tab-${view}`} className="space-y-3">
@@ -340,7 +345,9 @@ export function TeamEventDashboard({ tournamentId, tournament }: OrganizerDashbo
         setSelectedTieForConsole={setSelectedTieForConsole}
       />
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {/* Paper backup for today's rubbers (score sheets + order of play). */}
+        <PrintSheetsLink tournamentId={tournamentId} />
         <button
           type="button"
           onClick={() => setMessageOpen(true)}

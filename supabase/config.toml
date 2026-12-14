@@ -30,3 +30,9 @@ entrypoint = "./functions/notify-find-lost/index.ts"
 [functions.match-notifier]
 enabled = true
 verify_jwt = false
+
+# Live "My matches" calendar (.ics). Calendar apps send no auth header: the
+# ?t= token from my_calendar_token() is the credential. Deploy with --no-verify-jwt.
+[functions.calendar-feed]
+enabled = true
+verify_jwt = false

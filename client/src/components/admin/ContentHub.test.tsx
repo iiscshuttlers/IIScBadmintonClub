@@ -75,7 +75,8 @@ describe("ContentHub", () => {
     window.history.replaceState(null, "", "/admin#polls");
     render(<ContentHub />);
     expect(await screen.findByRole("tab", { name: /Posts/, selected: true })).toBeTruthy();
-    expect(window.location.search).toBe("?tab=posts");
+    // The URL is rewritten in an effect that can run just after the tab shows.
+    await waitFor(() => expect(window.location.search).toBe("?tab=posts"));
   });
 
   it("saves a new Home banner through one save bar, keeping a banner added meanwhile", async () => {

@@ -6,6 +6,7 @@ import { ClubAbout } from "@/components/about/ClubAbout";
 import { ContactSection } from "@/components/about/ContactSection";
 import { FacilitiesSection } from "@/components/about/FacilitiesSection";
 import { AnnouncementsTab } from "@/components/hub/AnnouncementsTab";
+import { YearInReviewCard } from "@/components/hub/YearInReviewCard";
 import { EventsTab } from "@/components/hub/EventsTab";
 import ExchangeTab from "@/components/hub/ExchangeTab";
 import FindLost from "@/pages/FindLost";
@@ -143,6 +144,13 @@ export default function Hub() {
       >
         <SectionTabs label="Club sections" tabs={TABS} active={activeTab} onChange={selectTab} />
       </PageHeader>
+
+      {/* December–January: the year in review, on the tabs members and visitors land on. */}
+      {(activeTab === "news" || activeTab === "contact") && (
+        <div className="container mx-auto px-4 max-w-4xl pt-4 empty:hidden">
+          <YearInReviewCard />
+        </div>
+      )}
 
       {gated ? <GuestGate feature={label}>{body}</GuestGate> : body}
     </div>

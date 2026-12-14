@@ -3,13 +3,17 @@ import { Link } from "wouter";
 import { ChevronDown, Trophy } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { RankMovementBadge } from "@/components/players-directory/RankMovementBadge";
+import { SeasonRace } from "@/components/rankings/SeasonRace";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlayers } from "@/hooks/usePlayers";
 import { useRankingMovement } from "@/hooks/queries/useRankingMovement";
+import { useSeasonStandings } from "@/hooks/queries/useSeasonStandings";
+import { useSectionParams } from "@/hooks/useSectionParams";
+import { currentYearIST } from "@/lib/dates";
 import { getDepartmentAcronym } from "@/data/departments";
 import { parseWinLossRecord } from "@/lib/playerUtils";
 import { cn } from "@/lib/utils";
-import type { RankList } from "@/lib/rankMovement";
+import type { RankList, RankMovement } from "@/lib/rankMovement";
 
 const LISTS: { id: RankList; label: string; record: string }[] = [
   { id: "overall", label: "Overall", record: "win_loss_record" },
@@ -22,11 +26,20 @@ const LISTS: { id: RankList; label: string; record: string }[] = [
  * Public club rankings (BWF-style table): one list per discipline, the club
  * rank rule from the database (rating, then win %), and movement since the
  * last rating tournament. Ratings themselves stay off the public table.
+ * "Season" (?view=season&season=YYYY) shows the year's season race instead,
+ * once its database function is deployed.
  */
 export function RankingsTab() {
   const [list, setList] = useState<RankList>("overall");
   const { profile } = useAuth();
-  const movement = useRankingMovement(list);
+  const [params, updateParams] = useSectionParams();
+  // The current season's standings double as the "is the season race deployed?" check.
+  const seasonProbe = useSeasonStandings(currentYearIST());
+  const seasonAvailable = Array.isArray(seasonProbe.data);
+  const seasonView = seasonAvailable && params.get("view") === "season";
+  // A shared season link waits for the check instead of flashing the club rankings.
+  const seasonPending = params.get("view") === "season" && seasonProbe.isPending;
+  const movement = useRankingMovement(list, !seasonView && !seasonPending);
   const players = usePlayers();
 
   const rows = useMemo(() => {
@@ -46,27 +59,85 @@ export function RankingsTab() {
   const sinceTournament = rows.find((r) => r.m.sinceTournament)?.m.sinceTournament ?? null;
   const loading = movement.isLoading || players.isLoading;
 
+  const pill = (active: boolean) =>
+    cn(
+      "shrink-0 min-h-[44px] px-4 rounded-xl text-sm font-black transition-all border",
+      active ? "bg-primary text-primary-foreground border-primary shadow" : "border-border-strong text-muted-foreground hover:border-primary",
+    );
+
   return (
     <div className="container mx-auto px-4 py-6 max-w-3xl space-y-4">
-      <div role="group" aria-label="Ranking list" className="flex gap-2 overflow-x-auto pb-1">
+      <div role="group" aria-label="Ranking list" className="flex items-center gap-2 overflow-x-auto pb-1">
         {LISTS.map((l) => (
           <button
             key={l.id}
             type="button"
-            aria-pressed={list === l.id}
-            onClick={() => setList(l.id)}
-            className={cn(
-              "shrink-0 px-4 py-1.5 rounded-xl text-sm font-black transition-all border",
-              list === l.id
-                ? "bg-primary text-primary-foreground border-primary shadow"
-                : "border-border-strong text-muted-foreground hover:border-primary",
-            )}
+            aria-pressed={!seasonView && list === l.id}
+            onClick={() => {
+              setList(l.id);
+              if (seasonView) updateParams({ view: null, season: null });
+            }}
+            className={pill(!seasonView && list === l.id)}
           >
             {l.label}
           </button>
         ))}
+        {seasonAvailable && (
+          <>
+            <span aria-hidden className="h-6 w-px shrink-0 bg-border-strong" />
+            <button
+              type="button"
+              aria-pressed={seasonView}
+              onClick={() => !seasonView && updateParams({ view: "season" })}
+              className={pill(seasonView)}
+            >
+              Season
+            </button>
+          </>
+        )}
       </div>
 
+      {seasonPending ? (
+        <div className="space-y-2" aria-busy="true" aria-label="Loading the season race">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="h-12 rounded-xl bg-muted animate-pulse" />
+          ))}
+        </div>
+      ) : seasonView ? (
+        <SeasonRace
+          yearParam={params.get("season")}
+          onYearChange={(y) => updateParams({ season: String(y) }, { replace: true })}
+        />
+      ) : (
+        <ClubRankings list={list} rows={rows} loading={loading} sinceTournament={sinceTournament} myId={profile?.id} />
+      )}
+    </div>
+  );
+}
+
+interface RankRow {
+  id: string;
+  m: RankMovement;
+  p: any;
+  wins: number;
+  losses: number;
+}
+
+function ClubRankings({
+  list,
+  rows,
+  loading,
+  sinceTournament,
+  myId,
+}: {
+  list: RankList;
+  rows: RankRow[];
+  loading: boolean;
+  sinceTournament: string | null;
+  myId: string | undefined;
+}) {
+  return (
+    <>
       <p className="text-xs text-muted-foreground">
         Ranked by rating from tournament matches.
         {sinceTournament ? <> Arrows show the change since <span className="font-bold text-soft">{sinceTournament}</span>.</> : null}
@@ -98,7 +169,7 @@ export function RankingsTab() {
             </thead>
             <tbody>
               {rows.map(({ id, m, p, wins, losses }) => {
-                const isMe = profile?.id === id;
+                const isMe = myId === id;
                 const played = wins + losses;
                 return (
                   <tr key={id} className={cn("border-b border-border last:border-0", isMe && "bg-primary/10")}>
@@ -137,7 +208,7 @@ export function RankingsTab() {
       )}
 
       <HowRankingWorks />
-    </div>
+    </>
   );
 }
 

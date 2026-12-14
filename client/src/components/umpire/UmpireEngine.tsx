@@ -4,11 +4,19 @@ import { Capacitor } from "@capacitor/core";
 import { WidgetManager } from "@/lib/widgetManager";
 import type { BwfMatchState, MatchEditState } from "@/types/umpire";
 import type { TournamentMatchForUmpire } from "./UmpireTournamentTab";
-import { useUmpireState } from "@/hooks/useUmpireState";
+import { PRACTICE_NOTHING_SAVED, useUmpireState } from "@/hooks/useUmpireState";
 import { useOfflineUmpireSync } from "@/hooks/useOfflineUmpireSync";
 import { useUmpireKeyboard } from "@/hooks/useUmpireKeyboard";
 import { UmpireSetupScreen } from "./UmpireSetupScreen";
 import { UmpireScoringScreen } from "./UmpireScoringScreen";
+import { ShieldOff } from "lucide-react";
+
+/**
+ * Buttons on the scoring screen that talk to the server by themselves (not
+ * through useUmpireState): "Push Score" sends the score to everyone's phones,
+ * "Abort" resets the match row. Practice swallows their taps.
+ */
+const PRACTICE_BLOCKED_BUTTONS = [/push score/i, /^\s*abort/i];
 
 export function UmpireEngine({
   userId,
@@ -18,6 +26,7 @@ export function UmpireEngine({
   onClose,
   initialMatchState,
   tournamentMatch,
+  practice = false,
 }: {
   userId: string;
   userEmail: string;
@@ -26,11 +35,15 @@ export function UmpireEngine({
   onClose: () => void;
   initialMatchState?: BwfMatchState | MatchEditState | null;
   tournamentMatch?: TournamentMatchForUmpire | null;
+  /** Umpire training: score as usual, write nothing to the server (useUmpireState `practice`). */
+  practice?: boolean;
 }) {
   // (Phone motion tracking lived here; it could never be switched on and was removed.)
   const hasAutoSavedRef = useRef(false);
 
-  const offlineSync = useOfflineUmpireSync(userId);
+  // Practice gets its own queue owner, so it never flushes (or adds to) the
+  // umpire's real offline scores.
+  const offlineSync = useOfflineUmpireSync(practice ? `practice:${userId}` : userId);
 
   const umpireState = useUmpireState({
     userId,
@@ -42,9 +55,11 @@ export function UmpireEngine({
     tournamentMatch,
     onClose,
     onClearOfflineQueue: offlineSync.clearMatchFromQueue,
+    practice,
   });
 
   useEffect(() => {
+    if (practice) return;
     if (!offlineSync.isOffline || umpireState.match.status === "setup") return;
     const matchId = tournamentMatch?.id || umpireState.match.id || umpireState.match.dbId;
     if (!matchId) return;
@@ -56,7 +71,7 @@ export function UmpireEngine({
     }, 150);
 
     return () => window.clearTimeout(timeoutId);
-  }, [offlineSync.isOffline, offlineSync.queueMatchStateUpdate, tournamentMatch?.id, umpireState.match]);
+  }, [practice, offlineSync.isOffline, offlineSync.queueMatchStateUpdate, tournamentMatch?.id, umpireState.match]);
 
   const {
     players, match, cards, showLog, showChangeEnds, changeEndsReason, changeEndsTitle,
@@ -93,6 +108,12 @@ export function UmpireEngine({
     if (match.status === "playing") {
       hasAutoSavedRef.current = false;
       toast.dismiss("auto-save");
+    } else if (practice) {
+      // Practice: "saving" only marks it done on this screen and says nothing was saved.
+      if (match.status === "finished" && !hasSaved && !hasAutoSavedRef.current) {
+        hasAutoSavedRef.current = true;
+        saveMatchToProfile();
+      }
     } else if (scorerLock) {
       // Read-only: the real scorer saves the result.
     } else if (match.status === "finished" && !hasSaved && !isSaving && !hasAutoSavedRef.current) {
@@ -121,20 +142,22 @@ export function UmpireEngine({
       }, 30000);
     }
     return () => { clearTimeout(timeoutId); clearTimeout(fallbackId); };
-  }, [match.status, hasSaved, isSaving, saveMatchToProfile, updateMatch, scorerLock]);
+  }, [practice, match.status, hasSaved, isSaving, saveMatchToProfile, updateMatch, scorerLock]);
 
   useEffect(() => {
     const onVisChange = () => {
+      if (practice) return;
       if (document.visibilityState === "hidden" && match.status === "finished" && !hasSaved && !isSaving && !scorerLock) {
         saveMatchToProfile();
       }
     };
     document.addEventListener("visibilitychange", onVisChange);
     return () => document.removeEventListener("visibilitychange", onVisChange);
-  }, [match.status, hasSaved, isSaving, saveMatchToProfile, scorerLock]);
+  }, [practice, match.status, hasSaved, isSaving, saveMatchToProfile, scorerLock]);
 
   useEffect(() => {
-    if (!Capacitor.isNativePlatform() || match?.status !== "playing") return;
+    // The home-screen widget shows real matches only.
+    if (practice || !Capacitor.isNativePlatform() || match?.status !== "playing") return;
     const t1Label = match.t1.teamName || match.t1.p1Name;
     const t2Label = match.t2.teamName || match.t2.p1Name;
 
@@ -145,13 +168,41 @@ export function UmpireEngine({
       team2: t2Label,
       score2: String(match.t2.score),
     }).catch(console.error);
-  }, [match?.t1.score, match?.t2.score, match?.status, match?.tournament, match.t1.teamName, match.t1.p1Name, match.t2.teamName, match.t2.p1Name]);
+  }, [practice, match?.t1.score, match?.t2.score, match?.status, match?.tournament, match.t1.teamName, match.t1.p1Name, match.t2.teamName, match.t2.p1Name]);
 
   const friendlyOnly = !isTournamentUmpire;
 
+  // Practice: swallow taps on the buttons that would talk to the server
+  // themselves. Capture phase, so their own handlers never run (React
+  // events bubble through portals, so the full-screen board is covered too).
+  const guardPracticeTaps = (event: React.MouseEvent) => {
+    const button = (event.target as HTMLElement | null)?.closest?.("button");
+    const label = button?.textContent ?? "";
+    if (!button || !PRACTICE_BLOCKED_BUTTONS.some((re) => re.test(label))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    toast.info(PRACTICE_NOTHING_SAVED, {
+      id: "practice-skip",
+      description: /push/i.test(label)
+        ? "In a real match this sends the score to everyone's phones."
+        : "In a real match this cancels the live score and puts the match back on the schedule.",
+    });
+  };
+
+  const practiceBanner = practice ? (
+    <div
+      role="status"
+      className="flex items-center justify-center gap-2 rounded-2xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-black text-warning"
+    >
+      <ShieldOff className="w-4 h-4 shrink-0" aria-hidden />
+      {PRACTICE_NOTHING_SAVED}
+    </div>
+  ) : null;
+
   if (match.status === "setup") {
     return (
-      <div className="relative max-w-xl mx-auto">
+      <div className="relative max-w-xl mx-auto" onClickCapture={practice ? guardPracticeTaps : undefined}>
+        {practiceBanner}
         <UmpireSetupScreen
           tournamentMatch={tournamentMatch}
           match={match}
@@ -172,7 +223,7 @@ export function UmpireEngine({
     );
   }
 
-  return (
+  const scoring = (
     <>
       <UmpireScoringScreen
         match={match}
@@ -233,6 +284,7 @@ export function UmpireEngine({
         takeOverNow={takeOverNow}
         approveHandover={approveHandover}
         rejectHandover={rejectHandover}
+        practice={practice}
       />
 
       {isEditSetupOpen && (
@@ -264,5 +316,13 @@ export function UmpireEngine({
         </div>
       )}
     </>
+  );
+
+  if (!practice) return scoring;
+  return (
+    <div onClickCapture={guardPracticeTaps}>
+      <div className="px-2 pt-2 sm:px-4">{practiceBanner}</div>
+      {scoring}
+    </div>
   );
 }

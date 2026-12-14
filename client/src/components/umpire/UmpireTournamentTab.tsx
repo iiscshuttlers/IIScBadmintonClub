@@ -38,6 +38,7 @@ import {
   type UpcomingFilters,
 } from "./umpireTournamentLogic";
 import { matchRules } from "@/lib/badmintonScore";
+import { courtKey } from "@/lib/matchView";
 import { friendlySlotLabel } from "@/lib/slotLabel";
 import type { TournamentMatchForUmpire } from "./tournament-tab/types";
 import { CAT_COLORS, DEFAULT_COLORS } from "./tournament-tab/constants";
@@ -58,9 +59,18 @@ interface Props {
    * officiate (the server refuses their writes anywhere else). Null: no limit.
    */
   allowedTournamentIds?: string[] | null;
+  /**
+   * Start the list on this court (the official's running rota slot). Applied
+   * once per `id` (remembered for the session, so it doesn't fight a filter
+   * the umpire changed); a new id applies it again. `showList` also returns
+   * to the match list.
+   */
+  presetCourt?: { id: string; tournamentId: string | null; court: string; showList?: boolean } | null;
 }
 
-export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament, allowedTournamentIds = null }: Props) {
+const PRESET_APPLIED_KEY = "umpire_court_preset_applied";
+
+export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament, allowedTournamentIds = null, presetCourt = null }: Props) {
   const [allMatches, setAllMatches] = useState<TournamentMatchForUmpire[]>([]);
   const [loading, setLoading] = useState(true);
   // Format → category → match is a drill-down with history entries, so Back
@@ -116,6 +126,34 @@ export function UmpireTournamentTab({ onStartMatch, tournamentId, tournament, al
     setShowTournamentPicker(false);
     try { localStorage.setItem("umpire_selected_tournament", id); } catch { /* intentional — localStorage unavailable in private mode or quota exceeded */ }
   };
+
+  // Rota preset: the official's running slot puts the list on its court
+  // (switching to its tournament when this list can show it).
+  useEffect(() => {
+    if (!presetCourt) return;
+    const key = courtKey(presetCourt.court);
+    const tid = presetCourt.tournamentId;
+    if (!key) return;
+    if (tournamentId && tid && tid !== tournamentId) return;
+    if (!tournamentId && tid && allowedTournamentIds && !allowedTournamentIds.includes(tid)) return;
+    try {
+      if (sessionStorage.getItem(PRESET_APPLIED_KEY) === presetCourt.id) return;
+      sessionStorage.setItem(PRESET_APPLIED_KEY, presetCourt.id);
+    } catch { /* intentional: sessionStorage unavailable, apply once per mount */ }
+    const targetTid = tournamentId ?? tid ?? selectedTournamentId;
+    if (!tournamentId && tid && tid !== selectedTournamentId) {
+      setSelectedTournamentId(tid);
+      try { localStorage.setItem("umpire_selected_tournament", tid); } catch { /* intentional: localStorage unavailable */ }
+    }
+    setUpcomingCourtState(key);
+    try {
+      localStorage.setItem(COURT_FILTER_KEY, JSON.stringify({ tid: targetTid ?? null, court: key }));
+    } catch { /* intentional: localStorage unavailable */ }
+    if (presetCourt.showList && nav.step !== "format") goTo(UMPIRE_ROOT, { replace: true });
+    // Once per preset id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetCourt?.id]);
+
   const [directScoreFor, setDirectScoreFor] = useState<TournamentMatchForUmpire | null>(null);
   const [directSets, setDirectSets] = useState<{ t1: string; t2: string }[]>([{ t1: "", t2: "" }, { t1: "", t2: "" }]);
   const [savingDirectScore, setSavingDirectScore] = useState(false);

@@ -1073,3 +1073,161 @@ test("an umpire scanning the venue QR code gets a shortcut to scoring, not an er
   await expect(page.getByText("Not checked in")).toHaveCount(0);
   expect(seen.rpcs.filter((r) => r.fn === "tournament_checkin" || r.fn === "tournament_court_checkin")).toHaveLength(0);
 });
+
+// ── 15 Dec 2026 club features (second batch): one smoke journey each ───────
+test.describe("club features 15 Dec", () => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const inMinutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+  const tournamentRow = (extra: Record<string, unknown> = {}) => ({
+    id: TOURNAMENT, name: "Club Open", status: "active", format_family: "OPEN_EVENT", created_by: ADMIN,
+    categories: ["WS", "MD"], start_date: day(-1), end_date: day(1), counts_for_elo: true, club_night: false,
+    show_participants: true, show_brackets: true, venue: "Gymkhana", ...extra,
+  });
+  const scheduled = {
+    id: "s1", tournament_id: TOURNAMENT, status: "scheduled", category: "WS", match_code: "WS_QF_01", round: 1, match_number: 1,
+    round_name: "Quarter-final", player1_id: MEMBER, player2_id: RIVAL, player3_id: null, player4_id: null,
+    team1_label: "Asha Rao", team2_label: "Bina Iyer", winner_side: null, score: null, sets_history: null,
+    court_number: "C2", scheduled_at: inMinutes(40), created_at: "2026-12-01T00:00:00Z",
+  };
+  const pageErrors = (page: Page) => {
+    const errs: string[] = [];
+    page.on("pageerror", (e) => errs.push(e.message));
+    return errs;
+  };
+
+  test("season race lists the points table with me highlighted", async ({ page }) => {
+    const errs = pageErrors(page);
+    await installApi(page, MEMBER, {
+      "rpc:season_standings": () => [
+        { player_id: MEMBER, full_name: "Asha Rao", avatar_url: null, points: 85, wins: 4, titles: 1, finals: 1, entries: 3, tournaments: 2 },
+        { player_id: RIVAL, full_name: "Bina Iyer", avatar_url: null, points: 60, wins: 3, titles: 0, finals: 1, entries: 3, tournaments: 2 },
+      ],
+    });
+    await page.goto("/players?tab=rankings&view=season&season=2026");
+    await expect(page.getByText("85").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Bina Iyer").first()).toBeVisible();
+    await page.screenshot({ path: "test-results/dec15/season.png", fullPage: true });
+    expect(errs).toEqual([]);
+  });
+
+  test("tournament recap shows my matches and finish", async ({ page }) => {
+    const errs = pageErrors(page);
+    await installApi(page, MEMBER, {
+      tournaments: () => [tournamentRow({ status: "completed", start_date: day(-5), end_date: day(-4) })],
+      tournament_matches: () => H2H_MATCHES.map((m) => ({ ...m, team1_label: m.player1_id === MEMBER ? "Asha Rao" : "Bina Iyer", team2_label: m.player2_id === MEMBER ? "Asha Rao" : "Bina Iyer", round: m.round_name === "Final" ? 2 : 1, advances_to_match: m.round_name === "Final" ? null : "WS_F_01", advances_to_match_loser: null })),
+    });
+    await page.goto(`/tournaments/${TOURNAMENT}/recap`);
+    await expect(page.getByText(/Bina Iyer/).first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: "test-results/dec15/recap.png", fullPage: true });
+    expect(errs).toEqual([]);
+  });
+
+  test("prize ceremony reveals the podium step by step", async ({ page }) => {
+    const errs = pageErrors(page);
+    await installApi(page, MEMBER, {
+      tournaments: () => [tournamentRow({ status: "completed" })],
+      tournament_matches: () => H2H_MATCHES.map((m) => ({ ...m, team1_label: m.player1_id === MEMBER ? "Asha Rao" : "Bina Iyer", team2_label: m.player2_id === MEMBER ? "Asha Rao" : "Bina Iyer", round: m.round_name === "Final" ? 2 : 1, advances_to_match: m.round_name === "Final" ? null : "WS_F_01", advances_to_match_loser: null })),
+    });
+    await page.goto(`/tournaments/${TOURNAMENT}/ceremony`);
+    const next = page.getByRole("button", { name: "Next" });
+    await expect(next).toBeEnabled({ timeout: 30_000 });
+    const stage = page.getByRole("main", { name: /Ceremony stage/ });
+    // Silver first, then gold: the winner is not on stage until the last reveal.
+    await expect(stage.getByText("Asha Rao")).toHaveCount(0);
+    // Arrow keys, as on a projector laptop (the dev-only query devtools button covers Next).
+    for (let i = 0; i < 3 && (await stage.getByText("Asha Rao").count()) === 0; i++) await page.keyboard.press("ArrowRight");
+    await expect(stage.getByText("Asha Rao").first()).toBeVisible();
+    await expect(stage.getByText("Bina Iyer").first()).toBeVisible();
+    await page.waitForTimeout(900); // names fade in over 700 ms
+    await page.screenshot({ path: "test-results/dec15/ceremony.png" });
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByText("Congratulations to every medal winner")).toBeVisible();
+    expect(errs).toEqual([]);
+  });
+
+  test("print page lays out a score sheet per match", async ({ page }) => {
+    const errs = pageErrors(page);
+    await installApi(page, ADMIN, { tournaments: () => [tournamentRow()], tournament_matches: () => [scheduled] });
+    await page.goto(`/tournaments/${TOURNAMENT}/print`);
+    await expect(page.getByText("WS_QF_01").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: /print/i }).first()).toBeVisible();
+    await page.screenshot({ path: "test-results/dec15/print.png", fullPage: true });
+    expect(errs).toEqual([]);
+  });
+
+  test("umpire practice runs without an official role and saves nothing", async ({ page }) => {
+    const errs = pageErrors(page);
+    const seen = await installApi(page, MEMBER);
+    await page.goto("/umpire?practice=1");
+    await expect(page.getByText("Practice: nothing is saved").first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: "test-results/dec15/practice.png", fullPage: true });
+    expect(seen.rpcNames.filter((n) => /upsert_live|submit_tournament|start_tournament/.test(n))).toEqual([]);
+    expect(errs).toEqual([]);
+  });
+
+  test("a member can offer to umpire from the tournament overview", async ({ page }) => {
+    const errs = pageErrors(page);
+    await installApi(page, MEMBER, {
+      tournaments: () => [tournamentRow({ start_date: day(2), end_date: day(3) })],
+      tournament_officials: () => [],
+      tournament_official_volunteers: () => [],
+    });
+    await page.goto(`/tournaments/${TOURNAMENT}/overview`);
+    await expect(page.getByText(/Help as an umpire or referee/i).first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: "test-results/dec15/volunteer.png", fullPage: true });
+    expect(errs).toEqual([]);
+  });
+
+  test("Club Night console offers the join QR and the draw", async ({ page }) => {
+    const errs = pageErrors(page);
+    await installApi(page, ADMIN, {
+      tournaments: () => [tournamentRow({ status: "upcoming", club_night: true, start_date: day(0), end_date: day(0), categories: ["MS"], require_app_registration: true })],
+      tournament_participants: () => [
+        { id: "00000000-0000-4000-8000-000000000a01", tournament_id: TOURNAMENT, category: "MS", player_id: MEMBER, partner_id: null, display_name: null, seed: null, entry_status: "confirmed", player: { id: MEMBER, full_name: "Asha Rao" }, partner: null },
+        { id: "00000000-0000-4000-8000-000000000a02", tournament_id: TOURNAMENT, category: "MS", player_id: RIVAL, partner_id: null, display_name: null, seed: null, entry_status: "confirmed", player: { id: RIVAL, full_name: "Bina Iyer" }, partner: null },
+      ],
+    });
+    await page.goto(`/tournaments/${TOURNAMENT}/club-night`);
+    await expect(page.getByRole("button", { name: /make the draw/i }).first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: "test-results/dec15/clubnight.png", fullPage: true });
+    expect(errs).toEqual([]);
+  });
+
+  test("calendar card hands out a subscribe link", async ({ page }) => {
+    const errs = pageErrors(page);
+    const seen = await installApi(page, MEMBER, { calendar_feed_tokens: () => [], "rpc:my_calendar_token": () => "abc123token" });
+    await page.goto("/my-matches");
+    const get = page.getByRole("button", { name: /calendar link/i }).first();
+    await expect(get).toBeVisible({ timeout: 30_000 });
+    await get.click();
+    await expect.poll(() => seen.rpcNames.includes("my_calendar_token")).toBe(true);
+    await expect(page.locator('a[href^="webcal://"]').first()).toBeVisible();
+    await page.screenshot({ path: "test-results/dec15/calendar.png", fullPage: true });
+    expect(errs).toEqual([]);
+  });
+
+  test("rated match page shows what the result could do to ratings", async ({ page }) => {
+    const errs = pageErrors(page);
+    const rated = { ...scheduled, id: "00000000-0000-4000-8000-000000000b01" };
+    await installApi(page, MEMBER, { tournaments: () => [tournamentRow()], tournament_matches: () => [rated] });
+    await page.goto(`/tournaments/${TOURNAMENT}/matches/${rated.id}`);
+    await expect(page.getByText(/Win: about/).first()).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: "test-results/dec15/rating.png", fullPage: true });
+    expect(errs).toEqual([]);
+  });
+
+  test("organiser sees the umpire rota in the Manager", async ({ page }) => {
+    const errs = pageErrors(page);
+    await installApi(page, ADMIN, {
+      tournaments: () => [tournamentRow()],
+      tournament_officials: () => [{ id: "o1", tournament_id: TOURNAMENT, user_id: RIVAL, role: "UMPIRE", user: { id: RIVAL, full_name: "Bina Iyer", avatar_url: null } }],
+      umpire_assignments: () => [],
+      tournament_official_volunteers: () => [],
+    });
+    await page.goto(`/tournament-admin?id=${TOURNAMENT}&tab=officials`);
+    await expect(page.getByRole("heading", { name: "Umpire rota" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Add slot" })).toBeVisible();
+    await page.screenshot({ path: "test-results/dec15/rota.png", fullPage: true });
+    expect(errs).toEqual([]);
+  });
+});

@@ -76,6 +76,7 @@ export function UmpireScoringScreen({
   takeOverNow,
   approveHandover,
   rejectHandover,
+  practice = false,
 }: UmpireScoringScreenProps) {
   const playing = match.status === "playing";
   // The phone stays awake while a match is in play.
@@ -243,6 +244,7 @@ export function UmpireScoringScreen({
       {/* ── Finished Screen ── */}
       {match.status === "finished" ? (
         <FinishedPanel
+          practice={practice}
           match={match}
           updateMatch={updateMatch}
           saveMatchToProfile={saveMatchToProfile}
@@ -341,6 +343,7 @@ export function UmpireScoringScreen({
               <div className={`rounded-2xl border bg-foreground/[0.02] backdrop-blur-sm p-2 pt-2.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 ${showBreak && breakSecondsLeft !== null ? "border-warning/30 shadow-[0_0_15px_color-mix(in_srgb,var(--warning)_5%,transparent)]" : "border-foreground/[0.06]"}`}>
                 {showSettings && (
                   <SettingsActions
+                    practice={practice}
                     match={match}
                     tournamentMatch={tournamentMatch}
                     updateMatch={updateMatch}
@@ -371,6 +374,7 @@ export function UmpireScoringScreen({
 
                 {showMore && (
                   <MoreActions
+                    practice={practice}
                     match={match}
                     tournamentMatch={tournamentMatch}
                     forceEndSet={forceEndSet}
@@ -403,7 +407,7 @@ export function UmpireScoringScreen({
 
       {/* ── Match Action Buttons (Bottom Dock) ── */}
       {match.status === "playing" && (
-        <MatchActionDock match={match} tournamentMatch={tournamentMatch} updateMatch={updateMatch} setConfirmAction={setConfirmAction} />
+        <MatchActionDock match={match} tournamentMatch={tournamentMatch} updateMatch={updateMatch} setConfirmAction={setConfirmAction} practice={practice} />
       )}
 
     </div>

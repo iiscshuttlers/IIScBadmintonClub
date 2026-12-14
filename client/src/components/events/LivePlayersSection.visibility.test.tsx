@@ -19,6 +19,9 @@ vi.mock("@/hooks/useRegistration", () => ({
   useCategorySettings: () => ({ data: state.settings }),
   useRegistrationEntries: () => ({ data: state.regRows }),
   useWaitlistCounts: () => ({ data: state.wait }),
+  // Partner board.
+  useMyRegistration: () => ({ data: undefined }),
+  useRegistrationMutation: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }),
 }));
 
 import { LivePlayersSection } from "./LivePlayersSection";
@@ -95,6 +98,31 @@ describe("Players tab per-category visibility", () => {
     state.regRows = [{ id: "r1", looking_for_partner: true }];
     show("as_entered");
     expect(await screen.findByText("Looking for a partner")).toBeTruthy();
+  });
+
+  it("puts the partner board on top while doubles entries are open", async () => {
+    state.me = "z";
+    state.regRows = [
+      { id: "r1", category: "MD", player_id: "a", partner_id: null, looking_for_partner: true, player: { full_name: "Asha", gender: null } },
+    ];
+    show("as_entered");
+    expect(await screen.findByTestId("partner-board")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ask to partner/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Enter alone" })).toBeTruthy();
+  });
+
+  it("no partner board when the category's entries are private or closed", async () => {
+    state.me = "z";
+    state.regRows = [
+      { id: "r1", category: "MD", player_id: "a", partner_id: null, looking_for_partner: true, player: { full_name: "Asha", gender: null } },
+    ];
+    const { unmount } = show("hidden");
+    expect(await screen.findByTestId("category-hidden")).toBeTruthy();
+    expect(screen.queryByTestId("partner-board")).toBeNull();
+    unmount();
+    show("as_entered", { window: closed });
+    expect(await screen.findByText("Asha")).toBeTruthy();
+    expect(screen.queryByTestId("partner-board")).toBeNull();
   });
 
   it("flag off: today's behaviour (no status line)", async () => {

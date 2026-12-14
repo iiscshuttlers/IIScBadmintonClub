@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Medal } from "lucide-react";
 import { CertificateButton, CertificateDialog } from "@/components/tournament/CertificateDialog";
+import { RecapEntryCard } from "@/components/recap/RecapEntryCard";
+import { isUuid } from "@/lib/tournamentRoutes";
 import type { CertificateInput, Placement } from "@/lib/certificate";
 import type { TournamentWinner } from "@/data/tournamentArchive";
 
@@ -26,7 +28,8 @@ export interface TournamentWinnersPanelProps {
 /**
  * Category winners, team podium and certificate download for a finished
  * tournament. Shared by the legacy archive page (`/events/:slug`) and the
- * canonical tournament Results tab.
+ * canonical tournament Results tab. A signed-in player who played in a
+ * database tournament also gets a "Your recap" card first.
  */
 export function TournamentWinnersPanel({ tournament }: TournamentWinnersPanelProps) {
   const [certificate, setCertificate] = useState<CertificateInput | null>(null);
@@ -46,6 +49,8 @@ export function TournamentWinnersPanel({ tournament }: TournamentWinnersPanelPro
 
   return (
     <>
+      {isUuid(tournament.id) && <RecapEntryCard tournamentId={tournament.id} tournamentName={tournament.name} />}
+
       {winners && winners.length > 0 && (
         <div className="space-y-6">
           {Object.entries(grouped).map(([group, results]) => (

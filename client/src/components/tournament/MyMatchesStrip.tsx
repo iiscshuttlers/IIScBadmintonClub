@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { fetchMyTournamentMatches, fetchEloStakesContext } from "@/services/tournamentService";
 import { matchesToEvents, shareIcs } from "@/lib/calendarExport";
 import { PathToFinalDialog } from "@/components/tournament/PathToFinalDialog";
-import { computeStakes, formatRange, DEFAULT_ELO_CONFIG, type Stakes } from "@/lib/eloStakes";
+import { formatRange, type Stakes } from "@/lib/eloStakes";
+import { previewRatingChanges, readRatingConfig, type RatedPlayer } from "@/lib/ratingPreview";
 import { matchOutcome } from "@/lib/matchView";
 import { SidesVs } from "@/components/match/MatchPrimitives";
 import { categoryTextClass as catColor } from "@/lib/categoryColors";
@@ -92,20 +93,25 @@ export function MyMatchesStrip({
         const ids = Array.from(new Set(ranked.flatMap((m) => [m.player1_id, m.player2_id, m.player3_id, m.player4_id]).filter(Boolean))) as string[];
         const { players, completedCount, eloConfig } = await fetchEloStakesContext(myPlayerId, ids);
         if (cancelled) return;
-        const cfg = {
-          kNewbie: Number(eloConfig.k_factor_newbie) || DEFAULT_ELO_CONFIG.kNewbie,
-          kExperienced: Number(eloConfig.k_factor_experienced) || DEFAULT_ELO_CONFIG.kExperienced,
-          tournamentMultiplier: Number(eloConfig.tournament_multiplier) || DEFAULT_ELO_CONFIG.tournamentMultiplier,
-        };
-        const elo = new Map((players ?? []).map((p: any) => [p.id, p.elo_rating ?? p.tournament_elo ?? 1200]));
-        const e = (id?: string | null) => (id ? elo.get(id) ?? 1200 : null);
+        // The same estimate as the match page (lib/ratingPreview): pool rating
+        // for the category, K by matches played in that pool, current elo_config.
+        void completedCount;
+        const config = readRatingConfig(eloConfig);
         const out: Record<string, Stakes> = {};
         for (const m of ranked) {
           const onSide1 = m.player1_id === myPlayerId || m.player3_id === myPlayerId;
-          const me = myPlayerId;
-          const partner = onSide1 ? (m.player1_id === me ? m.player3_id : m.player1_id) : m.player2_id === me ? m.player4_id : m.player2_id;
-          const opps = (onSide1 ? [m.player2_id, m.player4_id] : [m.player1_id, m.player3_id]).filter(Boolean);
-          out[m.id] = computeStakes(e(me)!, e(partner), opps.map((o: string) => e(o)!), completedCount, cfg);
+          const preview = previewRatingChanges({
+            category: m.category,
+            sides: [
+              { playerId: m.player1_id, partnerId: m.player3_id },
+              { playerId: m.player2_id, partnerId: m.player4_id },
+            ],
+            players: (players ?? []) as RatedPlayer[],
+            config,
+          });
+          if (!preview) continue;
+          const mine = preview[onSide1 ? 0 : 1];
+          out[m.id] = { win: mine.win, lose: mine.lose, expected: mine.expected };
         }
         setStakes(out);
       } catch (err) {
