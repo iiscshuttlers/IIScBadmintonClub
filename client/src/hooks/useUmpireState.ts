@@ -705,7 +705,7 @@ export function useUmpireState({
             void setTournamentMatchResultNote(matchId, resultNote).catch((noteError) => {
               console.error("Failed to record the retirement/DQ note", noteError);
             });
-            void runTournamentResultSideEffects({ matchId, matchStartTs, matchEndTs, submission, match, scoreStr, userId });
+            void runTournamentResultSideEffects({ matchId, matchStartTs, matchEndTs, submission, match, scoreStr });
           } catch (err) {
             const message = String((err instanceof Error && err.message) || err);
             if (message.includes("result_conflict") || message.includes("result_revision_conflict")) {

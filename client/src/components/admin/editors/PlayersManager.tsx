@@ -528,7 +528,7 @@ export function PlayersManager() {
     }
   };
 
-  const SortIcon = ({ field }: { field: string }) => {
+  const sortIcon = (field: string) => {
     if (sortField !== field) return <span className="text-muted-foreground opacity-0 group-hover:opacity-100 ml-1">↕</span>;
     return sortDirection === "asc" ? <ArrowUp className="inline w-3 h-3 ml-1 text-primary" /> : <ArrowDown className="inline w-3 h-3 ml-1 text-primary" />;
   };
@@ -796,12 +796,12 @@ export function PlayersManager() {
                       className="w-4 h-4 rounded border-border-strong text-primary focus:ring-primary"
                     />
                   </th>
-                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("name")}>Player <SortIcon field="name" /></th>
-                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("created_at")}>Status <SortIcon field="created_at" /></th>
-                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("elo")}>Overall (Rank) <SortIcon field="elo" /></th>
-                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("singles")}>Singles (Rank) <SortIcon field="singles" /></th>
-                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("doubles")}>Doubles (Rank) <SortIcon field="doubles" /></th>
-                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("mixed")}>Mixed (Rank) <SortIcon field="mixed" /></th>
+                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("name")}>Player {sortIcon("name")}</th>
+                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("created_at")}>Status {sortIcon("created_at")}</th>
+                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("elo")}>Overall (Rank) {sortIcon("elo")}</th>
+                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("singles")}>Singles (Rank) {sortIcon("singles")}</th>
+                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("doubles")}>Doubles (Rank) {sortIcon("doubles")}</th>
+                  <th className="p-3 font-bold cursor-pointer hover:text-foreground group select-none whitespace-nowrap" onClick={() => handleSort("mixed")}>Mixed (Rank) {sortIcon("mixed")}</th>
                   <th className="p-3 font-bold text-right sticky right-0 bg-background/90 backdrop-blur shadow-[-8px_0_12px_-8px_color-mix(in_srgb,var(--scrim)_15%,transparent)] z-10 border-l border-border">Actions</th>
                 </tr>
               </thead>

@@ -12,6 +12,7 @@ const calls = vi.hoisted(() => ({
   drawn: [] as { category: string; match_code: string }[],
   failCreateWith: null as null | { code: string; message: string },
   failLive: null as null | Error,
+  failDelete: false,
 }));
 
 vi.mock("@/services/tournamentService", () => ({
@@ -33,7 +34,10 @@ vi.mock("@/services/tournamentService", () => ({
       if (calls.failLive) throw calls.failLive;
       calls.lifecycle.push([id, action]);
     },
-    deleteTournamentParticipant: async (id: string) => void calls.deletes.push(id),
+    deleteTournamentParticipant: async (id: string) => {
+      if (calls.failDelete) throw new Error("permission denied");
+      calls.deletes.push(id);
+    },
   },
 }));
 
@@ -67,6 +71,7 @@ beforeEach(() => {
   for (const k of ["created", "officials", "inserted", "walkovers", "lifecycle", "saves", "deletes", "drawn"] as const) calls[k].length = 0;
   calls.failCreateWith = null;
   calls.failLive = null;
+  calls.failDelete = false;
 });
 
 describe("createClubNight", () => {
@@ -117,8 +122,18 @@ describe("makeClubNightDraw", () => {
 describe("savePairs", () => {
   it("gives the first player the partner, then removes the partner's own entry", async () => {
     const res = await savePairs("t1", "MD", [{ a: e("1", "MD"), b: e("2", "MD") }]);
-    expect(res).toEqual({ saved: 1, refused: [] });
+    expect(res).toEqual({ saved: 1, refused: [], duplicates: [] });
     expect(calls.saves).toEqual([{ tournamentId: "t1", category: "MD", participantId: "1", playerId: "p1", partnerId: "p2" }]);
     expect(calls.deletes).toEqual(["2"]);
+  });
+
+  it("keeps going and names the partner when their solo entry can't be removed", async () => {
+    calls.failDelete = true;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await savePairs("t1", "MD", [
+      { a: e("1", "MD"), b: e("2", "MD") },
+      { a: e("3", "MD"), b: e("4", "MD") },
+    ]);
+    expect(res).toEqual({ saved: 2, refused: [], duplicates: ["P2", "P4"] });
   });
 });

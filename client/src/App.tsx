@@ -134,6 +134,26 @@ const toTrainingTab = () =>
   personalRedirectTarget(window.location.pathname.replace(/^.*?(?=\/player\/)/, "")) ?? "/";
 
 
+/** After an OAuth sign-in: back to the page that sent them (e.g. My entry),
+ * else home. Not signed in: keep the return address for /join. A named
+ * component, so App re-renders don't remount it. */
+function LoginCallback() {
+  const [, setLoc] = useLocation();
+  const { session, isInitializing } = useAuth();
+  useEffect(() => {
+    if (!isInitializing) setLoc(session ? (takeReturnUrl() ?? "/") : "/join");
+  }, [setLoc, session, isInitializing]);
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-card text-foreground">
+      <div className="flex flex-col items-center gap-4">
+        <div className="w-8 h-8 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
+        <p className="text-sm font-medium animate-pulse">Verifying login...</p>
+      </div>
+    </div>
+  );
+}
+
 function AppRoutes() {
   const [location] = useLocation();
 
@@ -264,27 +284,7 @@ function AppRoutes() {
           <Route path="/verify/:code?" component={VerifyCertificate} />
           <Route path="/host-tournament" component={HostTournament} />
           <Route path="/host-tournament/new" component={HostTournamentWizard} />
-          <Route path="/login-callback" component={() => {
-            const [, setLoc] = useLocation();
-            const { session, isInitializing } = useAuth();
-            useEffect(() => { 
-              if (!isInitializing) {
-                // Signed in: back to the page that sent them to sign in
-                // (e.g. My entry), else home. Not signed in: keep the
-                // return address for /join.
-                setLoc(session ? (takeReturnUrl() ?? "/") : "/join");
-              }
-            }, [setLoc, session, isInitializing]);
-            
-            return (
-              <div className="min-h-screen flex items-center justify-center bg-card text-foreground">
-                <div className="flex flex-col items-center gap-4">
-                  <div className="w-8 h-8 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
-                  <p className="text-sm font-medium animate-pulse">Verifying login...</p>
-                </div>
-              </div>
-            );
-          }} />
+          <Route path="/login-callback" component={LoginCallback} />
 
           <Route path="/admin"><ProtectedRoute><SiteAdmin /></ProtectedRoute></Route>
           <Route path="/tournament-admin"><ProtectedRoute><TournamentAdmin /></ProtectedRoute></Route>

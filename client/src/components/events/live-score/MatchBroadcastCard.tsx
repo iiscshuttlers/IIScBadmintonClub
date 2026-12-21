@@ -161,10 +161,11 @@ export function MatchBroadcastCard({
     }
   };
 
-  if (match.status === "setup") return null;
-
-
+  // Before the early return: hooks must run in the same order on every render,
+  // or the card crashes when a match leaves "setup".
   const touchStartX = useRef<number | null>(null);
+
+  if (match.status === "setup") return null;
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;

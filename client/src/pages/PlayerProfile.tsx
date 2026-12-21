@@ -1,10 +1,9 @@
 import { useParams, useLocation, Link } from "wouter";
 import { BackButton } from "@/components/ui/BackButton";
-import { useEffect, useState, useMemo } from "react";
+import { lazy, Suspense, useEffect, useState, useMemo } from "react";
 import { useHashTab } from "@/hooks/useHashTab";
 import { TrainingSection } from "@/components/personal/PersonalTrainingSection";
 import { ProfileMatchesTab } from "@/components/player-profile/tabs/ProfileMatchesTab";
-import { ProfileStatsForm, OwnMovementPanels } from "@/components/player-profile/tabs/ProfileStatsExtras";
 import { useAuth } from "@/contexts/AuthContext";
 import { useConfirm } from "@/contexts/ConfirmContext";
 import { Capacitor } from "@capacitor/core";
@@ -67,10 +66,20 @@ import { track } from "@/lib/analytics";
 import { ProfileOverviewTab } from "@/components/player-profile/tabs/ProfileOverviewTab";
 import { ProfileOverviewTabRight } from "@/components/player-profile/tabs/ProfileOverviewTabRight";
 import { ProfileRankingTab } from "@/components/player-profile/tabs/ProfileRankingTab";
-import {
-  ProfileStatsTabLeft,
-  ProfileStatsTabRight,
-} from "@/components/player-profile/tabs/ProfileStatsTab";
+// The Stats tab's charts (recharts, calendar heatmap) load when the tab opens,
+// not with every profile.
+const ProfileStatsTabLeft = lazy(() =>
+  import("@/components/player-profile/tabs/ProfileStatsTab").then((m) => ({ default: m.ProfileStatsTabLeft })),
+);
+const ProfileStatsTabRight = lazy(() =>
+  import("@/components/player-profile/tabs/ProfileStatsTab").then((m) => ({ default: m.ProfileStatsTabRight })),
+);
+const ProfileStatsForm = lazy(() =>
+  import("@/components/player-profile/tabs/ProfileStatsExtras").then((m) => ({ default: m.ProfileStatsForm })),
+);
+const OwnMovementPanels = lazy(() =>
+  import("@/components/player-profile/tabs/ProfileStatsExtras").then((m) => ({ default: m.OwnMovementPanels })),
+);
 
 import { fetchPlayer, fetchPlayerList } from "@/services/playerService";
 import type { PlayerRow } from "@/types";
@@ -686,23 +695,23 @@ export default function PlayerProfile() {
                 />
               )}
 
-              {activeTab === "STATS" && <ProfileStatsForm playerId={id!} />}
               {activeTab === "STATS" && (
-                <ProfileStatsTabLeft
-                  player={augmentedPlayer || player}
-                  liveMatches={liveMatches}
-                  allPlayers={allPlayers}
-                  id={id!}
-                  setLocation={setLocation}
-                  AchievementBadges={AchievementBadges}
-                  PerformanceTrends={PerformanceTrends}
-                  WrappedCard={WrappedCard}
-                  PlayerAnalyticsWidget={PlayerAnalyticsWidget}
-                  ActivityHeatmap={ActivityHeatmap}
-                />
-              )}
-              {activeTab === "STATS" && currentUser && currentUser.id === player.id && (
-                <OwnMovementPanels playerId={player.id} />
+                <Suspense fallback={<StatsTabLoading />}>
+                  <ProfileStatsForm playerId={id!} />
+                  <ProfileStatsTabLeft
+                    player={augmentedPlayer || player}
+                    liveMatches={liveMatches}
+                    allPlayers={allPlayers}
+                    id={id!}
+                    setLocation={setLocation}
+                    AchievementBadges={AchievementBadges}
+                    PerformanceTrends={PerformanceTrends}
+                    WrappedCard={WrappedCard}
+                    PlayerAnalyticsWidget={PlayerAnalyticsWidget}
+                    ActivityHeatmap={ActivityHeatmap}
+                  />
+                  {currentUser && currentUser.id === player.id && <OwnMovementPanels playerId={player.id} />}
+                </Suspense>
               )}
 
               {/* Cards with live/upcoming first; the results table is on Overview. */}
@@ -725,12 +734,14 @@ export default function PlayerProfile() {
               )}
               {activeTab === "OVERVIEW" && (player?.id || id) && <OfficiatingRecord playerId={(player?.id || id)!} />}
               {activeTab === "STATS" && (
-                <ProfileStatsTabRight 
-                  liveMatches={liveMatches}
-                  id={id!}
-                  allPlayers={allPlayers}
-                  DoublesSynergyWidget={DoublesSynergyWidget}
-                />
+                <Suspense fallback={null}>
+                  <ProfileStatsTabRight
+                    liveMatches={liveMatches}
+                    id={id!}
+                    allPlayers={allPlayers}
+                    DoublesSynergyWidget={DoublesSynergyWidget}
+                  />
+                </Suspense>
               )}
             </div>
           </div>
@@ -774,6 +785,15 @@ function MissingPlayer({ id, onFound }: { id: string | undefined; onFound: (id: 
         <p className="text-muted-foreground mb-4">This profile doesn't exist or has been removed.</p>
         <Link href="/" className="inline-flex items-center min-h-[44px] px-4 rounded-xl bg-primary text-primary-foreground font-bold">Go home</Link>
       </div>
+    </div>
+  );
+}
+
+function StatsTabLoading() {
+  return (
+    <div className="flex justify-center py-10 text-muted-foreground" role="status">
+      <span className="w-6 h-6 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden />
+      <span className="sr-only">Loading stats…</span>
     </div>
   );
 }

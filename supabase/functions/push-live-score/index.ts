@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
 
     const { data: m, error: mErr } = await supabase
       .from("tournament_matches")
-      .select("id, tournament_id, category, status, score, team1_label, team2_label, tournaments(status)")
+      .select("id, tournament_id, category, status, score, team1_label, team2_label, player1_id, player2_id, player3_id, player4_id, tournaments(status)")
       .eq("id", match_id)
       .maybeSingle();
     if (mErr) throw new Error(`match lookup failed: ${mErr.message}`);
@@ -113,7 +113,13 @@ Deno.serve(async (req) => {
     if (usersErr) throw new Error(`players lookup failed: ${usersErr.message}`);
 
     // Push only to players with push on and "Announcements" on (live match updates).
-    const { pushTokens } = await getNotificationTargets(supabase, (allUsers ?? []).map((u: { id: string }) => u.id), "pref_notify_whistle");
+    // A result: the match's own players already get a personal push ("You won
+    // R1 #5. Next: …") from the queue, so this club-wide one skips them.
+    // deno-lint-ignore no-explicit-any
+    const mm = m as any;
+    const own = new Set(finished ? [mm.player1_id, mm.player2_id, mm.player3_id, mm.player4_id].filter(Boolean) : []);
+    const recipients = (allUsers ?? []).map((u: { id: string }) => u.id).filter((id: string) => !own.has(id));
+    const { pushTokens } = await getNotificationTargets(supabase, recipients, "pref_notify_whistle");
     if (pushTokens.length === 0) {
       return json({ message: "No push tokens registered", sent: 0, failed: 0, total: 0 });
     }

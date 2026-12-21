@@ -13,6 +13,14 @@ import { TeamFormatConfigPanel, RubberConfig } from '@/components/admin/TeamForm
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { currentYearIST, todayIST } from "@/lib/dates";
+import {
+  ROSTER_TEMPLATE_COLUMNS,
+  parseTeamRosterCsv,
+  rosterGenderCounts,
+  rosterSizeWarnings,
+  type RosterCsvParse,
+} from "@/lib/teamRosterCsv";
+import { importTeamRosters, rosterImportSummary } from "@/services/team/rosterImport";
 
 const PageTransition = ({ children }: { children: React.ReactNode }) => (
   <motion.div
@@ -79,6 +87,34 @@ function RankedToggle({
   );
 }
 
+/**
+ * Imports the roster CSV into a TEAM tournament that was just created, with the
+ * Teams tab's import. Never throws: the tournament stays created and a toast
+ * says what went in and what is left for the Teams tab.
+ */
+async function importWizardRoster(tournamentId: string, roster: RosterCsvParse) {
+  const toastId = toast.loading(`Importing ${roster.teams.length} team(s)…`);
+  try {
+    const result = await importTeamRosters({
+      tournamentId,
+      teams: roster.teams,
+      mode: 'merge',
+      matchByName: true,
+      onProgress: (done, total) => toast.loading(`Importing teams… ${done} of ${total} players`, { id: toastId }),
+    });
+    const summary = rosterImportSummary(result, roster.teams.length);
+    if (summary.ok) toast.success(summary.title, { id: toastId, description: summary.description, duration: 8000 });
+    else toast.warning(summary.title, { id: toastId, description: summary.description, duration: 15000 });
+  } catch (err) {
+    console.error('Roster import error:', err);
+    toast.warning('Tournament created, but the teams could not be imported', {
+      id: toastId,
+      description: 'Import the roster CSV again from the Teams tab.',
+      duration: 15000,
+    });
+  }
+}
+
 export default function HostTournamentWizard() {
   usePageMeta({
     title: "Host a tournament",
@@ -125,8 +161,21 @@ export default function HostTournamentWizard() {
   const [file, setFile] = useState<File | null>(null);
   const [parsedTeams, setParsedTeams] = useState<number>(0);
   const [previewData, setPreviewData] = useState<string[][]>([]);
+  const [csvText, setCsvText] = useState('');
   const [isPublishing, setIsPublishing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // TEAM: the roster CSV grouped into teams, the same way the Teams tab's import reads it.
+  const rosterParse = useMemo(
+    () => (formatFamily === 'TEAM' && csvText ? parseTeamRosterCsv(csvText, { columns: ROSTER_TEMPLATE_COLUMNS }) : null),
+    [csvText, formatFamily],
+  );
+  const rosterMin = format === 'standard' ? 4 : teamRosterMin;
+  const rosterMax = format === 'standard' ? 10 : teamRosterMax;
+  const rosterNotes = useMemo(
+    () => (rosterParse ? [...rosterParse.warnings, ...rosterSizeWarnings(rosterParse.teams, rosterMin, rosterMax)] : []),
+    [rosterParse, rosterMin, rosterMax],
+  );
 
   useEffect(() => {
     localStorage.setItem('wizard_step', JSON.stringify(step));
@@ -160,12 +209,26 @@ export default function HostTournamentWizard() {
     if (formatFamily === 'OPEN_EVENT') {
       setParsedTeams(dataRows.length);
     } else {
-      const uniqueTeams = Array.from(new Set(dataRows.map(r => r[0]?.trim()).filter(Boolean)));
-      setParsedTeams(uniqueTeams.length);
+      setParsedTeams(parseTeamRosterCsv(text, { columns: ROSTER_TEMPLATE_COLUMNS }).teams.length);
     }
     setPreviewData(parsed);
+    setCsvText(text);
     setFile(new File([text], filename, { type: 'text/csv' }));
     toast.success("CSV loaded successfully");
+  };
+
+  const clearCsv = () => {
+    setFile(null);
+    setParsedTeams(0);
+    setPreviewData([]);
+    setCsvText('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  // The two templates differ, so a file loaded for one tournament type is dropped when the type changes.
+  const chooseFormatFamily = (family: 'TEAM' | 'OPEN_EVENT') => {
+    if (family !== formatFamily) clearCsv();
+    setFormatFamily(family);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -178,6 +241,7 @@ export default function HostTournamentWizard() {
       };
       reader.readAsText(uploaded);
     }
+    e.target.value = ''; // so choosing the same file again reloads it
   };
 
   const handleDownloadTemplate = () => {
@@ -338,8 +402,13 @@ export default function HostTournamentWizard() {
 
       const data = await tournamentService.createTournament(payload as any);
 
+      // TEAM: create the uploaded teams and rosters. Failures are reported, never fatal.
+      if (data?.id && formatFamily === 'TEAM' && file && rosterParse && rosterParse.teams.length > 0) {
+        await importWizardRoster(data.id, rosterParse);
+      }
+
       // Import CSV entrants if provided
-      if (data?.id && previewData.length > 1 && formatFamily === 'OPEN_EVENT') {
+      if (data?.id && file && previewData.length > 1 && formatFamily === 'OPEN_EVENT') {
         try {
           const players = await playerService.getActivePlayersForMatching();
           const matchPlayer = (name: string, email: string) => {
@@ -531,8 +600,8 @@ export default function HostTournamentWizard() {
                   <div className="pt-2">
                     <label className="block text-sm font-bold text-muted-foreground mb-3">Tournament Type *</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div 
-                          onClick={() => setFormatFamily('TEAM')}
+                        <div
+                          onClick={() => chooseFormatFamily('TEAM')}
                           className={`p-5 rounded-2xl border-2 cursor-pointer transition-all ${formatFamily === 'TEAM' ? 'border-primary bg-primary/5' : 'border-border hover:border-border-strong'}`}
                         >
                           <h3 className={`font-black text-lg mb-1 flex items-center justify-between ${formatFamily === 'TEAM' ? 'text-primary' : 'text-soft'}`}>
@@ -542,7 +611,7 @@ export default function HostTournamentWizard() {
                           <p className="text-sm text-muted-foreground">Teams face off in ties (MS/WS/MD/WD/XD rubbers).</p>
                         </div>
                       <div 
-                        onClick={() => setFormatFamily('OPEN_EVENT')}
+                        onClick={() => chooseFormatFamily('OPEN_EVENT')}
                         className={`p-5 rounded-2xl border-2 cursor-pointer transition-all ${formatFamily === 'OPEN_EVENT' ? 'border-primary bg-primary/5' : 'border-border hover:border-border-strong'}`}
                       >
                         <h3 className={`font-black text-lg mb-1 ${formatFamily === 'OPEN_EVENT' ? 'text-primary' : 'text-soft'}`}>Open Event</h3>
@@ -652,7 +721,11 @@ export default function HostTournamentWizard() {
                   {file ? (
                     <div className="mb-6">
                       <div className="text-success font-black mb-1">{file.name}</div>
-                      <div className="text-sm text-muted-foreground">{parsedTeams} records parsed</div>
+                      <div className="text-sm text-muted-foreground">
+                        {formatFamily === 'TEAM' && rosterParse
+                          ? `${rosterParse.teams.length} team${rosterParse.teams.length === 1 ? '' : 's'} · ${rosterParse.playerCount} player${rosterParse.playerCount === 1 ? '' : 's'}`
+                          : `${parsedTeams} records parsed`}
+                      </div>
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground mb-6">Drag and drop your file here</p>
@@ -666,10 +739,9 @@ export default function HostTournamentWizard() {
                     >
                       {file ? 'Change File' : 'Browse Files'}
                     </button>
-                    <button 
+                    <button
                       onClick={() => {
-                        setFile(null);
-                        setParsedTeams(0);
+                        clearCsv();
                         goToStep(4);
                       }}
                       className="px-5 py-3 rounded-xl font-bold text-muted-foreground hover:text-soft transition-colors text-sm"
@@ -678,6 +750,68 @@ export default function HostTournamentWizard() {
                     </button>
                   </div>
                 </div>
+
+                {/* Roster preview (TEAM): what will be created, and anything to fix first */}
+                {file && formatFamily === 'TEAM' && rosterParse && (
+                  <div className="mt-6 space-y-3">
+                    {rosterNotes.length > 0 && (
+                      <div className="px-3 py-2 rounded-xl bg-warning/10 border border-warning/40 text-warning text-sm">
+                        <div className="flex items-center gap-2 font-bold">
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                          {rosterNotes.length} thing{rosterNotes.length === 1 ? '' : 's'} to check — fix the file and upload it again, or carry on
+                        </div>
+                        <ul className="mt-1 ml-6 list-disc space-y-0.5 text-xs">
+                          {rosterNotes.slice(0, 8).map((note, i) => <li key={i}>{note}</li>)}
+                        </ul>
+                        {rosterNotes.length > 8 && <div className="ml-6 text-xs">…and {rosterNotes.length - 8} more</div>}
+                      </div>
+                    )}
+                    {rosterParse.teams.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        No teams found. Use the template's columns: team_name, player_name, email, gender.
+                      </p>
+                    ) : (
+                      <div className="overflow-x-auto rounded-xl border border-border">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="bg-muted/50 text-left">
+                              <th className="px-3 py-2 font-black text-[10px] uppercase tracking-widest text-muted-foreground">Team</th>
+                              <th className="px-3 py-2 font-black text-[10px] uppercase tracking-widest text-muted-foreground">Short</th>
+                              <th className="px-3 py-2 font-black text-[10px] uppercase tracking-widest text-muted-foreground text-right">Players</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rosterParse.teams.map((team) => {
+                              const g = rosterGenderCounts(team.players);
+                              const size = team.players.length;
+                              const outside = size > rosterMax || size < rosterMin;
+                              return (
+                                <tr key={team.name} className="border-t border-border align-top">
+                                  <td className="px-3 py-2">
+                                    <div className="font-bold text-soft">{team.name}</div>
+                                    <div className="text-[11px] text-muted-foreground">{team.players.map((p) => p.name).join(', ')}</div>
+                                  </td>
+                                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{team.shortName}</td>
+                                  <td className="px-3 py-2 text-right whitespace-nowrap">
+                                    <div className={`font-bold ${outside ? 'text-warning' : 'text-soft'}`}>{size}</div>
+                                    <div className="text-[11px] text-muted-foreground">
+                                      {g.male} M · {g.female} F{g.unknown > 0 ? ` · ${g.unknown} not set` : ''}
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Players are matched to existing profiles by email, then by exact name. Anyone unmatched gets a guest
+                      profile you can link later with Resolve Guests in the Teams tab. The first player listed for each
+                      team becomes its captain (or add a role column and mark one player CAPTAIN).
+                    </p>
+                  </div>
+                )}
 
                 {/* CSV Preview Table */}
                 {file && previewData.length > 1 && formatFamily === 'OPEN_EVENT' && (
@@ -761,10 +895,20 @@ export default function HostTournamentWizard() {
                     <span className="font-black text-primary">{formatFamily === 'OPEN_EVENT' ? 'Open Event' : 'Team Tie'}</span>
                   </div>
                   {formatFamily === 'TEAM' && (
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-muted-foreground font-bold">Format</span>
-                      <span className="font-black text-soft">{format === 'standard' ? 'BWF Standard' : 'Custom Format'}</span>
-                    </div>
+                    <>
+                      <div className="flex justify-between items-center pb-4 border-b border-border-strong">
+                        <span className="text-sm text-muted-foreground font-bold">Format</span>
+                        <span className="font-black text-soft">{format === 'standard' ? 'BWF Standard' : 'Custom Format'}</span>
+                      </div>
+                      <div className="flex justify-between items-center gap-4">
+                        <span className="text-sm text-muted-foreground font-bold">Teams</span>
+                        <span className="font-black text-soft text-right">
+                          {file && rosterParse && rosterParse.teams.length > 0
+                            ? `${rosterParse.teams.length} from ${file.name} (${rosterParse.playerCount} players)`
+                            : 'None yet — add them in the Teams tab'}
+                        </span>
+                      </div>
+                    </>
                   )}
                 </div>
               </PageTransition>

@@ -73,8 +73,7 @@ function roundRect(
 }
 
 import { Capacitor } from "@capacitor/core";
-import { Filesystem, Directory } from "@capacitor/filesystem";
-import { Share } from "@capacitor/share";
+import { savePdf } from "@/lib/savePdf";
 
 /** Font stacks of the "paper" theme — the card is printed, so it uses the paper theme's type. */
 function paperFonts() {
@@ -498,26 +497,16 @@ export async function exportProfilePdf(data: ProfilePdfData) {
     const fileName = `${safeName}_profile.pdf`;
 
     if (Capacitor.isNativePlatform()) {
-      // Get base64 representation of the PDF
-      const pdfBase64 = pdf.output("datauristring").split(",")[1];
-      
-      // Save it temporarily in Cache to share
-      const savedFile = await Filesystem.writeFile({
-        path: fileName,
-        data: pdfBase64,
-        directory: Directory.Cache
-      });
-      
+      // The app shares the card (save to Files, WhatsApp, ...) rather than opening it.
       toast.success("Profile ready! Opening share menu...", { id: toastId });
-      
-      await Share.share({
+      await savePdf(pdf, fileName, {
+        share: true,
         title: "Player Profile",
         text: `Check out ${playerName}'s IISc Badminton Club Profile!`,
-        url: savedFile.uri,
-        dialogTitle: "Save or Share Profile PDF"
+        dialogTitle: "Save or Share Profile PDF",
       });
     } else {
-      pdf.save(fileName);
+      await savePdf(pdf, fileName);
       toast.success("Profile card downloaded!", { id: toastId });
     }
   } catch (error) {

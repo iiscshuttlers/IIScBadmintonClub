@@ -1,14 +1,14 @@
 {
   "name": "iiscshuttlers",
   "private": true,
-  "version": "4.32.0",
+  "version": "4.40.0",
   "type": "module",
   "license": "MIT",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build && node scripts/check-production-index.mjs",
     "preview": "vite preview --host",
-    "check": "tsc --noEmit && node scripts/check-undefined-refs.mjs && node scripts/check-raw-colors.mjs && node scripts/check-responsive-grids.mjs && node scripts/check-dates.mjs",
+    "check": "tsc --noEmit && node scripts/check-undefined-refs.mjs && node scripts/check-raw-colors.mjs && node scripts/check-responsive-grids.mjs && node scripts/check-dates.mjs && node scripts/check-lint.mjs",
     "check:colors": "node scripts/check-raw-colors.mjs",
     "check:grids": "node scripts/check-responsive-grids.mjs",
     "check:refs": "node scripts/check-undefined-refs.mjs",
@@ -27,7 +27,9 @@
     "codebase-map": "node scripts/generate-codebase-map.mjs",
     "verify:wp10": "npm run check && npx vitest run && npm run build && npx playwright test",
     "benchmark:wp10": "npx playwright test tests/wp10-performance.spec.ts --workers=1",
-    "check:dates": "node scripts/check-dates.mjs"
+    "check:dates": "node scripts/check-dates.mjs",
+    "lint": "node scripts/check-lint.mjs",
+    "lint:baseline": "node scripts/check-lint.mjs --update-baseline"
   },
   "dependencies": {
     "@capacitor-community/file-opener": "^8.0.1",
@@ -106,6 +108,7 @@
     "esbuild": "^0.25.12",
     "firebase-admin": "^14.6.0",
     "jsdom": "^31.3.0",
+    "oxlint": "^1.98.0",
     "pg": "^8.23.1",
     "playwright": "^1.66.0",
     "pnpm": "^12.29.0",

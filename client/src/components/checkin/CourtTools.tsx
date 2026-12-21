@@ -10,6 +10,7 @@ import { shiftSchedule, type TournamentReadiness } from "@/hooks/queries/useChec
 import { MatchCodeChip, SmallButton } from "./CheckinBits";
 import { sidesLabel, useOfficialActions } from "./OfficialBoard";
 import { istDayStart } from "@/lib/dates";
+import { savePdf } from "@/lib/savePdf";
 
 /**
  * Organiser court tools for match day:
@@ -248,7 +249,7 @@ export function CheckinQrCode({ tournamentId, tournamentName }: { tournamentId: 
       doc.text("You're checked in at your match's court. Tap another court if you're elsewhere.", W / 2, 230, { align: "center" });
       doc.setFontSize(8);
       doc.text(url, W / 2, 285, { align: "center" });
-      doc.save(`check-in-qr${tournamentName ? `-${tournamentName.replace(/[^\w-]+/g, "-")}` : ""}.pdf`);
+      await savePdf(doc, `check-in-qr${tournamentName ? `-${tournamentName.replace(/[^\w-]+/g, "-")}` : ""}.pdf`);
     } catch (e: any) {
       toast.error(e?.message || "Couldn't make the QR code");
     } finally {

@@ -4,6 +4,8 @@ import { useConfirm } from "@/contexts/ConfirmContext";
 import { PlayerSelect } from "@/components/umpire/PlayerSelect";
 import { Users, Plus, Trash2, ChevronDown, ChevronRight, Edit, Loader2, Upload } from "lucide-react";
 import { teamService } from "@/services/teamService";
+import { importTeamRosters } from "@/services/team/rosterImport";
+import { parseTeamRosterCsv } from "@/lib/teamRosterCsv";
 
 import { useAdminPlayers } from "@/hooks/usePlayers";
 import { ResolveGuestsModal } from "./ResolveGuestsModal";
@@ -281,142 +283,27 @@ export function TeamsTab({ tournament }: { tournament: any }) {
     if (!bulkText.trim()) return;
     setBulkLoading(true);
     try {
-      const rows = bulkText.split('\n').map(r => r.trim()).filter(Boolean);
-      // Skip header if looks like one
-      const dataRows = rows[0].toLowerCase().includes("team") ? rows.slice(1) : rows;
-      
-      let successCount = 0;
-      let errorCount = 0;
-      const errorMessages = new Set<string>();
+      // Parsing and the writes are shared with the Host a tournament wizard.
+      const parsed = parseTeamRosterCsv(bulkText);
+      const result = await importTeamRosters({ tournamentId: tournament.id, teams: parsed.teams, mode: importMode });
+      const successCount = result.playersAdded + result.playersAlreadyOnTeam;
 
-      // Map to hold team names to IDs to add members in the same go
-      const teamCache: Record<string, string> = {};
-
-      for (const row of dataRows) {
-        // Expected: Team Name, Short Name, Player Name, Email, Role
-        const parts = row.split(',').map(p => p.trim());
-        if (parts.length < 3) continue;
-        
-        let teamName, shortName, playerName, email, roleRaw;
-        // Support new 5-column format, fallback to 4-column
-        if (parts.length >= 5 && parts[3].includes('@')) {
-           // Team Name, Short Name, Player Name, Email, Role
-           [teamName, shortName, playerName, email, roleRaw] = parts;
-        } else {
-           // Team Name, Short Name, Email, Role
-           [teamName, shortName, email, roleRaw] = parts;
-           playerName = email.split('@')[0].replace(/\./g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-        }
-
-        const role = (roleRaw || "PLAYER").toUpperCase();
-
-        // Find the player by account email OR IISc email (prefer registered non-guest account)
-        const cleanEmail = email.trim().toLowerCase();
-        const matchingPlayers = await teamService.findPlayersByEmail(cleanEmail);
-
-        let player = matchingPlayers?.find(p => !p.is_guest) || matchingPlayers?.[0] || null;
-
-        if (!player) {
-          // Player not found by either account email or iisc_email, auto-create a Guest Profile
-          try {
-            const newGuest = await teamService.createGuestPlayerWithEmail(email, playerName + " (Guest)");
-            player = { id: newGuest.id, is_guest: true };
-          } catch {
-            errorCount++;
-            errorMessages.add(`Failed to create guest profile for ${email}.`);
-            continue;
-          }
-        }
-
-        let teamId = teamCache[teamName];
-        
-        if (!teamId) {
-          // Check if team exists
-          const existingTeam = await teamService.findExistingTeamByName(tournament.id, teamName);
-          if (existingTeam) {
-            teamId = existingTeam.id;
-            // If REPLACE mode and we haven't processed this team yet in this import, clear the roster
-            if (importMode === "replace") {
-              await teamService.deleteTeamMembersByTeamId(teamId);
-            }
-          } else {
-            // Create team if it's the captain row or we just assign a dummy captain and fix later
-            // For now, if creating a team, the first player becomes captain if not specified
-            const teamShortName = (shortName || teamName).substring(0, 5).toUpperCase();
-            try {
-              const newTeamData = await teamService.createTeam(
-                tournament.id,
-                teamName,
-                teamShortName,
-                player.id
-              );
-              teamId = newTeamData.id;
-            } catch (createError: any) {
-              if (createError?.code === '23505' && createError?.message?.includes('short_name')) {
-                errorMessages.add(`Short Name '${teamShortName}' is already taken.`);
-              } else if (createError?.code === '23505' && createError?.message?.includes('name')) {
-                errorMessages.add(`Team Name '${teamName}' is already taken.`);
-              } else {
-                errorMessages.add(`Error creating team '${teamName}'.`);
-              }
-              errorCount++;
-              continue;
-            }
-          }
-          teamCache[teamName] = teamId;
-        }
-
-        // Add player to team roster
-        if (role === "CAPTAIN") {
-          await teamService.updateTeamCaptain(teamId, player.id);
-        }
-
-        const memberRole = role === "CAPTAIN" ? "CAPTAIN" : role === "VICE_CAPTAIN" ? "VICE_CAPTAIN" : role === "MANAGER" ? "MANAGER" : "PLAYER";
-
-        if (importMode === "merge") {
-          try {
-            await teamService.addTeamMember({
-              teamId,
-              tournamentId: tournament.id,
-              playerId: player.id,
-              role: memberRole,
-            });
-          } catch (memberError: any) {
-            if (memberError?.code !== '23505') { // Ignore unique constraint violation on merge
-              errorCount++;
-              errorMessages.add(`Failed to add ${email} to ${teamName}.`);
-              continue;
-            }
-          }
-        } else {
-          // Update or Replace modes will upsert the new role
-          try {
-            await teamService.upsertTeamMember({
-              teamId,
-              tournamentId: tournament.id,
-              playerId: player.id,
-              role: memberRole,
-            });
-          } catch {
-            errorCount++;
-            errorMessages.add(`Failed to update ${email}.`);
-            continue;
-          }
-        }
-        successCount++;
-      }
-      
-      if (errorCount === 0) {
+      if (result.playersFailed === 0) {
         toast.success(`Import complete: ${successCount} players imported successfully.`);
       } else {
-        toast.error(`Import finished with ${errorCount} errors. ${Array.from(errorMessages).join(' ')}`, { duration: 6000 });
+        toast.error(`Import finished with ${result.playersFailed} errors. ${result.errors.join(' ')}`, { duration: 6000 });
       }
-      
+      if (parsed.warnings.length > 0) {
+        const more = parsed.warnings.length > 3 ? ` …and ${parsed.warnings.length - 3} more.` : "";
+        toast.warning(`${parsed.warnings.slice(0, 3).join(" ")}${more}`, { duration: 8000 });
+      }
+      if (result.guestsCreated > 0) refetchPlayers();
+
       setBulkImporting(false);
       setBulkText("");
       loadTeams();
-    } catch (e: any) {
-      toast.error("Import failed: " + e.message);
+    } catch (e) {
+      toast.error("Import failed: " + (e instanceof Error ? e.message : String(e)));
     } finally {
       setBulkLoading(false);
     }
@@ -529,6 +416,7 @@ export function TeamsTab({ tournament }: { tournament: any }) {
               <p className="text-[10px] text-muted-foreground mt-2 leading-relaxed">
                 Header row is optional. Columns must be: <strong className="text-primary">Team Name</strong>, <strong className="text-info">Short Name</strong>, <strong className="text-warning">Player Name</strong>, <strong className="text-success">Player Email</strong>, <strong className="text-danger">Role</strong> (<span className="text-soft font-mono text-[9px] bg-muted px-1 py-0.5 rounded">CAPTAIN</span> / <span className="text-soft font-mono text-[9px] bg-muted px-1 py-0.5 rounded">VICE_CAPTAIN</span> / <span className="text-soft font-mono text-[9px] bg-muted px-1 py-0.5 rounded">MANAGER</span> / <span className="text-soft font-mono text-[9px] bg-muted px-1 py-0.5 rounded">PLAYER</span>).
                 If the team does not exist, it will be created. The first player parsed for a new team will be set as its Captain in the system.
+                With a header row the columns can be in any order, so the roster template from Host a tournament (team_name, player_name, email, gender) works here too.
               </p>
             </div>
             <div className="flex justify-between items-center mt-4">

@@ -42,12 +42,15 @@ export function VolunteerOfficialCard({
 }: {
   tournament: { id: string; status?: string | null; start_date?: string | null; end_date?: string | null; created_by?: string | null };
 }) {
-  const { session, profile } = useAuth();
+  const { session, profile, isAdmin } = useAuth();
   const { confirm } = useConfirm();
   const playerId = profile?.id ?? null;
   const open = takesOfficialOffers(tournament);
   const myIds = [session?.user?.id, profile?.id].filter(Boolean) as string[];
   const isCreator = !!tournament.created_by && myIds.includes(tournament.created_by);
+  // Club admins already run every tournament: offering to help would only add
+  // an offer the organisers have to decline.
+  const hidden = !open || !playerId || isCreator || isAdmin;
 
   const [state, setState] = useState<{ loaded: boolean; available: boolean; isOfficial: boolean; offer: VolunteerOffer | null }>({
     loaded: false,
@@ -62,15 +65,18 @@ export function VolunteerOfficialCard({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!open || !playerId || isCreator) return;
+    if (hidden || !playerId) return;
     let cancelled = false;
+    // Officials are stored under the login id or the player id (they differ
+    // for some members), so check both.
+    const ids = [...new Set([playerId, session?.user?.id].filter(Boolean) as string[])];
     Promise.all([
       fetchMyVolunteerOffer(tournament.id, playerId),
-      fetchUserTournamentRoles(tournament.id, playerId).catch(() => [] as string[]),
+      Promise.all(ids.map((id) => fetchUserTournamentRoles(tournament.id, id).catch(() => [] as string[]))),
     ])
-      .then(([mine, roles]) => {
+      .then(([mine, roleLists]) => {
         if (cancelled) return;
-        setState({ loaded: true, available: mine.available, isOfficial: roles.length > 0, offer: mine.offer });
+        setState({ loaded: true, available: mine.available, isOfficial: roleLists.some((r) => r.length > 0), offer: mine.offer });
       })
       .catch(() => {
         if (!cancelled) setState((s) => ({ ...s, loaded: true, available: false }));
@@ -78,9 +84,9 @@ export function VolunteerOfficialCard({
     return () => {
       cancelled = true;
     };
-  }, [open, playerId, isCreator, tournament.id]);
+  }, [hidden, playerId, session?.user?.id, tournament.id]);
 
-  if (!open || !playerId || isCreator || !state.loaded || !state.available || state.isOfficial) return null;
+  if (hidden || !playerId || !state.loaded || !state.available || state.isOfficial) return null;
 
   const offer = state.offer;
 

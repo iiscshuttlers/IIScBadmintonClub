@@ -346,24 +346,21 @@ export default function SettingsPage() {
   );
 }
 
-/** Umpire console haptics + sound toggles (#33). Backed by localStorage. */
-function UmpireFeedbackToggles() {
-  const [haptics, setHaptics] = useState(getUmpireHaptics());
-  const [sound, setSound] = useState(getUmpireSound());
-
-  const Row = ({
-    icon,
-    label,
-    desc,
-    on,
-    onToggle,
-  }: {
-    icon: React.ReactNode;
-    label: string;
-    desc: string;
-    on: boolean;
-    onToggle: () => void;
-  }) => (
+/** One switch row; at module level so a toggle doesn't remount it (and drop focus). */
+function ToggleRow({
+  icon,
+  label,
+  desc,
+  on,
+  onToggle,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  desc: string;
+  on: boolean;
+  onToggle: () => void;
+}) {
+  return (
     <button
       type="button"
       role="switch"
@@ -381,17 +378,23 @@ function UmpireFeedbackToggles() {
       </span>
     </button>
   );
+}
+
+/** Umpire console haptics + sound toggles (#33). Backed by localStorage. */
+function UmpireFeedbackToggles() {
+  const [haptics, setHaptics] = useState(getUmpireHaptics());
+  const [sound, setSound] = useState(getUmpireSound());
 
   return (
     <div className="divide-y divide-border">
-      <Row
+      <ToggleRow
         icon={<Vibrate className="w-4 h-4" />}
         label="Haptics"
         desc="Vibrate on each point, set and match win"
         on={haptics}
         onToggle={() => { const v = !haptics; setHaptics(v); setUmpireHaptics(v); }}
       />
-      <Row
+      <ToggleRow
         icon={<Volume2 className="w-4 h-4" />}
         label="Sound"
         desc="Play a cue on each point, set and match win"

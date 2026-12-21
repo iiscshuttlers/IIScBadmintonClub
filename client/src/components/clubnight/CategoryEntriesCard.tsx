@@ -58,9 +58,15 @@ export function CategoryEntriesCard({
     if (!proposal || proposal.pairs.length === 0) return;
     setBusy("pairs");
     try {
-      const { saved, refused } = await savePairs(tournamentId, category, proposal.pairs);
+      const { saved, refused, duplicates } = await savePairs(tournamentId, category, proposal.pairs);
       if (saved) toast.success(`${saved} pair${saved === 1 ? "" : "s"} made. The players have been told who they're with.`);
       if (refused.length) toast.error(`Couldn't pair ${refused.join(", ")}.`);
+      if (duplicates.length) {
+        toast.warning(`${duplicates.join(", ")} still ${duplicates.length === 1 ? "has" : "have"} a separate solo entry`, {
+          description: "They're paired, but their old entry couldn't be removed. Remove it in the Manager before the draw.",
+          duration: 12000,
+        });
+      }
       setSeed(null);
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Couldn't save the pairs");
@@ -144,7 +150,8 @@ export function CategoryEntriesCard({
       {proposal && (
         <section className="space-y-2 rounded-xl border border-primary/40 bg-primary/5 p-3" aria-label="Proposed pairs">
           <p className="text-xs font-bold text-soft">
-            Random pairs{category.toUpperCase() === "XD" ? " (a man with a woman where the profile says)" : ""}. Nothing is saved until you confirm.
+            Random pairs{category.toUpperCase() === "XD" ? " (a man with a woman where the profile says)" : ""}. Each pair goes on the first
+            player's entry and the partner's separate solo entry is removed; both are told. Nothing is saved until you confirm.
           </p>
           {proposal.pairs.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nobody can be paired here.</p>

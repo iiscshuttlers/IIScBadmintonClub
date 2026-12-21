@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryEntriesVisible, hiddenReason } from "./visibility";
+import { categoryEntriesVisible, hiddenReason, partnerBoardVisible } from "./visibility";
 import type { RegistrationWindow } from "./window";
 
 const open: RegistrationWindow = { state: "open", opensAt: null, closesAt: null, lockReason: null, canEdit: true };
@@ -33,5 +33,18 @@ describe("categoryEntriesVisible", () => {
   it("explains why", () => {
     expect(hiddenReason("after_draw")).toMatch(/draw/);
     expect(hiddenReason(null)).toMatch(/not been published/);
+  });
+});
+
+describe("partnerBoardVisible", () => {
+  it("after_close and after_draw still show players looking for a partner while entries are open", () => {
+    expect(partnerBoardVisible({ flagOn: true, showParticipants: false, visibility: "after_close", window: open })).toBe(true);
+    expect(partnerBoardVisible({ flagOn: true, showParticipants: false, visibility: "after_draw", window: open })).toBe(true);
+  });
+  it("hidden stays private; other modes follow the Players tab", () => {
+    expect(partnerBoardVisible({ flagOn: true, showParticipants: true, visibility: "hidden", window: open })).toBe(false);
+    expect(partnerBoardVisible({ flagOn: true, showParticipants: false, visibility: null, window: open })).toBe(false);
+    expect(partnerBoardVisible({ flagOn: true, showParticipants: false, visibility: "as_entered", window: open })).toBe(true);
+    expect(partnerBoardVisible({ flagOn: false, showParticipants: false, visibility: "after_close", window: open })).toBe(false);
   });
 });
