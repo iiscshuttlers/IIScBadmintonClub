@@ -7,6 +7,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import { useAuth } from "@/contexts/AuthContext";
 import { getDepartmentAcronym } from "@/data/departments";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { savePdf } from "@/lib/savePdf";
 
 interface TournamentStandingsTabProps {
   matches: any[];
@@ -210,12 +212,17 @@ export function TournamentStandingsTab({ matches, players }: TournamentStandings
         </Button>
         <Button variant="outline" size="sm" onClick={async () => {
           if (!tableRef.current) return;
-          const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
-          const canvas = await html2canvas(tableRef.current, { scale: 2 });
-          const imgData = canvas.toDataURL("image/jpeg", 0.95);
-          const pdf = new jsPDF({ orientation: "portrait", unit: "px", format: [canvas.width, canvas.height] });
-          pdf.addImage(imgData, "JPEG", 0, 0, canvas.width, canvas.height);
-          pdf.save(`standings_${activeCategory}.pdf`);
+          try {
+            const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+            const canvas = await html2canvas(tableRef.current, { scale: 2 });
+            const imgData = canvas.toDataURL("image/jpeg", 0.95);
+            const pdf = new jsPDF({ orientation: "portrait", unit: "px", format: [canvas.width, canvas.height] });
+            pdf.addImage(imgData, "JPEG", 0, 0, canvas.width, canvas.height);
+            await savePdf(pdf, `standings_${activeCategory}.pdf`);
+          } catch (e) {
+            console.error(e);
+            toast.error("Couldn't make the PDF");
+          }
         }}>
           <FileText className="w-4 h-4 mr-2" />
           PDF

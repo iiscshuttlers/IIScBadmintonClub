@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCategorySettings, useRegistrationEntries, useRegistrationWindows, useWaitlistCounts } from "@/hooks/useRegistration";
 import { isRegistrationFlagOn } from "@/services/tournament/registrationEntries";
-import { categoryEntriesVisible, hiddenReason } from "@/lib/registration/visibility";
+import { categoryEntriesVisible, hiddenReason, partnerBoardVisible } from "@/lib/registration/visibility";
 import { isDoublesCategory } from "@/lib/registration/partners";
 import { stateText } from "@/components/registration/registrationText";
 import type { RegistrationTournament } from "@/types/registration";
@@ -18,6 +18,7 @@ import { claimEntry, fetchEntryClaims } from "@/services/tournament/entryLinks";
 import { offerAlertsAfterFollow } from "@/components/notifications/AlertsNudge";
 import { PartnerBoard } from "@/components/partners/PartnerBoard";
 import { toast } from "sonner";
+import { savePdf } from "@/lib/savePdf";
 
 interface Participant {
   id: string;
@@ -71,6 +72,12 @@ export function LivePlayersSection({
   const { data: waitCounts } = useWaitlistCounts(tournament);
   const settingFor = (cat: string) => (Array.isArray(catSettings) ? catSettings : []).find((x) => x.category === cat);
   const visibleCat = (cat: string) => categoryEntriesVisible({
+    flagOn, showParticipants, visibility: settingFor(cat)?.entries_visibility, window: windows[cat],
+    hasDraw: windows[cat]?.lockReason === "draw",
+  });
+  // The partner board lists only players who asked to be found, so it also
+  // shows categories whose entries publish later (after close / after draw).
+  const boardVisibleCat = (cat: string) => partnerBoardVisible({
     flagOn, showParticipants, visibility: settingFor(cat)?.entries_visibility, window: windows[cat],
     hasDraw: windows[cat]?.lockReason === "draw",
   });
@@ -228,9 +235,10 @@ export function LivePlayersSection({
         y += lineH;
       });
 
-      pdf.save(`players-${activeCat}.pdf`);
+      await savePdf(pdf, `players-${activeCat}.pdf`);
     } catch (e) {
       console.error(e);
+      toast.error("Couldn't make the PDF");
     } finally {
       setExporting(false);
     }
@@ -325,7 +333,7 @@ export function LivePlayersSection({
           categories={categories}
           rows={regRows}
           windows={windows}
-          isVisible={visibleCat}
+          isVisible={boardVisibleCat}
           departmentOf={(id) => deptByEntry[id]}
         />
       )}

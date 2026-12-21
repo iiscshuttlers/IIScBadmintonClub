@@ -202,7 +202,7 @@ export function OnboardingTour({ onComplete }: OnboardingTourProps) {
 
             <h2 className="text-xl font-black text-foreground mb-3">{s.title}</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">{s.body}</p>
-            {(s as any).detail && (s as any).detail}
+            {(s as any).detail ?? null}
           </div>
 
           {/* Step dots */}

@@ -192,6 +192,28 @@ test("member compares two players: reconciled totals, walkover kept separate", a
   expectNoPrivatePlayerReads(seen);
 });
 
+test("profile Stats tab loads its charts on demand", async ({ page }) => {
+  const errs: string[] = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  await installApi(page, MEMBER);
+  const chartRequests: string[] = [];
+  page.on("request", (r) => {
+    if (/ProfileStatsTab|recharts/i.test(r.url())) chartRequests.push(r.url());
+  });
+  await page.goto(`/player/${MEMBER}`);
+  await expect(page.getByRole("heading", { name: "Career Record" })).toBeVisible().catch(async (e) => {
+    await dumpAppErrors(page);
+    throw e;
+  });
+  // Overview doesn't fetch the Stats tab's chart code.
+  expect(chartRequests.filter((u) => /ProfileStatsTab/.test(u))).toEqual([]);
+  await page.getByRole("button", { name: "STATS", exact: true }).click();
+  await expect(page).toHaveURL(/#STATS$/);
+  await expect(page.getByRole("img", { name: "Player strengths radar chart" })).toBeVisible();
+  expect(chartRequests.some((u) => /ProfileStatsTab/.test(u))).toBe(true);
+  expect(errs).toEqual([]);
+});
+
 test("member asks to claim a guest record; nothing is linked by the request", async ({ page }) => {
   const seen = await installApi(page, MEMBER, {
     player_claim_requests: () => [],

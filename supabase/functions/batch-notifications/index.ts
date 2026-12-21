@@ -1,9 +1,13 @@
 /**
  * Smart Notification Batching (#56)
  * Collects queued notifications from the `notification_queue` table,
- * groups them per player into a single digest (in-app + push), then marks
- * them sent. Runs every 15 minutes via pg_cron (invoke-batch-notifications);
- * site admins can also run it from the admin page.
+ * groups them per player into one push, then marks them sent. Runs every
+ * 2 minutes via pg_cron (invoke-batch-notifications); site admins can also run
+ * it from the admin page.
+ *
+ * Each row carries the in-app path it opens (link; NULL = Home). Writers that
+ * already added the bell entry themselves set in_app_sent, so only the other
+ * rows get one here: one bell entry per alert, never two.
  *
  * Rows are CLAIMED before sending (sent_at stamped while sent = false), so two
  * overlapping runs never send the same row; a claim older than 10 minutes (a
@@ -36,7 +40,13 @@ interface QueuedRow {
   title: string;
   body: string;
   created_at: string;
+  link: string | null;
+  in_app_sent: boolean | null;
 }
+
+/** Only in-app paths ("/tournaments/…"), never another site. */
+const safeLink = (link: string | null | undefined): string | null =>
+  typeof link === "string" && /^\/(?!\/)/.test(link) && !link.includes("\\") ? link : null;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -65,7 +75,7 @@ Deno.serve(async (req) => {
     .in("id", candidates.map((c: { id: string }) => c.id))
     .eq("sent", false)
     .or(`sent_at.is.null,sent_at.lt.${staleBefore}`)
-    .select("id, player_id, title, body, created_at");
+    .select("id, player_id, title, body, created_at, link, in_app_sent");
   if (claimErr) return json({ error: claimErr.message }, 500);
   const queued = ((claimedRows ?? []) as QueuedRow[]).sort((a, b) => a.created_at.localeCompare(b.created_at));
   if (queued.length === 0) return json({ sent: 0, message: "Another run is handling the queue" });
@@ -88,16 +98,26 @@ Deno.serve(async (req) => {
   for (const [playerId, notifs] of byPlayer) {
     const title = notifs.length === 1 ? notifs[0].title : `${notifs.length} new notifications`;
     const body = notifs.length === 1 ? notifs[0].body : notifs.map((n) => `• ${n.title}`).slice(0, 5).join("\n");
+    // One alert opens its own page; several open their shared page, else Home.
+    const links = [...new Set(notifs.map((n) => safeLink(n.link)))];
+    const pushLink = links.length === 1 ? links[0] : null;
 
-    const { error: inAppErr } = await supabase.from("notifications").insert({
-      user_id: playerId,
-      title,
-      message: body,
-      type: "notification",
-      // The digest points Home (the old /personal/me account page now redirects to Settings).
-      link: "/",
-    });
-    if (inAppErr) console.error(`[batch-notifications] in-app to ${playerId} failed:`, inAppErr.message);
+    // Bell entries, one per alert, only where the writer didn't add one.
+    const needBell = notifs.filter((n) => !n.in_app_sent);
+    let inAppErr: { message: string } | null = null;
+    if (needBell.length > 0) {
+      const { error } = await supabase.from("notifications").insert(
+        needBell.map((n) => ({
+          user_id: playerId,
+          title: n.title,
+          message: n.body,
+          type: "notification",
+          link: safeLink(n.link) ?? "/",
+        })),
+      );
+      inAppErr = error;
+      if (error) console.error(`[batch-notifications] in-app to ${playerId} failed:`, error.message);
+    }
 
     let pushed = false;
     if (canPush) {
@@ -105,7 +125,14 @@ Deno.serve(async (req) => {
       if (tokErr) console.error(`[batch-notifications] tokens for ${playerId} failed:`, tokErr.message);
       const summary = await sendToTokens(
         (tokens ?? []).map((t: { token: string }) => t.token),
-        (token) => buildPushMessage({ token, title, body, channel: ANDROID_CHANNELS.news, data: { type: "notification" } }),
+        (token) =>
+          buildPushMessage({
+            token,
+            title,
+            body,
+            channel: ANDROID_CHANNELS.news,
+            data: { type: "notification", ...(pushLink ? { link: pushLink } : {}) },
+          }),
         { store: supabase },
       );
       sentCount += summary.sent;

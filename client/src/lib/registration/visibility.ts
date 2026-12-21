@@ -29,6 +29,18 @@ export function categoryEntriesVisible(args: {
   }
 }
 
+/**
+ * Whether the partner board may list a category's players who are looking for
+ * a partner. Those players asked to be found, and the board shows only them,
+ * never the full entry list, so categories that publish entries later
+ * (after_close, after_draw) still show them while entries are open. "hidden"
+ * stays private.
+ */
+export function partnerBoardVisible(args: Parameters<typeof categoryEntriesVisible>[0]): boolean {
+  if (args.flagOn && (args.visibility === "after_close" || args.visibility === "after_draw")) return true;
+  return categoryEntriesVisible(args);
+}
+
 /** Why a category's list isn't shown yet (viewer text). */
 export function hiddenReason(visibility: EntriesVisibility | null | undefined): string {
   switch (visibility) {

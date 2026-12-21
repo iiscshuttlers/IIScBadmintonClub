@@ -4,6 +4,7 @@ import { Share } from '@capacitor/share';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
 import { themeColor, themeColorFor, themeFont, type ThemeColorToken } from "@/lib/themeColors";
+import { savePdf } from "@/lib/savePdf";
 
 /** Sheet exports (PNG/PDF tables) are printed or shared on white, so use the light "paper" theme. */
 const paperColor = (token: ThemeColorToken) => themeColorFor("paper", token);
@@ -212,21 +213,8 @@ export const exportToPDF = async (sheets: ExportSheetDef[], filename: string, em
       pdf.addImage(pages[i].dataUrl, 'PNG', 0, 0, pages[i].width, pages[i].height);
     }
 
-    
-    if (Capacitor.isNativePlatform()) {
-      const base64 = pdf.output('datauristring');
-      const path = `${filename}.pdf`;
-      const result = await Filesystem.writeFile({
-        path,
-        data: base64,
-        directory: Directory.Cache
-      });
-      await Share.share({ title: subject || "Export PDF", text: body || undefined, url: result.uri });
-      toast.dismiss("export-pdf");
-      return;
-    }
-
-    pdf.save(`${filename}.pdf`);
+    // In the app an email export goes to the share sheet; a plain one opens the PDF.
+    await savePdf(pdf, `${filename}.pdf`, { share: email, title: subject || "Export PDF", text: body || undefined });
     toast.dismiss("export-pdf");
     
     if (email && !Capacitor.isNativePlatform()) {
@@ -339,7 +327,7 @@ export const exportElementToPDF = async (
       pdf.setFillColor(255, 255, 255);
       pdf.rect(0, 0, width, height, 'F');
       pdf.addImage(dataUrl, 'PNG', 0, 0, width, height);
-      await savePdf(pdf, filename);
+      await savePdf(pdf, `${filename}.pdf`);
       toast.dismiss("export-elem-pdf");
       return;
     }
@@ -410,25 +398,10 @@ export const exportElementToPDF = async (
       pdf.addImage(partDataUrl, 'PNG', 0, 0, width, pageDOMHeight);
     }
 
-    await savePdf(pdf, filename);
+    await savePdf(pdf, `${filename}.pdf`);
     toast.dismiss("export-elem-pdf");
   } catch (err) {
     console.error(err);
     toast.error("Failed to generate PDF", { id: "export-elem-pdf" });
   }
 };
-
-async function savePdf(pdf: any, filename: string) {
-  if (Capacitor.isNativePlatform()) {
-    const base64 = pdf.output('datauristring');
-    const path = `${filename}.pdf`;
-    const result = await Filesystem.writeFile({
-      path,
-      data: base64,
-      directory: Directory.Cache
-    });
-    await Share.share({ title: "Export PDF", url: result.uri });
-    return;
-  }
-  pdf.save(`${filename}.pdf`);
-}

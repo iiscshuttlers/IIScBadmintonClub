@@ -3,7 +3,9 @@
  * "entered alone and looking for a partner", and what the viewer can do.
  *
  * - Only doubles categories that are taking entries (open / closing soon) and
- *   whose entries the viewer may see (the Players tab's visibility rule).
+ *   that the board may show (lib/registration/visibility partnerBoardVisible:
+ *   like the Players tab, except after_close / after_draw categories show
+ *   their looking players while entries are open).
  * - A player shows when their entry has no partner and looking_for_partner is
  *   on. Guests can't be asked (request_partner refuses them), so they don't.
  * - Viewers who already have a partner in a category, or who can't play it

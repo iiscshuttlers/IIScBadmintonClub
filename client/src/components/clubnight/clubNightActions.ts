@@ -64,12 +64,19 @@ export async function fetchDrawnCategories(tournamentId: string): Promise<string
 
 /**
  * Saves the confirmed pairs: the first player's entry gets the partner (both
- * are told by the registration notice), then the partner's own solo entry
- * goes. Returns how many pairs were saved and the names that were refused.
+ * are told by the registration notice), then the partner's own solo entry is
+ * merged away. Returns how many pairs were saved, the pairs that were refused,
+ * and partners whose old solo entry could not be removed (they'd show twice;
+ * the organiser is told to remove it in the Manager).
  */
-export async function savePairs(tournamentId: string, category: string, pairs: SoloPair<ClubNightEntry>[]): Promise<{ saved: number; refused: string[] }> {
+export async function savePairs(
+  tournamentId: string,
+  category: string,
+  pairs: SoloPair<ClubNightEntry>[],
+): Promise<{ saved: number; refused: string[]; duplicates: string[] }> {
   let saved = 0;
   const refused: string[] = [];
+  const duplicates: string[] = [];
   for (const { a, b } of pairs) {
     if (!a.player_id || !b.player_id) continue;
     const res = await organiserSaveEntry({ tournamentId, category, participantId: a.id, playerId: a.player_id, partnerId: b.player_id });
@@ -77,11 +84,16 @@ export async function savePairs(tournamentId: string, category: string, pairs: S
       refused.push(`${a.player?.full_name ?? "A player"} & ${b.player?.full_name ?? "a player"}`);
       continue;
     }
-    // Quietly: the partner was just told about the new pair.
-    await tournamentService.deleteTournamentParticipant(b.id);
     saved++;
+    // No separate notice: the partner was just told about the new pair.
+    try {
+      await tournamentService.deleteTournamentParticipant(b.id);
+    } catch (err) {
+      console.error("Club Night: partner's solo entry not removed", err);
+      duplicates.push(b.player?.full_name ?? "A player");
+    }
   }
-  return { saved, refused };
+  return { saved, refused, duplicates };
 }
 
 /** Takes a solo player out of a doubles category (they're told). */

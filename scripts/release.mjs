@@ -112,6 +112,14 @@ if (alreadyBumped) {
 }
 ok(`${oldName} (${oldCode})  →  ${newName} (${newCode})`);
 
+// package.json carries the same version (semver needs three parts: 4.41 → 4.41.0).
+{
+  const pkgPath = resolve(root, "package.json");
+  const pkgText = readFileSync(pkgPath, "utf8");
+  const semver = newName.split(".").length === 2 ? `${newName}.0` : newName;
+  writeFileSync(pkgPath, pkgText.replace(/"version":\s*"[^"]*"/, `"version": "${semver}"`));
+}
+
 /* ── 2. Update app-version.json and Changelog ────────────────────────── */
 log("Updating version history and changelog…");
 
@@ -252,7 +260,7 @@ try {
 
 /* ── 8. Commit + push ───────────────────────────────────────────── */
 log("Committing version bump and pushing…");
-run(`git add android/app/build.gradle client/public/data/app-version.json client/public/data/changelog.json`, {
+run(`git add package.json android/app/build.gradle client/public/data/app-version.json client/public/data/changelog.json`, {
   cwd: root,
 });
 run(`git commit -m "chore: release v${newName} (build ${newCode})"`, {
