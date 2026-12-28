@@ -84,3 +84,40 @@ export function legacyRedirectTarget(search: string, hash: string): string {
   galleryParams.forEach((v, k) => params.append(k, v));
   return withQuery("/club", params, galleryTab ?? "albums");
 }
+
+/**
+ * Addresses with no page of their own: retired screens still linked from old
+ * notifications and shared posts, and short names people type. Checked only
+ * after every real route, so an entry here can never hide a page.
+ */
+const RETIRED_ROUTES: Record<string, string> = {
+  "/events": "/club?tab=calendar",
+  "/calendar": "/club?tab=calendar",
+  "/feed": "/club?tab=news",
+  "/news": "/club?tab=news",
+  "/announcements": "/club?tab=news",
+  "/feed/live": "/tournaments",
+  "/live": "/tournaments",
+  "/matches": "/my-matches",
+  "/feed/my-matches": "/my-matches",
+  "/feed/challenges": "/my-matches",
+  "/about": "/club?tab=about",
+  "/contact": "/club?tab=about",
+  "/facilities": "/club?tab=facilities",
+  "/courts": "/club?tab=facilities",
+  "/rankings": "/players?tab=rankings",
+  "/leaderboard": "/players?tab=rankings",
+  "/champions": "/players?tab=champions",
+  "/records": "/players?tab=records",
+  "/login": "/join",
+  "/signup": "/join",
+};
+
+/** Where an unmatched path should go, or null for a real "not found". */
+export function retiredRouteTarget(pathname: string): string | null {
+  const path = pathname.split(/[?#]/)[0].replace(/\/+$/, "");
+  const broadcast = path.match(/^\/broadcast\/([^/]+)$/i);
+  if (broadcast) return `/tv/${broadcast[1]}`;
+  const key = path.toLowerCase();
+  return Object.hasOwn(RETIRED_ROUTES, key) ? RETIRED_ROUTES[key] : null;
+}

@@ -389,7 +389,7 @@ export async function setMatchAlert(message: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function setAdminPush(title: string, body: string, url = "/feed/live"): Promise<void> {
+export async function setAdminPush(title: string, body: string, url = "/tournaments"): Promise<void> {
   const { error } = await supabase.from("site_data").upsert(
     { key: "admin_push", value: { title, body, url, timestamp: Date.now() }, updated_at: new Date().toISOString() },
     { onConflict: "key" }
