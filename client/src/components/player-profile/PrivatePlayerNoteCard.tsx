@@ -182,7 +182,7 @@ function Shell({
           <Lock className="w-4 h-4 mt-0.5 shrink-0 text-primary" aria-hidden />
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-black text-foreground">Your private note</h2>
-            <p className="text-[11px] text-muted-foreground">Only you can see this. Not the player, not the admins.</p>
+            <p className="text-[11px] text-muted-foreground">Remember how they play and what worked against them. Only you can read this.</p>
           </div>
           {onEdit && (
             <Button type="button" variant="ghost" size="sm" onClick={onEdit} className="shrink-0">
