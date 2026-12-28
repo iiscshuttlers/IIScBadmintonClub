@@ -1,5 +1,20 @@
 [
   {
+    "versionCode": 442,
+    "versionName": "4.42",
+    "date": "2026-12-28T13:51:00.303Z",
+    "changes": [
+      "The app reopens by itself if the phone runs low on memory",
+      "Bigger text: choose a text size in Settings",
+      "Cheer live matches, and ask organisers a question",
+      "Get an alert when tournament entries open",
+      "Keep private notes on players you face",
+      "Report a problem with a court",
+      "Tournament info page, sponsors, and draws anyone can check",
+      "Download a copy of your data"
+    ]
+  },
+  {
     "versionCode": 441,
     "versionName": "4.41",
     "date": "2026-12-28T12:04:14.307Z",

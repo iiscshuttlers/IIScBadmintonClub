@@ -1,6 +1,6 @@
 {
-  "versionCode": 441,
-  "versionName": "4.41",
+  "versionCode": 442,
+  "versionName": "4.42",
   "downloadUrl": "https://play.google.com/store/apps/details?id=shuttlers.iisc.com",
-  "changelog": "Fixed the app closing as soon as it was opened\nSearch results for events open the club calendar\nOld links open the right page instead of \"Out of bounds\""
+  "changelog": "The app reopens by itself if the phone runs low on memory\nBigger text: choose a text size in Settings\nCheer live matches, and ask organisers a question\nGet an alert when tournament entries open\nKeep private notes on players you face\nReport a problem with a court\nTournament info page, sponsors, and draws anyone can check\nDownload a copy of your data"
 }
