@@ -1,6 +1,6 @@
 {
-  "versionCode": 440,
-  "versionName": "4.40",
+  "versionCode": 441,
+  "versionName": "4.41",
   "downloadUrl": "https://play.google.com/store/apps/details?id=shuttlers.iisc.com",
-  "changelog": "Club Night: a quick knockout with a join QR and one-tap draw\nSeason race and season awards in Rankings\nTournament recap, prize ceremony mode and printable score sheets\nUmpire rota, volunteer sign-up and umpire practice mode\nHead-to-court alerts, morning summary for followers and a calendar link\nRating preview, play-time estimate, reschedule requests and score reports"
+  "changelog": "Fixed the app closing as soon as it was opened\nSearch results for events open the club calendar\nOld links open the right page instead of \"Out of bounds\""
 }
