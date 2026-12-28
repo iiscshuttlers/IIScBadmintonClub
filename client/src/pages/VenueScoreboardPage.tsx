@@ -9,6 +9,11 @@ import { SpectatorChip } from "@/components/checkin/CheckinBits";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { isVenueDataStale, venueTournamentUrl } from "@/lib/venueDisplay";
 import { formatTime } from "@/lib/dates";
+import { useTournamentCheers } from "@/hooks/queries/useMatchCheers";
+import { useTournamentSponsors } from "@/hooks/queries/useTournamentSponsors";
+import { CheerCounts } from "@/components/cheers/CheerCounts";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
+import type { MatchCheerCounts } from "@/lib/cheers";
 
 export default function VenueScoreboardPage() {
   const { id: tournamentId = "" } = useParams<{ id: string }>();
@@ -29,6 +34,10 @@ export default function VenueScoreboardPage() {
   const queues = useMemo(() => buildCourtQueues(open.views), [open.views]);
   // "Both sides here" for each court's next match. A flag only, no names.
   const presence = useMatchPresence(tournamentId);
+  // Quiet cheer counts on live matches (off when the organisers turned cheers off).
+  const cheersOn = tournament ? tournament.cheers_enabled !== false : false;
+  const cheers = useTournamentCheers(tournamentId, cheersOn && queues.some((q) => q.playing.length > 0));
+  const sponsors = useTournamentSponsors(tournamentId);
 
   const availableCourts = useMemo(() => {
     return Array.from(new Set(queues.map((q) => q.court))).sort((a, b) =>
@@ -175,11 +184,21 @@ export default function VenueScoreboardPage() {
             }`}
           >
             {displayedQueues.map((q) => (
-              <VenueCourtCard key={q.court} court={q.court} playing={q.playing[0] ?? null} next={q.next} nextReady={q.next ? presence[q.next.id] : undefined} />
+              <VenueCourtCard
+                key={q.court}
+                court={q.court}
+                playing={q.playing[0] ?? null}
+                next={q.next}
+                nextReady={q.next ? presence[q.next.id] : undefined}
+                cheers={cheers.available && q.playing[0] ? cheers.byMatch[q.playing[0].id] : undefined}
+              />
             ))}
           </div>
         )}
       </section>
+
+      {/* Sponsors: a slim band above the footer (nothing when there are none). */}
+      <SponsorStrip sponsors={sponsors} variant="screen" className="h-14 shrink-0 px-6 border-t border-border/80 bg-card/60" />
 
       {/* Footer ticker info */}
       <footer className="px-6 py-3 bg-card/80 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
@@ -202,12 +221,15 @@ function VenueCourtCard({
   playing,
   next,
   nextReady,
+  cheers,
 }: {
   court: string;
   playing: MatchView | null;
   next: MatchView | null;
   /** Both sides here (undefined: no check-in data for this match). */
   nextReady?: boolean;
+  /** Live cheers for the playing match (undefined: none or cheers off). */
+  cheers?: MatchCheerCounts;
 }) {
   return (
     <div className="flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-2xl">
@@ -243,12 +265,14 @@ function VenueCourtCard({
                 games={playing.games.map((g) => g.side1)}
                 isWinner={playing.sides[0].isWinner}
               />
+              <CheerCounts counts={cheers?.side1} className="-mt-3 text-xs" />
               <div className="h-px bg-muted" />
               <VenuePlayerRow
                 label={playing.sides[1].label}
                 games={playing.games.map((g) => g.side2)}
                 isWinner={playing.sides[1].isWinner}
               />
+              <CheerCounts counts={cheers?.side2} className="-mt-3 text-xs" />
             </div>
           </div>
         ) : (

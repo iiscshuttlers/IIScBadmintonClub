@@ -26,6 +26,8 @@ import {
   Vibrate,
   ShieldBan,
   MessageSquare,
+  Type,
+  FileDown,
 } from "lucide-react";
 import {
   getUmpireHaptics,
@@ -37,6 +39,8 @@ import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
 import { NotificationSettingsModal } from "@/components/profile/NotificationSettingsModal";
 import { BlockedPlayersSection } from "@/components/settings/BlockedPlayersSection";
+import { TextSizePicker } from "@/components/settings/TextSizePicker";
+import { DownloadMyData } from "@/components/settings/DownloadMyData";
 
 import { PageHeader } from "@/components/ui/PageHeader";
 
@@ -203,6 +207,17 @@ export default function SettingsPage() {
             </div>
           </section>
 
+          {/* Display: text size, on this device */}
+          <section>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1 flex items-center gap-1.5">
+              <Type className="w-3.5 h-3.5 text-primary" /> Display
+            </h2>
+            <div className="bg-card rounded-2xl shadow-sm border border-border p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-foreground">Text size</h3>
+              <TextSizePicker />
+            </div>
+          </section>
+
           {/* Umpire feedback (#33) */}
           <section>
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1 flex items-center gap-1.5">
@@ -220,6 +235,16 @@ export default function SettingsPage() {
             </h2>
             <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
               <BlockedPlayersSection myPlayerId={profile?.id} />
+            </div>
+          </section>
+
+          {/* Your data: download everything that's yours as one file */}
+          <section>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1 flex items-center gap-1.5">
+              <FileDown className="w-3.5 h-3.5 text-primary" /> Your Data
+            </h2>
+            <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+              <DownloadMyData />
             </div>
           </section>
 

@@ -28,6 +28,8 @@ import { posterHtml, publicLink } from "@/lib/registration/poster";
 import type { EntriesVisibility, EntryRowData, RegistrationTournament, ReminderKind } from "@/types/registration";
 import { BACKUP_CSV_HEADER, closingTomorrowText, csvRow, shareText } from "../../../../supabase/functions/_shared/registrationMessages";
 import { RegistrationReminderSheet, type ReminderRecipient } from "./RegistrationReminderSheet";
+import { FillFromWaitlist } from "./FillFromWaitlist";
+import { EntryAlertWaitingNote } from "./EntriesOpenAlert";
 import { categoryLabel, formatIST, refusalText, stateText, stateTone } from "./registrationText";
 import { fromDateTimeInputValue, toDateTimeInputValue } from "@/lib/dates";
 
@@ -204,6 +206,8 @@ export function RegistrationView({ tournament: t }: { tournament: RegistrationTo
             <input type="datetime-local" value={closes} onChange={(e) => setCloses(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-card px-2 py-1.5 text-sm text-foreground" />
           </label>
         </div>
+        {/* Members who asked to be told when entries open. */}
+        <EntryAlertWaitingNote tournamentId={t.id} />
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={write.isPending} className="rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground"
             onClick={() => run(() => setRegistrationTimeline(t.id, { opens_at: fromLocalInput(opens), closes_at: fromLocalInput(closes) }), "Timeline saved")}>Save dates</button>
@@ -381,6 +385,7 @@ export function RegistrationView({ tournament: t }: { tournament: RegistrationTo
                     )}
                     <button type="button" className="font-bold text-soft" onClick={() => run(() => resolveWithdrawalRequest(w.id, "dismiss"), "Dismissed")}>Dismiss</button>
                   </span>
+                  {drawn && <FillFromWaitlist tournamentId={t.id} requestId={w.id} />}
                 </li>
               );
             })}

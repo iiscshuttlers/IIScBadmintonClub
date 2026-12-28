@@ -19,6 +19,7 @@ vi.mock("@/hooks/useArchivedTournaments", () => ({ useArchivedTournaments: () =>
 vi.mock("@/hooks/usePageMeta", () => ({ usePageMeta: () => undefined }));
 vi.mock("@/components/tournament/FollowTournamentButton", () => ({ FollowTournamentButton: () => null }));
 vi.mock("@/components/clubnight/ClubNightJoinCall", () => ({ ClubNightJoinCall: () => null }));
+vi.mock("@/components/sponsors/SponsorStrip", () => ({ TournamentSponsorStrip: () => null }));
 vi.mock("@/components/tournament/TournamentStoryPanel", () => ({ TournamentStoryPanel: () => null }));
 vi.mock("@/components/tournament/LiveTab", () => ({
   LiveTab: ({ route }: any) => (

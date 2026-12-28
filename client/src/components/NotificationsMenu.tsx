@@ -160,7 +160,7 @@ export function NotificationsMenu({ currentUser }: { currentUser: any }) {
           )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 p-0 rounded-2xl overflow-hidden shadow-xl">
+      <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0 rounded-2xl overflow-hidden shadow-xl">
         <div className="bg-card/50 p-4 border-b border-border flex justify-between items-center">
           <h3 className="font-black text-foreground flex items-center gap-2">
             <Bell className="w-4 h-4 text-primary" /> Notifications

@@ -28,7 +28,7 @@ export async function printAllCertificates(
   if (certs.length === 0) return 0;
   const inputs: CertificateInput[] = [];
   for (const c of certs) {
-    const base: CertificateInput = { ...c, tournamentName: t.name, date: t.start_date ?? "" };
+    const base: CertificateInput = { ...c, tournamentName: t.name, date: t.start_date ?? "", tournamentId: t.id };
     try {
       const issued = await issueCertificate(t.id, base);
       inputs.push({ ...base, certificateId: issued.code });

@@ -11,6 +11,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { tournamentFacts } from "./liveTabHelpers";
+import { EntriesOpenAlert } from "@/components/registration/EntriesOpenAlert";
 
 interface LiveTabHeaderProps {
   activeTournament: any;
@@ -122,6 +123,8 @@ export function LiveTabHeader({
           </Link>
         )
       )}
+      {/* In-app entries not open yet: "Tell me when entries open". */}
+      <EntriesOpenAlert tournament={activeTournament} />
     </div>
   );
 }

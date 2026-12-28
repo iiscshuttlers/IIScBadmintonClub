@@ -7,6 +7,7 @@ import { TournamentStoryPanel } from "@/components/tournament/TournamentStoryPan
 import { FollowTournamentButton } from "@/components/tournament/FollowTournamentButton";
 import { ShareTournamentButton } from "@/components/tournament/ShareTournamentButton";
 import { ClubNightJoinCall } from "@/components/clubnight/ClubNightJoinCall";
+import { TournamentSponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { BackButton } from "@/components/ui/BackButton";
 import { useTournamentRoute } from "@/hooks/queries/useTournamentRoute";
 import { useArchivedTournaments } from "@/hooks/useArchivedTournaments";
@@ -173,6 +174,7 @@ export default function TournamentPage() {
             ) : undefined,
         }}
       />
+      <TournamentSponsorStrip tournamentId={id} wrapperClassName="container mx-auto px-4 max-w-3xl mt-6" />
     </div>
   );
 }

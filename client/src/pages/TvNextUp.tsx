@@ -7,6 +7,8 @@ import { headToHead, recentForm, type HistMatch } from "@/lib/headToHead";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { friendlySlotLabel } from "@/lib/slotLabel";
 import { formatTime } from "@/lib/dates";
+import { useTournamentSponsors } from "@/hooks/queries/useTournamentSponsors";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 
 /**
  * TV "between matches" card for one court: who's on next, their ratings,
@@ -105,6 +107,7 @@ export default function TvNextUp() {
   });
 
   usePageMeta({ title: `Next up · ${courtName(activeCourt || "Court")}`, description: "Court display" });
+  const sponsors = useTournamentSponsors(tournamentId);
 
   if (isLoading) {
     return (
@@ -207,6 +210,9 @@ export default function TvNextUp() {
           )}
         </main>
       )}
+
+      {/* Sponsors: a quiet footer (nothing when there are none). */}
+      <SponsorStrip sponsors={sponsors} variant="screen" className="mt-6 h-14 shrink-0 border-t border-border/60 pt-3" />
     </div>
   );
 }

@@ -57,6 +57,8 @@ const GuestPlayersPanel = lazyNamed(() => import("@/components/admin/GuestPlayer
 const RoleManagerPanel = lazyNamed(() => import("@/components/admin/RoleManagerPanel"), "RoleManagerPanel");
 const DatabaseSchemaDashboard = lazyNamed(() => import("@/components/admin/DatabaseSchemaDashboard"), "DatabaseSchemaDashboard");
 const DeliveryAuditPanel = lazyNamed(() => import("@/components/admin/DeliveryAuditPanel"), "DeliveryAuditPanel");
+const CourtReportsPanel = lazyNamed(() => import("@/components/admin/CourtReportsPanel"), "CourtReportsPanel");
+const AppInstallsPanel = lazyNamed(() => import("@/components/admin/AppInstallsPanel"), "AppInstallsPanel");
 // The content editors (banners, posts, polls, calendar, club page) are composed
 // inside ContentHub around one shared draft; FeaturesPanel (catalog + survey)
 // inside FeatureFlagsPanel. Umpire Mode is not a panel: it opens /umpire.
@@ -478,6 +480,8 @@ function SiteAdminInner() {
                   {activeTab === "database_schema" && <DatabaseSchemaDashboard />}
                   {activeTab === "delivery" && <DeliveryAuditPanel />}
                   {activeTab === "recycle_bin" && <RecycleBin />}
+                  {activeTab === "court_reports" && <CourtReportsPanel />}
+                  {activeTab === "app_installs" && <AppInstallsPanel />}
                 </Suspense>
                 </AdminErrorBoundary>
               </motion.div>

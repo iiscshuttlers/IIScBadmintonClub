@@ -89,6 +89,24 @@
         link.setAttribute("data-theme-fonts", id);
         document.head.appendChild(link);
       })();
+
+      // Text size boot — apply the saved size before the first paint so the page
+      // doesn't jump. Mirrors lib/textSize.ts (scales and the TV/venue/ceremony/
+      // print screens that ignore it).
+      (function () {
+        var SCALES = { large: 1.125, xlarge: 1.25 };
+        try {
+          var saved = localStorage.getItem("app-text-size");
+          if (!SCALES[saved]) return;
+          var root = document.documentElement;
+          root.setAttribute("data-text-size", saved);
+          var path = window.location.pathname.replace(/^\/IIScBadmintonClub(?=\/|$)/, "") || "/";
+          var fixed = /^\/tv(\/|$)/.test(path) || /^\/tournaments\/[^/]+\/(venue|scoreboard|ceremony|print)\/?$/.test(path);
+          if (fixed) return;
+          root.style.setProperty("--text-scale", String(SCALES[saved]));
+          root.setAttribute("data-text-scaled", "");
+        } catch (e) {}
+      })();
     </script>
 
 

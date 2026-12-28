@@ -9,6 +9,9 @@ import { BackButton } from "@/components/ui/BackButton";
 import { ScoreSheetCard } from "@/components/print/ScoreSheetCard";
 import { OrderOfPlayTable } from "@/components/print/OrderOfPlayTable";
 import { useTournamentRoute } from "@/hooks/queries/useTournamentRoute";
+import { useTournamentSponsors } from "@/hooks/queries/useTournamentSponsors";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
+import { sponsorNames } from "@/lib/sponsors";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { fetchTournamentMatches } from "@/services/tournamentService";
 import { isUuid, tournamentManagePath } from "@/lib/tournamentRoutes";
@@ -84,6 +87,10 @@ export default function TournamentPrintPage() {
   const pages = useMemo(() => sheetPages(chosen.map(scoreSheetOf)), [chosen]);
   const courts = useMemo(() => courtChoices(printableMatches(all, { court: null, day: filters.day })), [all, filters.day]);
   const days = useMemo(() => dayChoices(all), [all]);
+
+  // Sponsors: logos under the order-of-play heading, one line on each score sheet.
+  const sponsors = useTournamentSponsors(id);
+  const sponsorLine = sponsors.length ? `Supported by ${sponsorNames(sponsors)}` : undefined;
 
   const [showOrder, setShowOrder] = useState(true);
   const [showSheets, setShowSheets] = useState(true);
@@ -206,6 +213,7 @@ export default function TournamentPrintPage() {
                   <h2 className="text-lg font-black">Order of play · {heading}</h2>
                   <p className="text-xs text-muted-foreground">Printed {generatedAtLabel()}</p>
                 </header>
+                <SponsorStrip sponsors={sponsors} variant="print" />
                 <OrderOfPlayTable groups={groups} />
               </div>
             )}
@@ -214,7 +222,7 @@ export default function TournamentPrintPage() {
                 <div key={sheets[0].id} className="print-page space-y-3">
                   <p className="print-hide text-xs font-bold text-muted-foreground">Page {i + 1} of {pages.length}</p>
                   {sheets.map((s) => (
-                    <ScoreSheetCard key={s.id} sheet={s} tournamentName={name} />
+                    <ScoreSheetCard key={s.id} sheet={s} tournamentName={name} sponsorLine={sponsorLine} />
                   ))}
                 </div>
               ))}

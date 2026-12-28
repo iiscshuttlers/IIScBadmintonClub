@@ -6,7 +6,16 @@ import type { ScoreSheet } from "@/lib/printSheets";
  * lines. Theme tokens on screen; print.css in TournamentPrintPage turns the
  * print-out black on white.
  */
-export function ScoreSheetCard({ sheet, tournamentName }: { sheet: ScoreSheet; tournamentName: string }) {
+export function ScoreSheetCard({
+  sheet,
+  tournamentName,
+  sponsorLine,
+}: {
+  sheet: ScoreSheet;
+  tournamentName: string;
+  /** "Supported by …" under the tournament name; omitted when there are no sponsors. */
+  sponsorLine?: string;
+}) {
   const facts: [string, string][] = [
     ["Match", sheet.code || "—"],
     ["Court", sheet.court || "____"],
@@ -17,6 +26,7 @@ export function ScoreSheetCard({ sheet, tournamentName }: { sheet: ScoreSheet; t
       <header className="flex flex-wrap items-start justify-between gap-2 border-b border-border-strong pb-2">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tournamentName}</p>
+          {sponsorLine && <p className="text-[10px] text-muted-foreground">{sponsorLine}</p>}
           <h3 className="text-base font-black leading-tight">
             {sheet.category || "Match"}
             {sheet.round ? <span className="font-bold text-soft"> · {sheet.round}</span> : null}

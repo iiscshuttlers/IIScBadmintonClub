@@ -10,6 +10,7 @@ import type { TieFormatConfig, TieFormatConfigObject, TieFormatRubber } from '@/
 import type { OrganizerDashboardProps, OrganizerTie, OrganizerTeam, Bottleneck } from './types';
 import { plural, DashboardHeader, AttentionCards, type ViewTab, ViewTabs } from './shared';
 import { PlayerRequestsCard } from './PlayerRequestsCard';
+import { OrganiserQuestionsCard } from './OrganiserQuestionsCard';
 import { PrintSheetsLink } from '@/components/print/PrintSheetsLink';
 import { useOrganizerTeamData } from './useOrganizerTeamData';
 import { TiesSection } from './TiesSection';
@@ -292,6 +293,8 @@ export function TeamEventDashboard({ tournamentId, tournament }: OrganizerDashbo
 
       {/* Reschedule requests and wrong-score reports waiting on the officials. */}
       <PlayerRequestsCard tournamentId={tournamentId} />
+      {/* Players' questions about the tournament: answer, pin for everyone, hide. */}
+      <OrganiserQuestionsCard tournamentId={tournamentId} />
 
       <ViewTabs<View> tabs={tabs} value={view} onChange={(v) => setChosenView(v)} idBase="org-team" />
 

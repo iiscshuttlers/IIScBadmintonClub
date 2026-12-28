@@ -12,6 +12,7 @@ vi.mock("@capacitor/core", () => ({
 }));
 vi.mock("@capacitor/filesystem", () => ({
   Directory: { Cache: "CACHE" },
+  Encoding: { UTF8: "utf8" },
   Filesystem: { writeFile: native.writeFile },
 }));
 vi.mock("@capacitor/share", () => ({
@@ -21,7 +22,7 @@ vi.mock("@capacitor-community/file-opener", () => ({
   FileOpener: { open: native.open },
 }));
 
-import { pdfFileName, savePdf } from "./savePdf";
+import { pdfFileName, safeFileName, savePdf, saveTextFile } from "./savePdf";
 
 const URI = "file:///data/user/0/app/cache/standings_S.pdf";
 
@@ -128,5 +129,78 @@ describe("pdfFileName", () => {
     expect(pdfFileName("///")).toBe("document.pdf");
     expect(pdfFileName("")).toBe("document.pdf");
     expect(pdfFileName(`${"a".repeat(300)}.pdf`)).toBe(`${"a".repeat(120)}.pdf`);
+  });
+});
+
+describe("safeFileName", () => {
+  it("ends in the given extension, once", () => {
+    expect(safeFileName("iisc-badminton-my-data-2026-12-21.json", "json")).toBe("iisc-badminton-my-data-2026-12-21.json");
+    expect(safeFileName("my data", "json")).toBe("my-data.json");
+    expect(safeFileName("export.JSON", ".json")).toBe("export.json");
+    expect(safeFileName("", "csv")).toBe("document.csv");
+  });
+});
+
+describe("saveTextFile on the website", () => {
+  it("downloads a blob of the text under the given name and touches no native plugin", async () => {
+    const created: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => {
+      created.push(blob);
+      return "blob:fake";
+    });
+    const revokeObjectURL = vi.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    const clicks: Array<{ href: string; download: string }> = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicks.push({ href: this.href, download: this.download });
+    });
+
+    await saveTextFile('{"a":1}', "iisc-badminton-my-data-2026-12-21.json", "application/json");
+
+    expect(clicks).toEqual([{ href: "blob:fake", download: "iisc-badminton-my-data-2026-12-21.json" }]);
+    expect(created[0].type).toBe("application/json");
+    expect(await created[0].text()).toBe('{"a":1}');
+    expect(document.querySelector("a[download]")).toBeNull();
+    expect(native.writeFile).not.toHaveBeenCalled();
+    expect(native.share).not.toHaveBeenCalled();
+    click.mockRestore();
+  });
+});
+
+describe("saveTextFile in the app", () => {
+  beforeEach(() => {
+    native.isNative = true;
+    native.writeFile.mockResolvedValue({ uri: "file:///cache/my-data.json" });
+  });
+
+  it("writes UTF-8 text to the cache and goes to the share sheet when asked", async () => {
+    await saveTextFile('{"név":"Ünal"}', "iisc-badminton-my-data-2026-12-21.json", "application/json", {
+      share: true,
+      dialogTitle: "Save your data",
+    });
+    expect(native.writeFile).toHaveBeenCalledWith({
+      path: "iisc-badminton-my-data-2026-12-21.json",
+      data: '{"név":"Ünal"}',
+      directory: "CACHE",
+      encoding: "utf8",
+    });
+    expect(native.open).not.toHaveBeenCalled();
+    expect(native.share).toHaveBeenCalledWith(
+      expect.objectContaining({ files: ["file:///cache/my-data.json"], dialogTitle: "Save your data" }),
+    );
+  });
+
+  it("opens the file with its type when not asked to share, falling back to the share sheet", async () => {
+    native.open.mockRejectedValue(new Error("No app for application/json"));
+    await saveTextFile("[]", "list.json", "application/json");
+    expect(native.open).toHaveBeenCalledWith({ filePath: "file:///cache/my-data.json", contentType: "application/json", openWithDefault: true });
+    expect(native.share).toHaveBeenCalledWith(expect.objectContaining({ dialogTitle: "Save or share the file" }));
+  });
+
+  it("treats closing the share sheet as done and rejects real failures", async () => {
+    native.share.mockRejectedValueOnce(new Error("Share canceled"));
+    await expect(saveTextFile("[]", "a.json", "application/json", { share: true })).resolves.toBeUndefined();
+    native.writeFile.mockRejectedValueOnce(new Error("Disk full"));
+    await expect(saveTextFile("[]", "a.json", "application/json", { share: true })).rejects.toThrow("Disk full");
   });
 });

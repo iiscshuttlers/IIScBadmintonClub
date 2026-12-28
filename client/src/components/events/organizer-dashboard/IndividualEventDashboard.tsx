@@ -16,6 +16,7 @@ import { SendReminderSheet } from '@/components/tournament/SendReminderSheet';
 import type { OrganizerDashboardProps } from './types';
 import { DashboardHeader, AttentionCards, type ViewTab, ViewTabs } from './shared';
 import { PlayerRequestsCard } from './PlayerRequestsCard';
+import { OrganiserQuestionsCard } from './OrganiserQuestionsCard';
 import { PrintSheetsLink } from '@/components/print/PrintSheetsLink';
 
 /* ------------------------------------------------------------------ */
@@ -104,6 +105,8 @@ export function IndividualEventDashboard({ tournamentId, tournament }: Organizer
 
       {/* Reschedule requests and wrong-score reports waiting on the officials. */}
       <PlayerRequestsCard tournamentId={tournamentId} />
+      {/* Players' questions about the tournament: answer, pin for everyone, hide. */}
+      <OrganiserQuestionsCard tournamentId={tournamentId} />
 
       {isLoading ? (
         <div className="rounded-2xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">Loading matches…</div>

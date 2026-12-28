@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { ScoringRulesPanel } from "@/components/tournament/ScoringRulesPanel";
 import { TournamentOfficialsPanel } from "./TournamentOfficialsPanel";
+import { TournamentSponsorsSection } from "./TournamentSponsorsSection";
+import { TournamentInfoEditor } from "./TournamentInfoEditor";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { calculateMinRosterRequirements } from "@/lib/teamLineupRules";
 import type { Tournament } from "@/types/tournament";
@@ -907,6 +909,8 @@ export function TournamentSettingsTab({
         <ScoringRulesPanel tournament={tournament as any} />
       </CollapsibleSection>
 
+      <TournamentInfoEditor tournament={tournament} />
+
       <CollapsibleSection
         bare
         title="Officials"
@@ -916,6 +920,8 @@ export function TournamentSettingsTab({
       >
         <TournamentOfficialsPanel tournament={tournament} />
       </CollapsibleSection>
+
+      <TournamentSponsorsSection tournament={tournament} />
 
       <CollapsibleSection
         title="More settings"

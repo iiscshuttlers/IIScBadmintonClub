@@ -39,6 +39,8 @@ vi.mock("@/hooks/queries/useTournamentRoute", () => ({
   useTournamentRoute: () => ({ kind: "ready", tournament: { id: TID, name: "Club Open", status: "active" }, lifecycle: "active" }),
 }));
 vi.mock("@/services/tournamentService", () => ({ fetchTournamentMatches: async () => MATCHES }));
+const sponsors = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock("@/hooks/queries/useTournamentSponsors", () => ({ useTournamentSponsors: () => sponsors.list }));
 
 function renderAt(search: string) {
   const { hook } = memoryLocation({ path: `/tournaments/${TID}/print${search}` });
@@ -74,5 +76,20 @@ describe("TournamentPrintPage", () => {
     expect(screen.queryByText("Left 05")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Print" }));
     expect(print).toHaveBeenCalled();
+  });
+
+  it("prints the sponsors under the order of play and on every sheet", async () => {
+    sponsors.list = [
+      { id: "s1", tournament_id: TID, name: "Acme", label: "Title sponsor", website_url: null, logo_path: null, logo_url: null, sort_order: 0 },
+      { id: "s2", tournament_id: TID, name: "Shuttle Co", label: null, website_url: null, logo_path: null, logo_url: null, sort_order: 1 },
+    ];
+    try {
+      renderAt("?day=2026-12-15");
+      expect(await screen.findAllByRole("article")).toHaveLength(3);
+      expect(within(screen.getByRole("region", { name: "Sponsors" })).getByText("Acme")).toBeInTheDocument();
+      expect(screen.getAllByText("Supported by Acme and Shuttle Co")).toHaveLength(3);
+    } finally {
+      sponsors.list = [];
+    }
   });
 });

@@ -28,6 +28,10 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/services/tournament/registrationEntries", () => services);
+// Has its own tests (FillFromWaitlist.test.tsx); needs a QueryClient.
+vi.mock("./FillFromWaitlist", () => ({ FillFromWaitlist: () => null }));
+// Needs a QueryClient; covered by lib/registration/entryAlerts tests.
+vi.mock("./EntriesOpenAlert", () => ({ EntryAlertWaitingNote: () => null }));
 vi.mock("@/hooks/useRegistration", () => ({
   useRegistrationWindows: () => state.windows,
   useCategorySettings: () => ({ data: [] }),

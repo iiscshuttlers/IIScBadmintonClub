@@ -159,12 +159,13 @@
     overscroll-behavior-y: none;
     /* Compact density: shrink the rem anchor so all rem-based spacing,
        gaps and type scale down uniformly across the app. Eases back to
-       the browser default on large desktops where space isn't tight. */
-    font-size: 15px;
+       the browser default on large desktops where space isn't tight.
+       --text-scale is the person's text size (lib/textSize.ts). */
+    font-size: calc(15px * var(--text-scale, 1));
   }
   @media (min-width: 1280px) {
     html {
-      font-size: 16px;
+      font-size: calc(16px * var(--text-scale, 1));
     }
   }
   body {
@@ -672,3 +673,26 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Text size (Settings → Display; lib/textSize.ts). rem sizes follow the root
+   font size; these small fixed-pixel labels are scaled here, only while a
+   larger size is on (<html data-text-scaled>; never on TV/venue screens).
+   Unlayered, so they beat the utility they scale. An element that also sets
+   its size at a breakpoint (text-[10px] sm:text-xs) is scaled only below
+   that first breakpoint, where its pixel size is the one in use. */
+html[data-text-scaled] .text-\[9px\]:not(:is([class*="sm:text-"], [class*="md:text-"], [class*="lg:text-"], [class*="xl:text-"])) { font-size: calc(9px * var(--text-scale, 1)); }
+html[data-text-scaled] .text-\[10px\]:not(:is([class*="sm:text-"], [class*="md:text-"], [class*="lg:text-"], [class*="xl:text-"])) { font-size: calc(10px * var(--text-scale, 1)); }
+html[data-text-scaled] .text-\[11px\]:not(:is([class*="sm:text-"], [class*="md:text-"], [class*="lg:text-"], [class*="xl:text-"])) { font-size: calc(11px * var(--text-scale, 1)); }
+html[data-text-scaled] .text-\[12px\]:not(:is([class*="sm:text-"], [class*="md:text-"], [class*="lg:text-"], [class*="xl:text-"])) { font-size: calc(12px * var(--text-scale, 1)); }
+html[data-text-scaled] .text-\[13px\]:not(:is([class*="sm:text-"], [class*="md:text-"], [class*="lg:text-"], [class*="xl:text-"])) { font-size: calc(13px * var(--text-scale, 1)); }
+html[data-text-scaled] .text-\[14px\]:not(:is([class*="sm:text-"], [class*="md:text-"], [class*="lg:text-"], [class*="xl:text-"])) { font-size: calc(14px * var(--text-scale, 1)); }
+@media (width < 40rem) {
+  html[data-text-scaled] .text-\[9px\] { font-size: calc(9px * var(--text-scale, 1)); }
+  html[data-text-scaled] .text-\[10px\] { font-size: calc(10px * var(--text-scale, 1)); }
+  html[data-text-scaled] .text-\[11px\] { font-size: calc(11px * var(--text-scale, 1)); }
+  html[data-text-scaled] .text-\[12px\] { font-size: calc(12px * var(--text-scale, 1)); }
+  html[data-text-scaled] .text-\[13px\] { font-size: calc(13px * var(--text-scale, 1)); }
+  html[data-text-scaled] .text-\[14px\] { font-size: calc(14px * var(--text-scale, 1)); }
+}
+/* The phone tab bar's five labels grow only as far as they still fit side by side. */
+html[data-text-scaled] [data-tab-label] { font-size: clamp(11px, 3vw, 0.75rem); letter-spacing: -0.02em; }

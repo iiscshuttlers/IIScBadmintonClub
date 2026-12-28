@@ -19,6 +19,8 @@ import {
 import { isDoublesCategory } from "@/lib/registration/partners";
 import { myEntryPath, tournamentPath } from "@/lib/tournamentRoutes";
 import { AlertsNudge } from "@/components/notifications/AlertsNudge";
+import { EntryInfoPointer } from "@/components/tournament/info/EntryInfoPointer";
+import { tournamentInfoTeaser } from "@/lib/tournamentInfo";
 import { rememberReturnUrl } from "@/lib/returnUrl";
 import type { EntryRowData, RegistrationTournament, SaveEntryInput, SaveResult } from "@/types/registration";
 import { PartnerPicker } from "./PartnerPicker";
@@ -77,6 +79,9 @@ export function MyEntryPanel({ tournament: t, playerId, playerGender, signedIn, 
   const outgoing = requests.filter((r) => r.from_player_id === playerId);
   const busy = save.isPending || act.isPending;
 
+  const teaser = tournamentInfoTeaser(t.info);
+  const infoHint = teaser ? { description: `Before you play: ${teaser}. See the tournament info on the Overview tab.` } : undefined;
+
   const handleResults = (results: SaveResult[]) => {
     for (const r of Array.isArray(results) ? results : []) {
       if (r.status === "taken" && r.with_name) {
@@ -93,6 +98,8 @@ export function MyEntryPanel({ tournament: t, playerId, playerGender, signedIn, 
           : r.status === "joined" ? `${categoryLabel(r.category)}: you joined your partner's entry`
           : r.status === "unchanged" ? `${categoryLabel(r.category)}: saved`
           : `${categoryLabel(r.category)}: you're entered`,
+          // "You're in": point to the tournament info (reporting time, rules…) when the organisers filled it.
+          r.status === "entered" || r.status === "joined" ? infoHint : undefined,
         );
       }
     }
@@ -118,6 +125,7 @@ export function MyEntryPanel({ tournament: t, playerId, playerGender, signedIn, 
       {entries.length > 0 && (
         <AlertsNudge context="entry" signedIn={signedIn} text="Get your match times and court calls on this device." />
       )}
+      {entries.length > 0 && <EntryInfoPointer tournament={t} />}
       {incoming.length > 0 && (
         <section className="rounded-3xl border border-primary/40 bg-primary/5 p-4" aria-label="Partner requests">
           <h3 className="text-sm font-black text-foreground">Partner requests</h3>

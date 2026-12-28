@@ -212,6 +212,8 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
 // with build.gradle); package.json's version is not bumped on release.
 const appVersionPath = path.resolve(PROJECT_ROOT, "client/public/data/app-version.json");
 const appVersionName: string = JSON.parse(fs.readFileSync(appVersionPath, "utf-8")).versionName ?? pkg.version;
+// The release's build number (440 for 4.40), recorded for website installs (services/appInstalls.ts).
+const appVersionCode: string = String(JSON.parse(fs.readFileSync(appVersionPath, "utf-8")).versionCode ?? "");
 // Changes on every build. The website compares its own id with the deployed
 // build-id.json to notice a newer deploy (lib/webUpdate.ts).
 const buildId: string = (process.env.GITHUB_SHA ?? "").slice(0, 12) || Date.now().toString(36);
@@ -246,6 +248,7 @@ export default defineConfig(({ command }) => {
       __APP_VERSION__: JSON.stringify(pkg.version),
       // Sentry release tag, e.g. shuttlers.iisc.com@4.35 (matches the Play build).
       "import.meta.env.VITE_APP_VERSION_NAME": JSON.stringify(appVersionName),
+      "import.meta.env.VITE_APP_VERSION_CODE": JSON.stringify(appVersionCode),
       "import.meta.env.VITE_BUILD_ID": JSON.stringify(buildId),
     },
     plugins: [

@@ -4,6 +4,7 @@ import "./index.css";
 import "./pwa";
 import { installNavHistory } from "./lib/navHistory";
 import { installAvatarFallback } from "./lib/avatarFallback";
+import { installTextSize } from "./lib/textSize";
 import { installChunkRecovery, isChunkLoadError } from "./lib/chunkRecovery";
 import { initMonitoring, reportReactError } from "./lib/monitoring";
 
@@ -17,6 +18,9 @@ installNavHistory();
 
 // A player photo that fails to load shows initials, never a broken-image icon.
 installAvatarFallback();
+
+// The person's text size (Settings → Display), off on TV/venue screens.
+installTextSize();
 
 // Dev servers, `vite preview` and e2e runs are served from localhost:<port>.
 // The Android app is https://localhost with no port, so it still reports.

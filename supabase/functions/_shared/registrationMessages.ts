@@ -55,6 +55,8 @@ export interface RegistrationPayload {
   withdraw_reason?: string | null;
   /** partner_request_stale: why it went stale. */
   stale_reason?: string | null;
+  /** waitlist_promoted: moved into a withdrawn entry's place in the draw (fill_withdrawn_slot). */
+  into_draw?: boolean | null;
   /** daily_summary counts. */
   summary?: { entries?: number; new_entries?: number; no_partner?: number; shared?: number; categories_open?: number } | null;
 }
@@ -151,6 +153,12 @@ export function buildRegistrationNotice(p: RegistrationPayload): Notice {
     case "partner_request_stale":
       return { title: `A partner request in ${cat} no longer applies`, body: `The request between you and ${actor} in ${cat} at ${t} no longer applies${p.stale_reason ? ` (${p.stale_reason})` : ""}. Nothing changed; open My entry to check your entry.` };
     case "waitlist_promoted":
+      if (p.into_draw) {
+        return {
+          title: `You're in the ${cat} draw`,
+          body: `An entry withdrew from ${cat} at ${t}, and the organiser moved you up from the waitlist into their place in the draw${p.partner_name ? ` (with ${p.partner_name})` : ""}. Open the draw to see your first match.`,
+        };
+      }
       return { title: `You're in: ${cat}`, body: `A place opened up in ${cat} at ${t}, so your entry moved up from the waitlist.` };
     case "entry_changed_by_organiser": {
       const what = p.action === "removed" ? "removed your entry from" : p.action === "added" ? "entered you in" : "changed your entry in";

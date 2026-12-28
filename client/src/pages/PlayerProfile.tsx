@@ -61,6 +61,7 @@ import { usePlayerProfileQuery } from "@/hooks/queries/usePlayerProfileQuery";
 import { useProfileAnalytics } from "@/hooks/useProfileAnalytics";
 import { PlayerHeroBanner } from "@/components/player-profile/PlayerHeroBanner";
 import { PlayerActionBar } from "@/components/player-profile/PlayerActionBar";
+import { PrivatePlayerNoteCard } from "@/components/player-profile/PrivatePlayerNoteCard";
 import { ReportPlayerModal } from "@/components/ReportPlayerModal";
 import { track } from "@/lib/analytics";
 import { ProfileOverviewTab } from "@/components/player-profile/tabs/ProfileOverviewTab";
@@ -438,7 +439,8 @@ export default function PlayerProfile() {
             <ArrowLeft className="w-5 h-5 md:w-6 md:h-6" />
           </BackButton>
 
-          <div className="flex items-center gap-2 md:gap-3">
+          {/* Wraps on narrow phones and large text instead of running off the edge. */}
+          <div className="flex flex-wrap items-center justify-end gap-2 md:gap-3 min-w-0">
             {/* Subscribe & Report — shown to others only */}
             {currentUser && currentUser.id !== player.id && (
               <>
@@ -607,6 +609,9 @@ export default function PlayerProfile() {
             />
           </div>
         </div>
+
+        {/* Signed-in members' own private note on this player (others' profiles only). */}
+        <PrivatePlayerNoteCard playerId={player.id} playerName={player.full_name} />
 
         {/* Tab Navigation */}
         <div className="w-full border-b border-warning/10 bg-background sticky top-0 z-30 shadow-sm shadow-warning/10">

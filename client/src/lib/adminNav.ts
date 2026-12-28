@@ -13,6 +13,7 @@ import {
   Radio,
   Settings,
   ShieldAlert,
+  Smartphone,
   Swords,
   Terminal,
   ToggleRight,
@@ -20,6 +21,7 @@ import {
   TrendingUp,
   Trophy,
   Users,
+  Wrench,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -35,6 +37,9 @@ import {
  * Dec 2026 follow-up: Activity Log + Undo History became one Timeline;
  * Settings' public-page switches and the Features catalog became one Feature
  * flags panel; Umpire Mode opens the standalone /umpire page; pins are gone.
+ *
+ * 22 Dec 2026: Court reports (members' court problem reports) joined
+ * Content & inbox; App installs (versions installs run) joined System.
  */
 export type TabId =
   | "overview"
@@ -56,7 +61,9 @@ export type TabId =
   | "database_schema"
   | "analytics"
   | "delivery"
-  | "role_manager";
+  | "role_manager"
+  | "court_reports"
+  | "app_installs";
 
 export interface TabMeta {
   id: TabId;
@@ -82,10 +89,12 @@ export const TABS: TabMeta[] = [
   { id: "role_manager", label: "Roles", icon: ShieldAlert, master: true, description: "Grant and revoke admin or umpire roles" },
   { id: "content", label: "Content", icon: Paintbrush, description: "Banners, posts, polls, calendar and the club page" },
   { id: "inbox", label: "Inbox", icon: MessageSquare, description: "Feedback and reports from members" },
+  { id: "court_reports", label: "Court reports", icon: Wrench, description: "Court problems members reported; mark them fixed" },
   { id: "stats", label: "Statistics", icon: Activity, description: "Key club metrics and ELO distribution" },
   { id: "analytics", label: "Analytics", icon: TrendingUp, description: "Engagement, retention, usage trends and top pages" },
   { id: "elo_audit", label: "ELO Audit", icon: BarChart2, description: "Audit ELO changes across match history" },
   { id: "settings", label: "Settings", icon: Settings, description: "Maintenance, automation, update prompt and data export" },
+  { id: "app_installs", label: "App installs", icon: Smartphone, description: "Which app versions members run, and push tokens" },
   { id: "feature_flags", label: "Feature flags", icon: ToggleRight, description: "Turn club features on or off, and browse the feature catalog" },
   { id: "delivery", label: "Delivery & jobs", icon: Radio, description: "Scheduled jobs and notification delivery" },
   { id: "features", label: "Live Ops", icon: Zap, description: "Notification queue, public API and database health" },
@@ -119,7 +128,7 @@ export const TAB_GROUPS: TabGroup[] = [
       { id: "home", label: "Home", icon: LayoutDashboard, description: "What needs attention, quick actions and recent activity", panels: ["overview"] },
       { id: "tournament", label: "Tournaments", icon: Trophy, description: "Tournaments, match corrections and umpire mode", panels: ["tournament", "matches", "umpire"] },
       { id: "people", label: "People", icon: Users, description: "Players, guests and claims, and roles", panels: ["players", "guests", "role_manager"] },
-      { id: "content", label: "Content & inbox", icon: Paintbrush, description: "What members see, and what they send you", panels: ["content", "inbox"] },
+      { id: "content", label: "Content & inbox", icon: Paintbrush, description: "What members see, and what they send you", panels: ["content", "inbox", "court_reports"] },
       { id: "insights", label: "Insights", icon: TrendingUp, description: "Statistics, analytics and the ELO audit", panels: ["stats", "analytics", "elo_audit"] },
     ],
   },
@@ -127,7 +136,7 @@ export const TAB_GROUPS: TabGroup[] = [
     title: "System",
     color: "text-success",
     tabs: [
-      { id: "system", label: "System", icon: Settings, description: "Settings, feature flags, delivery and jobs, and live ops", panels: ["settings", "feature_flags", "delivery", "features"] },
+      { id: "system", label: "System", icon: Settings, description: "Settings, app installs, feature flags, delivery and jobs, and live ops", panels: ["settings", "app_installs", "feature_flags", "delivery", "features"] },
       { id: "history", label: "History", icon: ClipboardList, description: "The admin timeline and the recycle bin", panels: ["timeline", "recycle_bin"] },
       { id: "developer", label: "Developer", icon: Terminal, description: "System logs and the database schema", panels: ["changelog", "database_schema"] },
     ],
@@ -169,6 +178,12 @@ export const HASH_ALIASES: Record<string, TabId> = {
   feedback: "inbox",
   moderation: "inbox",
   disputes: "inbox",
+  // Court problem reports (Club → Courts)
+  courts: "court_reports",
+  court_problems: "court_reports",
+  // App versions installs run
+  installs: "app_installs",
+  app_versions: "app_installs",
   // Feature switches (Settings' "Public pages") + the Features catalog
   features_catalog: "feature_flags",
   flags: "feature_flags",
