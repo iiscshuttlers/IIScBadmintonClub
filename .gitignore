@@ -25,7 +25,8 @@ supabase/.temp/
 # Never put a secret in it; anything VITE_* ends up in the public bundle.
 !.env.production
 keystore.properties
-release-key.keystore
+*.keystore
+*.jks
 google-services.json
 play-service-account*.json
 # Added by code-review-graph

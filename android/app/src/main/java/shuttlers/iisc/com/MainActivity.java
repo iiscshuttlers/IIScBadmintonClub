@@ -2,15 +2,32 @@ package shuttlers.iisc.com;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
+import android.util.Log;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
+import com.getcapacitor.WebViewListener;
 import androidx.activity.EdgeToEdge;
 
 public class MainActivity extends BridgeActivity {
+  private static final String TAG = "MainActivity";
+  private static final int MAX_WEBVIEW_RESTARTS = 3;
+  private static final long WEBVIEW_RESTART_WINDOW_MS = 60_000;
+
+  // Static: they must outlive the activity that each restart replaces.
+  private static long restartWindowStart = 0;
+  private static int restartsInWindow = 0;
+
+  private boolean visible = false;
+  private boolean restartWhenVisible = false;
+
   @Override
   public void onCreate(android.os.Bundle savedInstanceState) {
     EdgeToEdge.enable(this);
@@ -21,11 +38,63 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(WidgetManagerPlugin.class);
 
     registerPlugin(MediaPermissionsPlugin.class);
+    bridgeBuilder.addWebViewListener(new WebViewListener() {
+      @Override
+      public boolean onRenderProcessGone(WebView webView, RenderProcessGoneDetail detail) {
+        return recoverWebView(detail.didCrash());
+      }
+    });
     super.onCreate(savedInstanceState);
     if (getSupportActionBar() != null) {
       getSupportActionBar().hide();
     }
     createNotificationChannels();
+  }
+
+  @Override
+  public void onStart() {
+    super.onStart();
+    visible = true;
+    if (restartWhenVisible) restartActivity();
+  }
+
+  @Override
+  public void onStop() {
+    visible = false;
+    super.onStop();
+  }
+
+  /**
+   * The web page runs in its own process, which Android kills when memory is
+   * short. Unhandled, that closes the whole app. Start the screen again with a
+   * new WebView instead; RoutePersistence then reopens the page the user was on.
+   *
+   * @return false (let the app close) once restarting has not helped
+   */
+  private boolean recoverWebView(boolean crashed) {
+    long now = SystemClock.elapsedRealtime();
+    if (restartWindowStart == 0 || now - restartWindowStart > WEBVIEW_RESTART_WINDOW_MS) {
+      restartWindowStart = now;
+      restartsInWindow = 0;
+    }
+    if (++restartsInWindow > MAX_WEBVIEW_RESTARTS) {
+      Log.e(TAG, "WebView keeps dying; giving up");
+      return false;
+    }
+    Log.w(TAG, "WebView process gone (" + (crashed ? "crash" : "killed by the system") + "); restarting the screen");
+    // In the background, wait: loading the page again now would only use up
+    // the memory Android was trying to free.
+    if (visible) restartActivity();
+    else restartWhenVisible = true;
+    return true;
+  }
+
+  private void restartActivity() {
+    restartWhenVisible = false;
+    // Drop the link or notification that first opened the app, or the new
+    // screen would open it again instead of the page the user was on.
+    setIntent(new Intent(Intent.ACTION_MAIN).setClass(this, MainActivity.class));
+    recreate();
   }
 
   @Override
