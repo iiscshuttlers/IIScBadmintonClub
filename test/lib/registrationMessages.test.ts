@@ -52,6 +52,19 @@ describe("buildRegistrationNotice", () => {
       .toBe("14 entries · 3 new today · 2 without a partner · 1 shared partner.");
   });
 
+  it("tells a waitlisted player they took a withdrawn entry's place in the draw", () => {
+    const n = buildRegistrationNotice({ ...base, kind: "waitlist_promoted", into_draw: true, partner_name: "Meera" });
+    expect(n.title).toBe("You're in the Men's Doubles draw");
+    expect(n.body).toBe(
+      "An entry withdrew from Men's Doubles at IISc Open 2026, and the organiser moved you up from the waitlist into their place in the draw (with Meera). Open the draw to see your first match.",
+    );
+    // Before the draw the old text stays.
+    expect(buildRegistrationNotice({ ...base, kind: "waitlist_promoted" }).title).toBe("You're in: Men's Doubles");
+    // The withdrawn pair gets the plain withdrawal text.
+    expect(buildRegistrationNotice({ ...base, kind: "withdrawal_done", action: "replaced" }).body)
+      .toBe("Your pair is withdrawn from Men's Doubles at IISc Open 2026.");
+  });
+
   it("falls back for unknown kinds", () => {
     expect(buildRegistrationNotice({ kind: "mystery" }).title).toBe("Registration update: the tournament");
   });

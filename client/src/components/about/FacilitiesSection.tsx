@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchSiteData } from "@/lib/siteData";
 import { motion } from "framer-motion";
 import { CourtScheduleSection } from "./CourtScheduleSection";
+import { CourtProblemReports } from "./CourtProblemReports";
 import { currentYearIST, formatDate, todayIST } from "@/lib/dates";
 import { Link } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -191,6 +192,9 @@ export function FacilitiesSection() {
             </div>
           </div>
         </section>
+
+        {/* Members: report a problem with a court, see what's already reported. */}
+        {session && <CourtProblemReports />}
 
         {/* Court Closure Days */}
         <section className="py-6 bg-card/50">

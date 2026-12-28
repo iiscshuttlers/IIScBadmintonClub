@@ -47,6 +47,7 @@ const row = (p: Partial<RecapMatchRow>): RecapMatchRow => ({
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth.value }));
 vi.mock("@/hooks/usePageMeta", () => ({ usePageMeta: () => undefined }));
 vi.mock("@/hooks/queries/useTournamentRankChanges", () => ({ useTournamentRankChanges: () => ({ data: [] }) }));
+vi.mock("@/hooks/queries/useTournamentSponsors", () => ({ useTournamentSponsors: () => [] }));
 vi.mock("@/components/tournament/CertificateDialog", () => ({
   CertificateDialog: ({ input }: any) => {
     certificate.last = input;

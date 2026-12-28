@@ -661,7 +661,7 @@ export default function Navigation() {
               className={`relative flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center pt-1.5 pb-1 px-0.5 cursor-pointer ${isOpen ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
             >
               {isOpen ? <X className="w-5 h-5 mb-0.5" /> : <Menu className="w-5 h-5 mb-0.5" />}
-              <span className="text-[11px] tracking-tight min-[390px]:text-xs min-[390px]:tracking-normal font-semibold whitespace-nowrap">Menu</span>
+              <span data-tab-label className="text-[11px] tracking-tight min-[390px]:text-xs min-[390px]:tracking-normal font-semibold whitespace-nowrap">Menu</span>
             </button>
           </div>
 
@@ -750,7 +750,7 @@ function BottomTab({
       className={`relative flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center pt-1.5 pb-1 px-0.5 ${active ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
     >
       <Icon strokeWidth={1.5} className="w-5 h-5 mb-0.5" aria-hidden />
-      <span className="text-[11px] tracking-tight min-[390px]:text-xs min-[390px]:tracking-normal font-semibold whitespace-nowrap">{label}</span>
+      <span data-tab-label className="text-[11px] tracking-tight min-[390px]:text-xs min-[390px]:tracking-normal font-semibold whitespace-nowrap">{label}</span>
       {marker}
     </Link>
   );

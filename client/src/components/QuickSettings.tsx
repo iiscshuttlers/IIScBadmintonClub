@@ -1,6 +1,7 @@
-import { Palette, Settings } from "lucide-react";
+import { Palette, Settings, Type } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ThemePicker } from "@/components/ThemePicker";
+import { TextSizePicker } from "@/components/settings/TextSizePicker";
 
 export function QuickSettingsContent({ compact = false }: { compact?: boolean }) {
   return (
@@ -10,6 +11,12 @@ export function QuickSettingsContent({ compact = false }: { compact?: boolean })
           <Palette className="w-3 h-3 text-primary" /> App Theme
         </div>
         <ThemePicker compact={compact} />
+      </div>
+      <div className="px-3 py-3">
+        <div className="text-[10px] font-black text-muted-foreground uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+          <Type className="w-3 h-3 text-primary" /> Text Size
+        </div>
+        <TextSizePicker compact={compact} />
       </div>
     </div>
   );

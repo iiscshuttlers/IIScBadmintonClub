@@ -17,6 +17,7 @@ import { UmpireTab } from "@/components/umpire/UmpireTab";
 import { OrganizerDashboard } from "@/components/events/OrganizerDashboard";
 import { LayoutDashboard } from "lucide-react";
 import { RefereeDashboard } from "@/components/tournament/RefereeDashboard";
+import { DrawCheckPanel } from "@/components/tournament/DrawCheckPanel";
 
 interface LiveTabPanelsProps {
   activeSubTab: LiveSubTab;
@@ -85,6 +86,7 @@ export function LiveTabPanels({
               <p className="font-bold text-sm">No brackets available.</p>
             </div>
           )}
+          {activeTournamentId && <DrawCheckPanel tournamentId={activeTournamentId} />}
         </div>
       )}
 

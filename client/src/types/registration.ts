@@ -26,6 +26,8 @@ export interface RegistrationTournament {
   collect_payment?: boolean | null;
   max_events_per_player?: number | null;
   created_by?: string | null;
+  /** tournaments.info (migration 20261222100000); see lib/tournamentInfo. */
+  info?: unknown;
 }
 
 export interface CategorySettings {
@@ -114,7 +116,8 @@ export interface PartnerRequest {
   to_player?: { full_name: string | null } | null;
 }
 
-export type WithdrawalStatus = "pending" | "waiting_opponent" | "removed" | "walkover" | "dismissed";
+/** "replaced": a waitlisted entry took the slot (fill_withdrawn_slot, migration 20261222130000). */
+export type WithdrawalStatus = "pending" | "waiting_opponent" | "removed" | "walkover" | "dismissed" | "replaced";
 
 export interface WithdrawalRequest {
   id: string;

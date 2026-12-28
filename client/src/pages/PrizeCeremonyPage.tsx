@@ -7,6 +7,8 @@ import { BackButton } from "@/components/ui/BackButton";
 import { PodiumStage } from "@/components/ceremony/PodiumStage";
 import { PrintCertificatesButton } from "@/components/ceremony/PrintCertificatesButton";
 import { useTournamentRoute } from "@/hooks/queries/useTournamentRoute";
+import { useTournamentSponsors } from "@/hooks/queries/useTournamentSponsors";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { fetchTournamentMatches } from "@/services/tournamentService";
 import { isUuid, tournamentManagePath } from "@/lib/tournamentRoutes";
@@ -32,6 +34,7 @@ export default function PrizeCeremonyPage() {
     staleTime: 30_000,
   });
   const matches = useMemo(() => matchesQ.data ?? [], [matchesQ.data]);
+  const sponsors = useTournamentSponsors(id);
   const podiums = useMemo(() => ceremonyPodiums(matches), [matches]);
   const steps = useMemo(() => ceremonySteps(podiums), [podiums]);
 
@@ -154,6 +157,9 @@ export default function PrizeCeremonyPage() {
           </div>
         )}
       </main>
+
+      {/* Sponsors: a slim band under the stage (nothing when there are none). */}
+      <SponsorStrip sponsors={sponsors} variant="screen" heading="Thanks to our sponsors" className="h-14 shrink-0 border-t border-border bg-card/60 px-3" />
 
       {podiums.length > 0 && !loading && (
         <footer

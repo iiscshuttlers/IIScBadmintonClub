@@ -29,9 +29,11 @@ import { useMatchPointLog } from "@/hooks/queries/useMatchPointLog";
 import { MatchWhosHere } from "@/components/checkin/MatchWhosHere";
 import { decodePoints, nextServer } from "@/lib/pointLog";
 import { MatchStickyHeader } from "@/components/match/MatchStickyHeader";
+import { MatchCheersCard } from "@/components/match/MatchCheersCard";
 import { formatTime } from "@/lib/dates";
 import { PlayEstimateNote } from "@/components/match/PlayEstimateNote";
 import { RescheduleRequestPanel } from "@/components/match/RescheduleRequestPanel";
+import { MatchOpponentNotes } from "@/components/match/MatchOpponentNotes";
 import { MatchVideoCard } from "@/components/match/MatchVideoCard";
 import { ScoreReportPanel } from "@/components/match/ScoreReportPanel";
 import { useNavigationAuth } from "@/hooks/useNavigationAuth";
@@ -183,6 +185,7 @@ export default function TournamentMatchPage() {
           </p>
         </article>
         <MatchStickyHeader view={view} watch={scoreCardRef} serving={serving} />
+        <MatchCheersCard view={view} tournament={t} />
 
         {/* About when this match starts, from its court's queue (scheduled matches only). */}
         <PlayEstimateNote view={view} mine={isMine} />
@@ -192,6 +195,9 @@ export default function TournamentMatchPage() {
 
         {/* Players ask to move a scheduled match; organisers/referees decide. */}
         <RescheduleRequestPanel view={view} tournament={t} myPlayerId={myPlayerId} />
+
+        {/* Players in this match: their private notes on their opponents (read-only). */}
+        <MatchOpponentNotes view={view} myPlayerId={myPlayerId} />
 
         {/* The match's YouTube video, and linking one for managers. */}
         <MatchVideoCard view={view} tournamentId={t.id} tournamentName={t.name} />

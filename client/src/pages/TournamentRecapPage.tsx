@@ -6,6 +6,7 @@ import { BackButton } from "@/components/ui/BackButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { CertificateDialog } from "@/components/tournament/CertificateDialog";
 import { ShareRecapButton } from "@/components/recap/ShareRecapButton";
+import { TournamentSponsorStrip } from "@/components/sponsors/SponsorStrip";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTournamentRecap } from "@/hooks/queries/useTournamentRecap";
 import { useTournamentRankChanges } from "@/hooks/queries/useTournamentRankChanges";
@@ -179,6 +180,8 @@ export default function TournamentRecapPage() {
                 </Link>
               )}
             </div>
+
+            <TournamentSponsorStrip tournamentId={id} />
           </>
         )}
       </div>

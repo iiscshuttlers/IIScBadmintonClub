@@ -11,6 +11,7 @@ import { RealtimeProvider } from "./providers/RealtimeProvider";
 import { ConfirmProvider } from "./contexts/ConfirmContext";
 import { TeamModalProvider } from "./contexts/TeamModalContext";
 import { PlayerModalProvider } from "./contexts/PlayerModalContext";
+import { InstallRecorder } from "./components/layout/InstallRecorder";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,6 +51,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         }}
       >
         <AuthProvider>
+          <InstallRecorder />
           <AppUpdateProvider>
             <ConfirmProvider>
               <TeamModalProvider>

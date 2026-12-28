@@ -57,6 +57,21 @@ describe("admin navigation", () => {
     expect(resolveTab("#features")).toBe("features");
   });
 
+  it("Court reports sit in Content & inbox, App installs in System (still 8 sections)", () => {
+    expect(SECTION_OF.get("court_reports")).toBe("content");
+    expect(SECTION_OF.get("app_installs")).toBe("system");
+    expect(sectionOfPanel("court_reports")?.panels).toEqual(["content", "inbox", "court_reports"]);
+    expect(sectionOfPanel("app_installs")?.panels[0]).toBe("settings");
+    expect(resolveTab("#court_reports")).toBe("court_reports");
+    expect(resolveTab("#courts")).toBe("court_reports");
+    expect(resolveTab("#installs")).toBe("app_installs");
+    expect(resolveTab("#app_installs")).toBe("app_installs");
+    // Plain admins see both.
+    expect(canSeePanel(PANEL_META.get("court_reports"), admin)).toBe(true);
+    expect(canSeePanel(PANEL_META.get("app_installs"), admin)).toBe(true);
+    expect(SECTIONS).toHaveLength(8);
+  });
+
   it("the embedded tournament manager keeps its sub-tab after the slash", () => {
     expect(resolveTab("#tournament/draw")).toBe("tournament");
     expect(resolveTab("#tournaments/schedule")).toBe("tournament");

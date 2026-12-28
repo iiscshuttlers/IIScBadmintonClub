@@ -46,7 +46,8 @@ export function CertificateDialog({
         } catch { /* render without ID if issuance fails */ }
       }
       const certInput = code ? { ...input, certificateId: code } : input;
-      const c = await drawCertificate(certInput);
+      // The tournament id brings its sponsors onto the certificate.
+      const c = await drawCertificate({ ...certInput, tournamentId: certInput.tournamentId ?? tournamentId });
       if (cancelled) return;
       canvasRef.current = c;
       setPreview(c.toDataURL("image/jpeg", 0.8));
@@ -59,7 +60,7 @@ export function CertificateDialog({
     if (!input) return;
     setBusy(kind);
     try {
-      const certInput = certCode ? { ...input, certificateId: certCode } : input;
+      const certInput = { ...input, ...(certCode ? { certificateId: certCode } : {}), tournamentId: input.tournamentId ?? tournamentId };
       if (kind === "pdf") await saveCertificatePdf(certInput, canvasRef.current ?? undefined);
       else if ((await shareResultCard(certInput)) === "downloaded") {
         // Desktop browsers can't share files, so the square image is saved instead.

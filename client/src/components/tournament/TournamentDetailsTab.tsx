@@ -9,6 +9,7 @@ import { RepechageExplainer } from "./RepechageExplainer";
 import { formatDate } from "@/lib/dates";
 import { computeTournamentStatus } from "@/lib/tournaments";
 import { VolunteerOfficialCard } from "@/components/officials/VolunteerOfficialCard";
+import { TournamentInfoSection } from "@/components/tournament/info/TournamentInfoSection";
 
 interface TournamentDetailsTabProps {
   tournament: any;
@@ -219,6 +220,9 @@ export function TournamentDetailsTab({ tournament, playerName }: TournamentDetai
                 </div>
               )}
         </motion.div>
+
+        {/* Info for players (reporting time, rules…) and questions to the organisers. */}
+        <TournamentInfoSection tournament={tournament} />
 
         {/* Members who aren't officials can offer to umpire or referee. */}
         {tournament?.id && <VolunteerOfficialCard tournament={tournament} />}

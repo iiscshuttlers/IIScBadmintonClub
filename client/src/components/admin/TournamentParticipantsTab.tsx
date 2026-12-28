@@ -24,6 +24,7 @@ import { ParticipantSeedingTable } from "./ParticipantSeedingTable";
 import { ParticipantDuplicatesModal, type DuplicateGroupItem } from "./ParticipantDuplicatesModal";
 import { ParticipantContactsModal } from "./ParticipantContactsModal";
 import { DrawPreview } from "./DrawPreview";
+import { RandomDrawAction } from "./RandomDrawAction";
 import { fetchParticipantEmails } from "@/services/playerPrivateService";
 
 type DrawFormat = "knockout" | "repechage";
@@ -1142,6 +1143,7 @@ export function TournamentParticipantsTab({ tournament, variant = "manager" }: {
                   </div>
                 );
               })()}
+              <RandomDrawAction tournamentId={tournament.id} category={cat} entries={parts} blockedReason={seedPreview[cat] ? "preview" : manualOrderPerCat[cat] && formatPerCat[cat] !== "repechage" ? "manual" : null} onSaved={load} />
               {previewCat === cat && <DrawPreview rows={rowsFor(cat)} onClose={() => setPreviewCat(null)} />}
               <div className="flex flex-wrap justify-end gap-2 pt-2">
                 <button

@@ -30,6 +30,8 @@ export const CLONED_COLUMNS = [
   "tie_points_draw",
   "tie_points_win",
   "auto_reminders_enabled",
+  // Info for players (rules, shuttle, dress code…); absent until migration 20261222100000.
+  "info",
 ] as const;
 
 export function cloneName(name: string, year = currentYearIST()): string {

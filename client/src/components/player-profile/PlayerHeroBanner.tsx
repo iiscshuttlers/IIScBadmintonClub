@@ -117,7 +117,7 @@ export function PlayerHeroBanner({ player, eloRank }: PlayerHeroBannerProps) {
 
               <div className="flex items-center flex-wrap gap-4">
                 <h1
-                  className="text-5xl md:text-8xl font-black uppercase tracking-tighter leading-none text-on-media"
+                  className="min-w-0 max-w-full wrap-anywhere text-5xl md:text-8xl font-black uppercase tracking-tighter leading-none text-on-media"
                   style={{ textShadow: HERO_TEXT_SHADOW }}
                 >
                   {heroLastWord}

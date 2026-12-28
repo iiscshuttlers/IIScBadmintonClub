@@ -48,6 +48,8 @@ const CERT = {
  */
 export type Placement = "winner" | "runnerUp" | "third" | "fourth" | "participation" | "official";
 export interface CertificateSignatory { name: string; title: string; imageUrl?: string; }
+/** A tournament sponsor as printed on the certificate (logo, else the name). */
+export interface CertificateSponsor { name: string; logoUrl?: string | null; }
 export interface CertificateInput {
   recipient: string;
   placement: Placement;
@@ -57,6 +59,10 @@ export interface CertificateInput {
   achievement?: string;
   certificateId?: string;
   signatories?: CertificateSignatory[];
+  /** Loads the tournament's sponsors for a small "Supported by" row when `sponsors` isn't given. */
+  tournamentId?: string;
+  /** Sponsors to print (first four); none or empty prints no sponsor row. */
+  sponsors?: CertificateSponsor[];
 }
 export const PLACEMENT_META: Record<Placement, { title: string; medal: string; color: string; light: string }> = {
   winner:        { title: "Champion",    medal: "🥇", color: CERT.winner, light: CERT.winnerLight },
@@ -255,6 +261,45 @@ async function clubSignatories(): Promise<CertificateSignatory[]> {
   return [coConvener, convener].map((p) => ({ name: p.name, title: p.title, imageUrl: p.signatureUrl || undefined }));
 }
 
+const SPONSOR_CACHE_MS = 60_000;
+const sponsorCache = new Map<string, { at: number; list: Promise<CertificateSponsor[]> }>();
+/** A tournament's sponsors for certificates; [] when none or unreadable (never blocks a certificate). */
+function certificateSponsors(tournamentId: string): Promise<CertificateSponsor[]> {
+  const hit = sponsorCache.get(tournamentId);
+  if (hit && Date.now() - hit.at < SPONSOR_CACHE_MS) return hit.list;
+  const list = import("@/services/tournament/sponsors")
+    .then(({ fetchTournamentSponsors }) => fetchTournamentSponsors(tournamentId))
+    .then((r) => r.sponsors.map((s) => ({ name: s.name, logoUrl: s.logo_url })))
+    .catch(() => [] as CertificateSponsor[]);
+  sponsorCache.set(tournamentId, { at: Date.now(), list });
+  return list;
+}
+
+/**
+ * Sponsor boxes (design units), centred on the page and kept inside the free
+ * band between the signatures (left block ends at x 418, right starts at 862,
+ * so at most 160 either side of the centre).
+ */
+export function sponsorBoxes(count: number, centre = 700, maxBox = 96, gap = 12, maxWidth = 320): { x: number; w: number }[] {
+  const n = Math.max(0, Math.min(4, count));
+  if (n === 0) return [];
+  const box = Math.min(maxBox, (maxWidth - (n - 1) * gap) / n);
+  const total = n * box + (n - 1) * gap;
+  const start = centre - total / 2;
+  return Array.from({ length: n }, (_, i) => ({ x: start + i * (box + gap), w: box }));
+}
+
+function drawSponsors(ctx: CanvasRenderingContext2D, sponsors: CertificateSponsor[], logos: (HTMLImageElement | null)[]) {
+  const boxes = sponsorBoxes(sponsors.length);
+  if (!boxes.length) return;
+  framedText(ctx, "SUPPORTED BY", 832, { family: SANS, weight: 600, size: 11, min: 9, width: 300, color: CERT.idGrey, spacing: 2.2 });
+  boxes.forEach((b, i) => {
+    const logo = logos[i];
+    if (logo) contain(ctx, logo, b.x, 842, b.w, 42);
+    else fittedText(ctx, sponsors[i].name, b.x + b.w / 2, 868, { family: SANS, weight: 700, size: 15, min: 9, width: b.w, color: NAVY });
+  });
+}
+
 /** Generates an A4 landscape 3508×2480px certificate with vector-source artwork. */
 export async function drawCertificate(input: CertificateInput): Promise<HTMLCanvasElement> {
   await fontsReady();
@@ -265,6 +310,8 @@ export async function drawCertificate(input: CertificateInput): Promise<HTMLCanv
   if (!artwork) throw new Error("Missing /public/cert-artwork.svg — copy the supplied artwork into public/");
   const signatories = input.signatories ?? await clubSignatories();
   const signatureImages = await Promise.all(signatories.slice(0,2).map(s => loadImage(s.imageUrl || "")));
+  const sponsors = (input.sponsors ?? (input.tournamentId ? await certificateSponsors(input.tournamentId) : [])).slice(0, 4);
+  const sponsorLogos = await Promise.all(sponsors.map(s => loadImage(s.logoUrl || "")));
   const c = document.createElement("canvas");
   c.width = OUT_W; c.height = OUT_H;
   const ctx = c.getContext("2d", { alpha: false });
@@ -318,6 +365,7 @@ export async function drawCertificate(input: CertificateInput): Promise<HTMLCanv
     framedText(ctx, `Certificate ID: ${input.certificateId.trim()}`, 799,
       { family: SANS, weight: 500, size: 12, min: 10, width: 560, color: CERT.idGrey });
   }
+  drawSponsors(ctx, sponsors, sponsorLogos);
   ctx.restore();
   return c;
 }

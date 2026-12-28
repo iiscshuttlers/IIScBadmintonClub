@@ -5,6 +5,11 @@ import type { BwfMatchState } from "@/types/umpire";
 import { Loader2, ArrowLeft, X } from "lucide-react";
 import { fetchLiveMatchesRow, subscribeToTvScoreboard } from "@/services/matchService";
 import { formatTime } from "@/lib/dates";
+import { useMatchCheers } from "@/hooks/queries/useMatchCheers";
+import { useCheersEnabled } from "@/hooks/queries/useCheersEnabled";
+import { useTournamentSponsors } from "@/hooks/queries/useTournamentSponsors";
+import { CheerCounts } from "@/components/cheers/CheerCounts";
+import { SponsorStrip } from "@/components/sponsors/SponsorStrip";
 
 export default function TvScoreboard() {
   const { matchId } = useParams<{ matchId: string }>();
@@ -68,6 +73,12 @@ export default function TvScoreboard() {
   useEffect(() => {
     if (!isLoading) setLoading(false);
   }, [isLoading]);
+
+  // Tournament matches only: quiet cheer counts and the sponsors footer.
+  const tournamentId = matchState?.isTournamentMatch ? matchState.tournamentId ?? null : null;
+  const cheersOn = useCheersEnabled(tournamentId);
+  const cheers = useMatchCheers(tournamentId && cheersOn ? matchState?.dbId || matchState?.id : null, true);
+  const sponsors = useTournamentSponsors(tournamentId);
 
   if (loading) {
     return (
@@ -162,6 +173,9 @@ export default function TvScoreboard() {
             />
           ))}
         </div>
+        {cheers.available && (
+          <CheerCounts counts={team === 1 ? cheers.counts.side1 : cheers.counts.side2} className="-mt-1 mb-3 text-base md:text-xl" />
+        )}
       </div>
     );
   };
@@ -258,6 +272,9 @@ export default function TvScoreboard() {
           )}
         </div>
       </div>
+
+      {/* Sponsors: a slim band under everything (nothing when there are none). */}
+      <SponsorStrip sponsors={sponsors} variant="screen" className="relative z-10 h-12 md:h-16 shrink-0 px-8 border-t border-border/50" />
     </div>
   );
 }
