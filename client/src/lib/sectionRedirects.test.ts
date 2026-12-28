@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { legacyRedirectTarget, personalRedirectTarget, pulseRedirectTarget } from "./sectionRedirects";
+import { legacyRedirectTarget, personalRedirectTarget, pulseRedirectTarget, retiredRouteTarget } from "./sectionRedirects";
 
 describe("personalRedirectTarget", () => {
   it("sends Personal Space pages to the profile's Training tab", () => {
@@ -60,5 +60,20 @@ describe("legacyRedirectTarget", () => {
       "/club?tab=gallery&filter=Open+Tournament+August+2026#albums",
     );
     expect(legacyRedirectTarget("?filter=X&photo=a%2Fb.jpg", "")).toBe("/club?tab=gallery&filter=X&photo=a%2Fb.jpg#albums");
+  });
+});
+
+describe("retiredRouteTarget", () => {
+  it("sends retired and guessable addresses to the page that replaced them", () => {
+    expect(retiredRouteTarget("/rankings")).toBe("/players?tab=rankings");
+    expect(retiredRouteTarget("/Events/")).toBe("/club?tab=calendar");
+    expect(retiredRouteTarget("/feed/my-matches?highlight=1")).toBe("/my-matches");
+    expect(retiredRouteTarget("/broadcast/Match-1")).toBe("/tv/Match-1");
+  });
+
+  it("leaves unknown addresses to the 404 screen", () => {
+    expect(retiredRouteTarget("/no-such-page")).toBeNull();
+    expect(retiredRouteTarget("/constructor")).toBeNull();
+    expect(retiredRouteTarget("/")).toBeNull();
   });
 });

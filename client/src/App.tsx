@@ -2,7 +2,7 @@ import { takeReturnUrl } from "@/lib/returnUrl";
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Route, Switch, Router, useLocation } from "wouter";
+import { Redirect, Route, Switch, Router, useLocation } from "wouter";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { ArrowUp, WifiOff, ExternalLink } from "lucide-react";
@@ -24,7 +24,7 @@ import Navigation from "./components/Navigation";
 import Footer from "./components/Footer";
 import { LegacyPulseRedirect } from "./components/routing/LegacyPulseRedirect";
 import { SectionRedirect } from "./components/routing/SectionRedirect";
-import { legacyRedirectTarget, personalRedirectTarget, pulseRedirectTarget } from "./lib/sectionRedirects";
+import { legacyRedirectTarget, personalRedirectTarget, pulseRedirectTarget, retiredRouteTarget } from "./lib/sectionRedirects";
 import { useAppUpdate, AppUpdateProvider, type AppUpdateInfo } from "./hooks/useAppUpdate";
 import { useInactivityLogout } from "./hooks/useInactivityLogout";
 import { useNativeBackButton } from "./hooks/useNativeBackButton";
@@ -130,6 +130,13 @@ const UmpireEngine = import.meta.env.DEV
 
 /** Redirect targets for retired personal-mode URLs (stable for SectionRedirect). */
 const toSettings = () => "/settings";
+
+/** Last route: retired or guessable addresses open the right page, the rest get the 404 screen. */
+function UnmatchedRoute() {
+  const [path] = useLocation();
+  const target = retiredRouteTarget(path);
+  return target ? <Redirect to={target} replace /> : <NotFound />;
+}
 const toTrainingTab = () =>
   personalRedirectTarget(window.location.pathname.replace(/^.*?(?=\/player\/)/, "")) ?? "/";
 
@@ -339,7 +346,7 @@ function AppRoutes() {
           )} />}
 
           <Route path="/404" component={NotFound} />
-          <Route component={NotFound} />
+          <Route component={UnmatchedRoute} />
         </Switch>
           </div>
       </Suspense>

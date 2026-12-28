@@ -248,7 +248,7 @@ export function GlobalSearch({ open, onClose }: GlobalSearchProps) {
             id: typeof ev.id === "string" ? ev.id : title,
             title,
             subtitle: `${category ?? "Event"}${venue ? ` · ${venue}` : ""}`,
-            href: "/events",
+            href: "/club?tab=calendar",
           });
           if (eventList.length >= 3) break;
         }
