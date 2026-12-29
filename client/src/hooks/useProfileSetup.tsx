@@ -43,7 +43,7 @@ export function useProfileSetup() {
   const [, setLocation] = useLocation();
   const { id: paramId } = useParams<{ id: string }>();
   const [loading, setLoading] = useState(false);
-  const { session, profile: authProfile, isInitializing, isAdmin } = useAuth();
+  const { session, profile: authProfile, isInitializing, isAdmin, signOut } = useAuth();
   const { confirm } = useConfirm();
   const [targetUserId, setTargetUserId] = useState<string | null>(null);
   const profileLoadedRef = useRef<string | null>(null);
@@ -228,8 +228,7 @@ export function useProfileSetup() {
       confirmVariant: "danger"
     });
     if (ok) {
-      await supabase.auth.signOut();
-      setLocation("/join");
+      await signOut(); // reloads on the sign-in page
     }
   };
 

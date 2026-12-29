@@ -52,6 +52,10 @@ export function WelcomeView({ auth }: { auth: JoinAuthContext }) {
           <LogIn className="w-4 h-4" /> Sign In
         </button>
       )}
+      <BiometricExpiredNotice errorMsg={auth.errorMsg} />
+      {auth.errorMsg && !auth.errorMsg.startsWith("Fingerprint sign-in expired") && (
+        <p role="alert" className="text-sm text-danger font-medium text-center">{auth.errorMsg}</p>
+      )}
       <button onClick={() => { auth.reset(); auth.setMode("signup"); }} className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-muted border border-border-strong text-soft font-bold text-sm hover:border-primary hover:text-primary transition">
         <UserPlus className="w-4 h-4" /> Create Account
       </button>
@@ -80,6 +84,18 @@ export function WelcomeView({ auth }: { auth: JoinAuthContext }) {
         </button>
       </div>
     </motion.div>
+  );
+}
+
+function BiometricExpiredNotice({ errorMsg }: { errorMsg: string }) {
+  if (!errorMsg.startsWith("Fingerprint sign-in expired")) return null;
+  return (
+    <div role="alert" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-warning/10 border border-warning/50">
+      <Fingerprint className="w-4 h-4 mt-0.5 shrink-0 text-warning" />
+      <p className="text-xs text-warning font-medium leading-snug">
+        Fingerprint session expired — sign in with your password once to re-enable it.
+      </p>
+    </div>
   );
 }
 
@@ -143,15 +159,7 @@ export function SignInView({ auth }: { auth: JoinAuthContext }) {
         </button>
       )}
 
-      {/* Expired banner */}
-      {auth.errorMsg.startsWith("Fingerprint sign-in expired") && (
-        <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-warning/10 border border-warning/50">
-          <Fingerprint className="w-4 h-4 mt-0.5 shrink-0 text-warning" />
-          <p className="text-xs text-warning font-medium leading-snug">
-            Fingerprint session expired — sign in with your password once to re-enable it.
-          </p>
-        </div>
-      )}
+      <BiometricExpiredNotice errorMsg={auth.errorMsg} />
 
       {/* Generic error */}
       {auth.errorMsg && !auth.errorMsg.startsWith("Fingerprint sign-in expired") && auth.errorMsg !== "Email not confirmed" && (

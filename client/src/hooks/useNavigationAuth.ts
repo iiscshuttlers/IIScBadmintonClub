@@ -1,29 +1,8 @@
 import { useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { readSavedAccounts, writeSavedAccounts, type SavedAccount } from "@/lib/savedAccounts";
 import { useAuth } from "@/contexts/AuthContext";
 import { teamService } from "@/services/teamService";
-
-type SavedAccount = {
-  id: string;
-  email?: string;
-  name: string;
-  session: Session;
-};
-
-const SAVED_ACCOUNTS_KEY = "iisc_saved_accounts";
-
-function readSavedAccounts(): SavedAccount[] {
-  try {
-    return JSON.parse(localStorage.getItem(SAVED_ACCOUNTS_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function writeSavedAccounts(accounts: SavedAccount[]) {
-  localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(accounts));
-}
 
 export function useNavigationAuth() {
   const {

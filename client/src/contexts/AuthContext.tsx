@@ -12,7 +12,7 @@ import { useSupabaseSession } from "@/hooks/useSupabaseSession";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 import { toast } from "sonner";
-import { isBiometricEnabled } from "@/lib/biometricAuth";
+import { signOutOfDevice } from "@/lib/signOut";
 
 import type { PlayerRow } from "@/types";
 import { fetchMyPrivate, resolveMyPlayerId } from "@/services/playerPrivateService";
@@ -124,11 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session?.user?.id, sessionLoading]);
 
   const signOut = async () => {
-    if (isBiometricEnabled()) {
-      await supabase.auth.signOut({ scope: "local" });
-    } else {
-      await supabase.auth.signOut();
-    }
+    await signOutOfDevice(session?.user ?? null);
     window.location.href = `${import.meta.env.BASE_URL}join`;
   };
 

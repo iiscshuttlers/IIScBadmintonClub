@@ -40,6 +40,7 @@ import { Share } from "@capacitor/share";
 import { NotificationSettingsModal } from "@/components/profile/NotificationSettingsModal";
 import { BlockedPlayersSection } from "@/components/settings/BlockedPlayersSection";
 import { TextSizePicker } from "@/components/settings/TextSizePicker";
+import { FingerprintSetting } from "@/components/settings/FingerprintSetting";
 import { DownloadMyData } from "@/components/settings/DownloadMyData";
 
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -53,9 +54,8 @@ export default function SettingsPage() {
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
 
   const handleSignOut = async () => {
-    await signOut();
+    await signOut(); // reloads on the sign-in page
     setSignOutDialog(false);
-    setLocation("/");
   };
 
   const handleInvite = async () => {
@@ -193,6 +193,8 @@ export default function SettingsPage() {
               })}
             </div>
           </section>
+
+          <FingerprintSetting />
 
           {/* Appearance: the five app themes */}
           <section>

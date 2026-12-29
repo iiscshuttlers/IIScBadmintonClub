@@ -3,6 +3,7 @@ import { PushNotifications, type Channel } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 import { captureException, captureMessage } from "@/lib/monitoring";
 import { supabase } from "@/lib/supabase";
+import { biometricPromptClosed } from "@/lib/biometricAuth";
 import {
   playSmashSound,
   playPointSound,
@@ -261,6 +262,7 @@ export function usePushNotifications(userId: string | undefined) {
         //    existing "denied" and shows no dialog, so this never nags.
         let permStatus = await PushNotifications.checkPermissions();
         if (permStatus.receive === "prompt" || permStatus.receive === "prompt-with-rationale") {
+          await biometricPromptClosed();
           permStatus = await PushNotifications.requestPermissions();
         }
         if (permStatus.receive !== "granted") {

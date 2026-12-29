@@ -31,8 +31,8 @@ vi.mock('@/hooks/usePushNotifications', () => ({
   usePushNotifications: vi.fn(),
 }));
 
-vi.mock('@/lib/biometricAuth', () => ({
-  isBiometricEnabled: vi.fn().mockReturnValue(false),
+vi.mock('@/lib/signOut', () => ({
+  signOutOfDevice: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe('AuthContext', () => {
