@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/lib/supabase";
-import { storeRefreshToken, isBiometricEnabled } from "@/lib/biometricAuth";
+import { storeRefreshToken } from "@/lib/biometricAuth";
 
 export interface SupabaseSessionResult {
   /** The current Supabase session, or null if signed out / not yet resolved. */
@@ -105,7 +105,7 @@ export function useSupabaseSession(): SupabaseSessionResult {
     // devices) leaves the keystore holding a spent token → "expired" on next
     // biometric sign-in.
     let appResumeCleanup: (() => void) | undefined;
-    if (Capacitor.isNativePlatform() && isBiometricEnabled()) {
+    if (Capacitor.isNativePlatform()) {
       import("@capacitor/app").then(({ App }) => {
         const listener = App.addListener("appStateChange", ({ isActive }) => {
           if (isActive) {

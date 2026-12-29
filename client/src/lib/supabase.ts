@@ -17,6 +17,9 @@ if (!isSupabaseConfigured) {
   );
 }
 
+/** Where the auth client keeps the session (its default name, set explicitly below). */
+export const authStorageKey = `sb-${new URL(isSupabaseConfigured ? supabaseUrl : placeholderUrl).hostname.split(".")[0]}-auth-token`;
+
 // Create a single supabase client for interacting with your database
 export const supabase = createClient<Database>(
   isSupabaseConfigured ? supabaseUrl : placeholderUrl,
@@ -28,6 +31,7 @@ export const supabase = createClient<Database>(
       detectSessionInUrl: true,
       // Store session in localStorage (default) but we add proactive cleanup below.
       persistSession: true,
+      storageKey: authStorageKey,
       // Auto-refresh: keep enabled but we add a startup health check.
       autoRefreshToken: true,
     },
@@ -91,8 +95,7 @@ export async function validateStoredSession(): Promise<void> {
       await supabase.auth.signOut({ scope: "local" });
       // Belt-and-suspenders: also clear the raw storage keys
       try {
-        const storageKey = `sb-${new URL(supabaseUrl || placeholderUrl).hostname.split(".")[0]}-auth-token`;
-        localStorage.removeItem(storageKey);
+        localStorage.removeItem(authStorageKey);
       } catch {
         /* intentional — localStorage restricted or unavailable in private mode */
       }
@@ -106,4 +109,13 @@ export async function validateStoredSession(): Promise<void> {
       /* intentional — signOut fallback after validation crash */
     }
   }
+}
+
+/**
+ * Forget the session on this device without ending it on the server, which
+ * auth.signOut() always does. Reload the page right after: this skips SIGNED_OUT.
+ */
+export async function clearLocalSession(): Promise<void> {
+  await supabase.auth.stopAutoRefresh();
+  localStorage.removeItem(authStorageKey);
 }

@@ -11,6 +11,7 @@ import { useHistoryStep } from "@/hooks/useHistoryStep";
 import { toAppPath } from "@/lib/returnUrl";
 import { toast } from "sonner";
 import {
+  BIOMETRIC_ENABLE_ERRORS,
   biometricSignIn,
   enableBiometricLogin,
   getBiometricEmail,
@@ -166,9 +167,12 @@ export function useJoinAuth() {
       if (data.session) sessionToEnrol = data.session;
     } catch { /* fall back to pendingSession */ }
     pendingSessionRef.current = null;
-    if (await enableBiometricLogin(sessionToEnrol)) {
+    const result = await enableBiometricLogin(sessionToEnrol);
+    if (result === "ok") {
       setBiometricReady(true);
       toast.success("Fingerprint sign-in enabled");
+    } else if (result !== "cancelled") {
+      toast.error(BIOMETRIC_ENABLE_ERRORS[result]);
     }
   };
 
@@ -184,6 +188,8 @@ export function useJoinAuth() {
 
     if (result === "ok") {
       sessionStorage.removeItem("guest_mode");
+      // "Add account" switches the redirect effect off, so leave from here.
+      if (new URLSearchParams(window.location.search).get("add_account") === "true") setLocation("/");
       return; // the redirect effect above takes it from here
     }
 
@@ -191,6 +197,12 @@ export function useJoinAuth() {
     if (result === "expired") {
       setBiometricReady(false);
       setErrorMsg("Fingerprint sign-in expired. Sign in with your password once to re-enable it.");
+    } else if (result === "offline") {
+      setErrorMsg("Couldn't reach the server. Check your connection and try your fingerprint again in a minute.");
+    } else if (result === "locked") {
+      setErrorMsg("Too many failed tries. Wait a moment, or sign in with your password.");
+    } else if (result === "unavailable") {
+      setErrorMsg("Fingerprint isn't available on this phone right now. Sign in with your password.");
     }
     // "cancelled" — the user dismissed the prompt; stay quiet.
   };
