@@ -1,5 +1,15 @@
 [
   {
+    "versionCode": 443,
+    "versionName": "4.43",
+    "date": "2026-12-29T21:01:05.996Z",
+    "changes": [
+      "Fingerprint sign-in keeps working after you sign out",
+      "More than one try if your finger isn't recognised",
+      "Turn fingerprint sign-in on or off in Settings"
+    ]
+  },
+  {
     "versionCode": 442,
     "versionName": "4.42",
     "date": "2026-12-28T13:51:00.303Z",

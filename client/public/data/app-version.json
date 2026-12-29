@@ -1,6 +1,6 @@
 {
-  "versionCode": 442,
-  "versionName": "4.42",
+  "versionCode": 443,
+  "versionName": "4.43",
   "downloadUrl": "https://play.google.com/store/apps/details?id=shuttlers.iisc.com",
-  "changelog": "The app reopens by itself if the phone runs low on memory\nBigger text: choose a text size in Settings\nCheer live matches, and ask organisers a question\nGet an alert when tournament entries open\nKeep private notes on players you face\nReport a problem with a court\nTournament info page, sponsors, and draws anyone can check\nDownload a copy of your data"
+  "changelog": "Fingerprint sign-in keeps working after you sign out\nMore than one try if your finger isn't recognised\nTurn fingerprint sign-in on or off in Settings"
 }
